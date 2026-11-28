@@ -1,20 +1,25 @@
 name: Release
 
 # Attaches main.js, manifest.json and styles.css from the tagged commit to the release for that tag.
-# Push an annotated tag whose name equals the version in manifest.json (for example 0.5.1);
-# the tag message becomes the release notes. Re-running only re-uploads the same files.
+# The tag name must equal the version in manifest.json (for example 0.5.1). Works both when a release
+# is published from the GitHub web UI (uploads the files to that release) and when an annotated tag
+# is pushed (creates the release, with the tag message as its notes). Re-running only re-uploads the same files.
 on:
   push:
     tags:
       - "*"
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
         description: "Release tag to upload to (for example 0.5.1)"
         required: true
 
+# A release published from the web UI also creates its tag, so two runs can start for one tag.
+# Run them one after another; the second only re-uploads the same files.
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -28,6 +33,8 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "name=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "release" ]; then
+            echo "name=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
           else
             echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
           fi
