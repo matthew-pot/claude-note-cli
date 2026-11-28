@@ -1,0 +1,13 @@
+Claude Note CLI
+Copyright (c) 2026 Matthew
+
+This plugin (main.js, styles.css, manifest.json, and the user-interface
+translations they contain) is licensed under the MIT License. See LICENSE.
+
+main.js contains only this project's own code. No third-party library is
+bundled, and Claude Code itself is not included: the plugin starts the Claude
+Code executable that is already installed on the user's computer.
+
+"Claude" and "Claude Code" are trademarks of Anthropic. "Obsidian" is a
+trademark of its owner. This is an independent project and is not affiliated
+with, endorsed by, or sponsored by those companies.
