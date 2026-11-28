@@ -1,6 +1,7 @@
 name: Release
 
-# Attaches main.js, manifest.json and styles.css from the tagged commit to the release for that tag.
+# Attaches main.js, manifest.json and styles.css from the tagged commit to the release for that tag,
+# and creates artifact attestations for them.
 # The tag name must equal the version in manifest.json (for example 0.5.1). Works both when a release
 # is published from the GitHub web UI (uploads the files to that release) and when an annotated tag
 # is pushed (creates the release, with the tag message as its notes). Re-running only re-uploads the same files.
@@ -27,6 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - name: Resolve tag
         id: tag
@@ -50,6 +54,14 @@ jobs:
             echo "manifest.json version ($version) does not match the tag (${{ steps.tag.outputs.name }})"
             exit 1
           fi
+
+      - name: Attest the release files
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
 
       - name: Create or update release
         env:

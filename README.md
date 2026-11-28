@@ -2,7 +2,7 @@
 
 Turn an Obsidian note into a Claude Code session. You write an instruction in the note, press a key, and Claude Code's answer, its tool approvals and the files it touched come back into the same note. The note keeps the whole conversation, so you can read it later, link to it, and pick the session up again.
 
-> **Status:** development version (0.5.x). It is not yet in the Community plugins directory; install it manually (see below). It has been tested on macOS. Windows is not yet tested.
+> **Status:** development version (0.5.x), available in the [Community plugins directory](https://community.obsidian.md/plugins/note-cli). It has been tested on macOS. Windows is not yet tested.
 
 > **Not affiliated with Anthropic.** This is an independent plugin. "Claude" and "Claude Code" are trademarks of Anthropic. The plugin starts the Claude Code program that you install yourself; it does not include or redistribute any Anthropic software.
 
@@ -44,6 +44,13 @@ List every prime between 1 and 100.
 - **An account is required, and usage may cost money.** Claude Code needs either a Claude subscription that includes Claude Code or an Anthropic API key. Usage is billed or counted by Anthropic under your own account and terms. The plugin can show Claude Code's cost estimate for each turn and can stop a run at a spending limit you set.
 
 ## Installation
+
+### From Community plugins
+
+1. Open **Settings → Community plugins** and select **Browse**.
+2. Search for "Claude Note CLI", then select **Install** and **Enable**.
+
+You can also select **Add to Obsidian** on the plugin's [Community page](https://community.obsidian.md/plugins/note-cli).
 
 ### Manually
 
@@ -95,6 +102,10 @@ Settings are saved in the plugin's `data.json`. Trusted folders, "always allow" 
 - Blocking applies to Claude Code's file tools and to paths that appear in shell commands. A shell command or script can still read a blocked file indirectly. Use Claude Code's own sandbox or permission settings if you need a hard boundary.
 - The plugin talks to Claude Code through its stream-JSON interface. A future Claude Code release may change it; the plugin warns when it finds a Claude Code version newer than the one it was tested with (2.1.332).
 - Windows support is untested.
+
+## Contributing
+
+Bug reports and suggestions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
