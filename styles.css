@@ -60,7 +60,7 @@
 .ncli-card-always {
   display: grid;
   grid-template-columns: auto 1fr;
-  column-gap: var(--size-4-2);
+  gap: 0 var(--size-4-2);
   align-items: center;
 }
 .ncli-card-always-box { grid-column: 1; grid-row: 1; margin: 0; }
@@ -126,7 +126,6 @@
 .ncli-input-link {
   color: var(--link-color);
   text-decoration: underline;
-  text-decoration-color: var(--link-color);
 }
 .ncli-input-link.is-unresolved {
   color: var(--link-unresolved-color);
@@ -345,10 +344,12 @@ a.ncli-input-link { cursor: var(--cursor-link); }
     overflow: hidden;
 }
 
-.xterm-dim {
+/* Claude Note CLI: "!important" removed, the selector made more specific instead (xterm.js dims with a
+ * colour in the generated class, not with opacity, so this only guards against an opacity from elsewhere) */
+.xterm .xterm-dim {
     /* Dim should not apply to background, so the opacity of the foreground color is applied
      * explicitly in the generated class and reset to 1 here */
-    opacity: 1 !important;
+    opacity: 1;
 }
 
 .xterm-underline-1 { text-decoration: underline; }
@@ -405,7 +406,7 @@ a.ncli-input-link { cursor: var(--cursor-link); }
 /* Arrows */
 .xterm .xterm-scrollable-element > .scrollbar > .scra {
 	cursor: pointer;
-	font-size: 11px !important;
+	font-size: 11px;
 }
 
 .xterm .xterm-scrollable-element > .visible {

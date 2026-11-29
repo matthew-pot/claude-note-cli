@@ -107,11 +107,42 @@ Claude Code's path and model, the line-start trigger, the folder for new session
 
 The plugin itself makes no network requests and has no telemetry. It starts the Claude Code program, which sends your instructions, the notes and command output you include, and the files Claude Code reads with its tools to Anthropic (or to the provider you configured in Claude Code), and which may use the internet through its own tools such as web search and web fetch. See Anthropic's terms and privacy policy for how that data is handled.
 
-### Files and programs outside the vault
+### Programs the plugin starts (Node.js `child_process`)
 
-- **Claude Code runs in a working folder.** By default this is the vault folder. With `:cwd` or the default-working-folder setting it can be any folder you choose, and Claude Code can read and, with your approval, change files there. The first time you use a folder, the plugin asks you to confirm that you trust it, because Claude Code will apply that folder's own settings, hooks and MCP servers.
-- **Programs.** The plugin starts `claude`, runs your login shell once to read your `PATH`, and runs the shell commands you write on `!` lines. For the interactive screen it starts `python3` (`python` on Windows) with a small helper script that creates a terminal for `claude`; the script is passed on the command line and no file is written. With Ctrl+G it starts the editor named in `VISUAL` or `EDITOR` on a temporary file, which it deletes afterwards.
-- **Claude Code's own files.** To check whether a session can be resumed, the plugin reads the list of session files under Claude Code's configuration folder (`~/.claude/projects/`, or `CLAUDE_CONFIG_DIR`). After the interactive screen closes, it reads that session's conversation record there (`<session>.jsonl`) to write the turns into the note. It never reads Claude Code's credential files and blocks Claude Code's tools from reading them.
+The plugin is a front end for the Claude Code CLI, so it starts programs on your computer. Programs started this way have the same access to your computer as programs you start yourself. The plugin starts them only as part of something you do in a session note, a command or the settings:
+
+- Claude Code (`claude`) for each run, and `claude --version` when it looks for Claude Code;
+- your login shell once, to read the `PATH` and other environment variables a terminal would have (macOS and Linux; it prints the environment and exits);
+- Python (`python3`, `python` on Windows, or the path in the settings) for the interactive screen, with a small helper script that creates a terminal for `claude` (the script is passed on the command line and no file is written), and once to check that it works;
+- your shell for the commands you write on `!` lines;
+- the editor named by `VISUAL` or `EDITOR` when you press Ctrl+G;
+- on Windows, `taskkill` to stop a run's programs when you stop the run.
+
+Claude Code itself runs commands and MCP servers on your computer through its own tools, with the approvals you give. `!` lines are run by the plugin itself in your shell, not through Claude Code's tools.
+
+### Working folder
+
+Claude Code runs in a working folder. By default this is the vault folder. With `:cwd` or the default-working-folder setting it can be any folder you choose, and Claude Code can read and, with your approval, change files there. The first time you use a folder, the plugin asks you to confirm that you trust it, because Claude Code will apply that folder's own settings, hooks and MCP servers.
+
+### Files outside the vault (Node.js `fs`)
+
+Notes are read and written through Obsidian's own API. The plugin uses Node.js's file access only for:
+
+- finding `claude`: checking whether the path in the settings, the folders on your `PATH` and the usual install locations hold it;
+- the working folder: its real path, whether it exists, and whether it holds `.claude` or `.mcp.json` (before asking whether you trust it); and listing its file names for `@` completion (hidden folders and `node_modules` skipped, at most 5000 files, 8 levels deep);
+- Claude Code's own files: to check whether a session can be resumed, it lists the session files under Claude Code's configuration folder (`~/.claude/projects/`, or `CLAUDE_CONFIG_DIR`); after the interactive screen closes, it reads that session's conversation record there (`<session>.jsonl`) to write the turns into the note. It never reads Claude Code's credential files and blocks Claude Code's tools from reading them;
+- resolving the real paths of the notes and folders that Claude Code's tools must not touch;
+- the temporary file of Ctrl+G, in your system's temporary folder, which it deletes afterwards.
+
+It does not write any other file outside the vault.
+
+### Vault enumeration
+
+The plugin goes through the vault's file list in three places: to find notes with a blocked tag, so that Claude Code's tools are kept away from them; to offer file names when you type `[[` inside an input block; and, after a file is renamed, to update links in the unsent input blocks of session notes (Obsidian does not update links inside code blocks).
+
+### Clipboard
+
+The plugin uses the clipboard only in the interactive screen: it writes the selection when you copy, and reads the clipboard when you paste.
 
 ### Data stored by the plugin
 

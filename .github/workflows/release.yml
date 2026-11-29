@@ -5,6 +5,8 @@ name: Release
 # The tag name must equal the version in manifest.json (for example 0.5.1). Works both when a release
 # is published from the GitHub web UI (uploads the files to that release) and when an annotated tag
 # is pushed (creates the release, with the tag message as its notes). Re-running only re-uploads the same files.
+# If the release name does not contain the tag (for example, a title left empty in the web UI), the name is
+# set to the tag. Running it by hand with an existing tag (for example 0.6.1) fixes that release's name.
 on:
   push:
     tags:
@@ -70,6 +72,13 @@ jobs:
           tag="${{ steps.tag.outputs.name }}"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" main.js manifest.json styles.css --clobber
+            # Obsidian's review checks that the release name contains the version. A release published
+            # from the web UI with the title left empty has no name, so give it the tag as its name.
+            name=$(gh release view "$tag" --json name --jq .name)
+            case "$name" in
+              *"$tag"*) ;;
+              *) gh release edit "$tag" --title="$tag" ;;
+            esac
           else
             gh release create "$tag" --title="$tag" --notes-from-tag --verify-tag main.js manifest.json styles.css
           fi
