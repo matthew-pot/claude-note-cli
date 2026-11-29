@@ -1,7 +1,7 @@
 {
 	"id": "note-cli",
 	"name": "Claude Note CLI",
-	"version": "0.5.1",
+	"version": "0.6.1",
 	"minAppVersion": "1.11.4",
 	"description": "Turn a note into a Claude Code session. Write instructions in the note and get the answers, tool approvals, and results back in it.",
 	"author": "Matthew",

@@ -26,7 +26,7 @@ Open an issue describing the problem you want to solve and how you use session n
 
 This repository holds the built plugin. `main.js` is not minified, so you can read it, but it is generated, so pull requests that edit `main.js` directly can't be merged as they are. If you want to propose a code change, open an issue describing it; a patch or a pull request is welcome as a reference.
 
-The interface is translated into 30 languages. Corrections to a translation are welcome as issues: name the language, the text as shown and your suggested text.
+The interface is translated into 14 languages (English is used for all others). Corrections to a translation are welcome as issues: name the language, the text as shown and your suggested text.
 
 ## Releases
 

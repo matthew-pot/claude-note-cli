@@ -2,7 +2,7 @@
 
 Turn an Obsidian note into a Claude Code session. You write an instruction in the note, press a key, and Claude Code's answer, its tool approvals and the files it touched come back into the same note. The note keeps the whole conversation, so you can read it later, link to it, and pick the session up again.
 
-> **Status:** development version (0.5.x), available in the [Community plugins directory](https://community.obsidian.md/plugins/note-cli). It has been tested on macOS. Windows is not yet tested.
+> **Status:** development version (0.6.x), available in the [Community plugins directory](https://community.obsidian.md/plugins/note-cli). Version 0.5 was tested on macOS. The additions in 0.6 (Claude Code's command line, the interactive screen, the keyboard shortcuts) have so far been tested only with automated tests on Linux, not yet inside Obsidian. Windows is not yet tested.
 
 > **Not affiliated with Anthropic.** This is an independent plugin. "Claude" and "Claude Code" are trademarks of Anthropic. The plugin starts the Claude Code program that you install yourself; it does not include or redistribute any Anthropic software.
 
@@ -29,18 +29,22 @@ List every prime between 1 and 100.
 
 - **Notes as context.** `[[Note]]` tells Claude Code where the note is and lets it read that one file during the run. `![[Note]]` puts the note's text directly into the prompt; `![[Note#Heading]]` and `![[Note#^block]]` send just that part. Links in the input block can be clicked, previewed and completed like normal links.
 - **Shell lines.** A line starting with `!` runs a shell command in the working folder. Its output is sent with the instruction, or kept for the next instruction if the block has only `!` lines.
-- **Claude Code commands.** A block whose first line starts with `/` is sent to Claude Code as a command, with completion for built-in and custom commands.
+- **Claude Code commands.** A block whose first line starts with `/` is sent to Claude Code as a command, with completion for built-in and custom commands. Commands that only exist in Claude Code's own terminal interface (`/theme`, `/agents`, `/permissions` and the like) open the interactive screen and are typed there. `/clear` starts a new session note.
+- **Claude Code's command line.** A block that starts with `claude` runs that command: `claude mcp list`, `claude doctor`, `claude auth status`, `claude -p "…"` and other commands that just print something write their output into the note; commands that need a terminal (`claude`, `claude -c`, `claude auth login`, `claude agents`, …) open the interactive screen. A block that starts with flags, such as `--model opus --permission-mode plan Refactor the parser`, opens the interactive screen with those flags and that prompt. Subcommands, flags and `@` file mentions are completed as you type, each with a one-sentence description. (macOS turns `--` into an em dash while you type; `—model` is read as `--model`.)
+- **Interactive screen.** The command **Open the interactive screen** runs Claude Code's real terminal interface in a tab below the note, on the note's conversation. Everything Claude Code can do in a terminal works there, including every keyboard shortcut. When you close it, the turns you made are written into the note, and the note carries on the same conversation.
+- **Claude Code's shortcuts in the input block.** Ctrl+C, Ctrl+R (search past inputs), ↑/↓ (recall them), Ctrl+G (external editor), Shift+Tab (permission mode: default, acceptEdits, plan), Option/Alt+P (model for this note), Esc Esc (clear, or rewind) and more. Type `?` in an empty input block, or run **Show keyboard shortcuts**, for the list. They can be turned off in the settings.
 - **Plugin commands.** `:cwd path` changes the working folder, `:fork [turn]` branches the session into a new note, `:undo` reverts the file changes of the previous turn, `:summary` writes a summary into the note's properties, and `:full [[Session note]]` embeds another session in full.
 - **Prompt bar.** The **Ask Claude** command, or typing `/cc` at the start of a line in any note, opens a prompt bar. From a normal note it starts a new session note that links back to it (and includes the selection, if any).
 - **Approvals you control.** Each tool use needs your approval unless you chose "always allow" for that kind of action in that working folder. Remembered rules are stored only on this device and can be removed in the settings.
 - **Protection.** The plugin always blocks Claude Code from writing to the session note itself, from writing to the vault's configuration folder, and from reading or writing Claude Code's credential files. By default it also blocks reading the configuration folder (which can hold other plugins' API keys) and changing Claude Code, MCP and Git settings; you can allow the reading, or send those changes to an approval card instead, in the settings. You can also block folders, tags and file patterns.
 - **Safe output.** Answers are rendered so that they cannot run code, load remote content, or create dangerous links in your vault.
-- **30 languages.** The interface follows Obsidian's language setting: English, Japanese, Simplified and Traditional Chinese, Korean, Spanish, Portuguese (Brazil and Portugal), German, French, Italian, Catalan, Ukrainian, Turkish, Arabic, Hebrew, Hindi, Bengali, Urdu, Odia, Sanskrit, Telugu, Kannada, Tamil, Malayalam, Thai, Vietnamese, Indonesian, Tagalog and Taiwanese Hokkien.
+- **14 languages.** The interface follows Obsidian's language setting: English, German, Spanish, French, Indonesian, Italian, Japanese, Korean, Portuguese (Brazil), Turkish, Ukrainian, Vietnamese, Simplified Chinese and Traditional Chinese. Every other language setting shows English. With **English (GB)**, dates are written day first (`30/11/2026 21:05`).
 
 ## Requirements
 
 - Obsidian 1.11.4 or later, **desktop only**.
 - [Claude Code](https://code.claude.com/docs) installed on the same computer (the plugin finds `claude` through your login shell's `PATH`, or you can set its path in the settings). Version 2.1.282 or later.
+- For the interactive screen only: **Python 3.8 or later** on the same computer (already present on macOS with the developer tools and on most Linux systems). On Windows the `pywinpty` package is also needed (`pip install pywinpty`). The rest of the plugin works without Python.
 - **An account is required, and usage may cost money.** Claude Code needs either a Claude subscription that includes Claude Code or an Anthropic API key. Usage is billed or counted by Anthropic under your own account and terms. The plugin can show Claude Code's cost estimate for each turn and can stop a run at a spending limit you set.
 
 ## Installation
@@ -64,6 +68,20 @@ You can also select **Add to Obsidian** on the plugin's [Community page](https:/
 2. Write an instruction and press **Cmd/Ctrl+Enter**.
 3. Approve or deny tool use on the cards that appear. Press **Esc** (or the Stop button) to stop a run.
 
+### What the input block understands
+
+| The block starts with | What happens |
+| --- | --- |
+| ordinary text | It is sent to Claude Code as your instruction |
+| `/name` | A Claude Code command or skill. Commands that need Claude Code's own screen are typed into the interactive screen |
+| `claude …` | Claude Code's command line. The output goes into the note, or the interactive screen opens, depending on the command |
+| `--flag …` | The interactive screen opens with these flags; the rest of the block is the first prompt |
+| `!command` (any line) | A shell command |
+| `:cwd`, `:fork`, `:undo`, `:summary` | The plugin's own commands |
+| `\claude …`, `\--flag …`, `\/…`, `\!…`, `\:…` | The backslash is removed and the rest is sent as ordinary text |
+
+`claude` followed by plain words (`claude explain this file`) is ordinary text; it is read as a command only when a known subcommand, a flag or a quoted prompt follows. Commands that read standard input cannot be run from a note; use a shell line instead, for example `!cat notes.txt | claude -p "summarise"`.
+
 ### Commands
 
 | Command | What it does |
@@ -73,13 +91,15 @@ You can also select **Add to Obsidian** on the plugin's [Community page](https:/
 | Go to the input block | Moves the cursor to the session note's input block |
 | Run the current input block | Same as Cmd/Ctrl+Enter |
 | Stop the run | Stops the running turn |
+| Open the interactive screen | Runs Claude Code's terminal interface on this note's conversation, in a tab below the note |
+| Show keyboard shortcuts | Lists the Claude Code shortcuts that work in the input block |
 | Save output block as a new note | Copies an answer into its own note |
 
 No default hotkeys are assigned.
 
 ### Settings
 
-Claude Code's path and model, the line-start trigger, the folder for new session notes, the default working folder, thinking effort, a spending limit per run, an approval timeout, an optional API key from Obsidian's secret storage, whether to load your Claude Code settings and MCP servers, automatic summaries, blocked folders, tags and patterns, shell options, cost display, and the lists of remembered "always allow" rules and trusted working folders.
+Claude Code's path and model, the line-start trigger, the folder for new session notes, the default working folder, thinking effort, a spending limit per run, an approval timeout, an optional API key from Obsidian's secret storage, whether to load your Claude Code settings and MCP servers, automatic summaries, blocked folders, tags and patterns, shell options, cost display, Claude Code shortcuts in the input block, the Python path and font size for the interactive screen, and the lists of remembered "always allow" rules and trusted working folders.
 
 ## Disclosures
 
@@ -90,17 +110,19 @@ The plugin itself makes no network requests and has no telemetry. It starts the 
 ### Files and programs outside the vault
 
 - **Claude Code runs in a working folder.** By default this is the vault folder. With `:cwd` or the default-working-folder setting it can be any folder you choose, and Claude Code can read and, with your approval, change files there. The first time you use a folder, the plugin asks you to confirm that you trust it, because Claude Code will apply that folder's own settings, hooks and MCP servers.
-- **Programs.** The plugin starts `claude`, runs your login shell once to read your `PATH`, and runs the shell commands you write on `!` lines.
-- **Claude Code's own files.** To check whether a session can be resumed, the plugin reads the list of session files under Claude Code's configuration folder (`~/.claude/projects/`, or `CLAUDE_CONFIG_DIR`). It never reads Claude Code's credential files and blocks Claude Code's tools from reading them.
+- **Programs.** The plugin starts `claude`, runs your login shell once to read your `PATH`, and runs the shell commands you write on `!` lines. For the interactive screen it starts `python3` (`python` on Windows) with a small helper script that creates a terminal for `claude`; the script is passed on the command line and no file is written. With Ctrl+G it starts the editor named in `VISUAL` or `EDITOR` on a temporary file, which it deletes afterwards.
+- **Claude Code's own files.** To check whether a session can be resumed, the plugin reads the list of session files under Claude Code's configuration folder (`~/.claude/projects/`, or `CLAUDE_CONFIG_DIR`). After the interactive screen closes, it reads that session's conversation record there (`<session>.jsonl`) to write the turns into the note. It never reads Claude Code's credential files and blocks Claude Code's tools from reading them.
 
 ### Data stored by the plugin
 
-Settings are saved in the plugin's `data.json`. Trusted folders, "always allow" rules, the list of available commands and per-session cost totals are saved in this device's local storage and are not synced.
+Settings are saved in the plugin's `data.json`. Trusted folders, "always allow" rules, the list of available commands, per-session cost totals, each note's permission mode and your past inputs (for recall with ↑ and Ctrl+R, up to 200) are saved in this device's local storage and are not synced. The model chosen for a note with Option/Alt+P is written to the note's `notecli-model` property.
 
 ## Limitations
 
 - Blocking applies to Claude Code's file tools and to paths that appear in shell commands. A shell command or script can still read a blocked file indirectly. Use Claude Code's own sandbox or permission settings if you need a hard boundary.
 - The plugin talks to Claude Code through its stream-JSON interface. A future Claude Code release may change it; the plugin warns when it finds a Claude Code version newer than the one it was tested with (2.1.332).
+- **In the interactive screen, Claude Code's own permission prompts apply, not the note's approval cards.** The plugin starts it in the note's permission mode and passes the paths it protects (the session note, the vault's configuration folder, blocked folders, tags and patterns) as deny rules, but the checks that need the plugin while a tool runs (tags added during the run, symbolic links, paths inside shell commands) are not available there, "always allow" rules do not apply, and you can change the permission mode inside the screen. File changes made there are not covered by the note's approval record.
+- The permission modes `acceptEdits` and `plan` for turns run in the note (Shift+Tab) are passed to Claude Code as they are; in `acceptEdits`, edits inside the working folder no longer show an approval card. Protected paths stay blocked in every mode.
 - Windows support is untested.
 
 ## Contributing
@@ -109,4 +131,4 @@ Bug reports and suggestions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-[MIT](LICENSE) © 2026 Matthew. `main.js` contains only this project's own code and bundles no third-party library; see [NOTICE](NOTICE).
+[MIT](LICENSE) © 2026 Matthew. `main.js` and `styles.css` include [xterm.js](https://github.com/xtermjs/xterm.js) (MIT License), which draws the interactive screen; see [NOTICE](NOTICE).
