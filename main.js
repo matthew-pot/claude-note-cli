@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.1.0';
+const VERSION='1.2.0';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 function fileList(files){return files.length?'\n\nAttached files (saved in the vault):\n'+files.map(f=>'- '+f.path).join('\n'):'';}
@@ -997,22 +997,22 @@ const options={claude:['sonnet','opus','haiku'],codex:[],openrouter:['openrouter
 const MAX_FILE=20000000;
 
 // Strings added in 1.1. Settings-only entries fall back to English.
-const extraIds='attach close hint copy copied tooBig unsupported removeFile claudeAuth codexAuth authAuto authSub authKey authLogin anthropicKey openaiKey envKey connection notes'.split(' ');
+const extraIds='attach close hint copy copied tooBig unsupported removeFile newChat claudeAuth codexAuth authAuto authSub authKey authLogin anthropicKey openaiKey envKey connection notes'.split(' ');
 const extra={
-en:'Add files|Close|Type a message and press Enter. Type / for commands, or add files with +.|Copy|Copied|Files over 20 MB cannot be added|This file type cannot be sent to OpenRouter|Remove|Claude Code sign-in|Codex sign-in|Automatic|Claude subscription|API key|ChatGPT sign-in|Anthropic API key|OpenAI API key|ANTHROPIC_API_KEY is set for apps on this Mac. In Automatic mode Claude Code uses this key and API usage is billed.|Connection|Notes',
-ja:'ファイルを追加|閉じる|メッセージを入力してEnterで送信します。/ でコマンド一覧、+ でファイルを追加できます。|コピー|コピーしました|20 MBを超えるファイルは追加できません|このファイル形式はOpenRouterに送れません|削除|Claude Code の認証|Codex の認証|自動|Claude サブスクリプション|APIキー|ChatGPT アカウント|Anthropic APIキー|OpenAI APIキー|このMacのアプリ環境に ANTHROPIC_API_KEY が設定されています。「自動」では Claude Code がこのキーを使い、API料金が発生します。|接続|ノート',
-de:'Dateien hinzufügen|Schließen|Nachricht eingeben und mit Enter senden. / zeigt Befehle, + fügt Dateien hinzu.|Kopieren|Kopiert|Dateien über 20 MB können nicht hinzugefügt werden|Dieser Dateityp kann nicht an OpenRouter gesendet werden|Entfernen',
-es:'Añadir archivos|Cerrar|Escribe un mensaje y pulsa Intro. / muestra los comandos y + añade archivos.|Copiar|Copiado|No se pueden añadir archivos de más de 20 MB|Este tipo de archivo no se puede enviar a OpenRouter|Quitar',
-fr:'Ajouter des fichiers|Fermer|Saisissez un message et appuyez sur Entrée. / affiche les commandes, + ajoute des fichiers.|Copier|Copié|Impossible d’ajouter un fichier de plus de 20 Mo|Ce type de fichier ne peut pas être envoyé à OpenRouter|Retirer',
-id:'Tambah berkas|Tutup|Ketik pesan lalu tekan Enter. / menampilkan perintah, + menambah berkas.|Salin|Disalin|Berkas di atas 20 MB tidak dapat ditambahkan|Jenis berkas ini tidak dapat dikirim ke OpenRouter|Hapus',
-it:'Aggiungi file|Chiudi|Scrivi un messaggio e premi Invio. / mostra i comandi, + aggiunge file.|Copia|Copiato|Non è possibile aggiungere file oltre 20 MB|Questo tipo di file non può essere inviato a OpenRouter|Rimuovi',
-ko:'파일 추가|닫기|메시지를 입력하고 Enter를 누르세요. /로 명령 목록, +로 파일을 추가합니다.|복사|복사됨|20MB를 넘는 파일은 추가할 수 없습니다|이 파일 형식은 OpenRouter로 보낼 수 없습니다|삭제',
-'pt-BR':'Adicionar arquivos|Fechar|Digite uma mensagem e pressione Enter. / mostra os comandos, + adiciona arquivos.|Copiar|Copiado|Não é possível adicionar arquivos acima de 20 MB|Este tipo de arquivo não pode ser enviado ao OpenRouter|Remover',
-tr:'Dosya ekle|Kapat|Bir ileti yazıp Enter’a basın. / komutları gösterir, + dosya ekler.|Kopyala|Kopyalandı|20 MB’tan büyük dosyalar eklenemez|Bu dosya türü OpenRouter’a gönderilemez|Kaldır',
-uk:'Додати файли|Закрити|Введіть повідомлення й натисніть Enter. / показує команди, + додає файли.|Копіювати|Скопійовано|Не можна додати файл, більший за 20 МБ|Цей тип файлу не можна надіслати в OpenRouter|Вилучити',
-vi:'Thêm tệp|Đóng|Nhập tin nhắn rồi nhấn Enter. / để xem lệnh, + để thêm tệp.|Sao chép|Đã sao chép|Không thể thêm tệp lớn hơn 20 MB|Không thể gửi loại tệp này tới OpenRouter|Xóa',
-'zh-CN':'添加文件|关闭|输入消息后按 Enter 发送。输入 / 查看命令，点 + 添加文件。|复制|已复制|无法添加超过 20 MB 的文件|无法将此类文件发送到 OpenRouter|移除',
-'zh-TW':'新增檔案|關閉|輸入訊息後按 Enter 傳送。輸入 / 查看指令，按 + 新增檔案。|複製|已複製|無法新增超過 20 MB 的檔案|無法將此類檔案傳送到 OpenRouter|移除'
+en:'Add files|Close|Type a message and press Enter. Type / for commands, or add files with +.|Copy|Copied|Files over 20 MB cannot be added|This file type cannot be sent to OpenRouter|Remove|New chat|Claude Code sign-in|Codex sign-in|Automatic|Claude subscription|API key|ChatGPT sign-in|Anthropic API key|OpenAI API key|ANTHROPIC_API_KEY is set for apps on this Mac. In Automatic mode Claude Code uses this key and API usage is billed.|Connection|Notes',
+ja:'ファイルを追加|閉じる|メッセージを入力してEnterで送信します。/ でコマンド一覧、+ でファイルを追加できます。|コピー|コピーしました|20 MBを超えるファイルは追加できません|このファイル形式はOpenRouterに送れません|削除|新しいチャット|Claude Code の認証|Codex の認証|自動|Claude サブスクリプション|APIキー|ChatGPT アカウント|Anthropic APIキー|OpenAI APIキー|このMacのアプリ環境に ANTHROPIC_API_KEY が設定されています。「自動」では Claude Code がこのキーを使い、API料金が発生します。|接続|ノート',
+de:'Dateien hinzufügen|Schließen|Nachricht eingeben und mit Enter senden. / zeigt Befehle, + fügt Dateien hinzu.|Kopieren|Kopiert|Dateien über 20 MB können nicht hinzugefügt werden|Dieser Dateityp kann nicht an OpenRouter gesendet werden|Entfernen|Neuer Chat',
+es:'Añadir archivos|Cerrar|Escribe un mensaje y pulsa Intro. / muestra los comandos y + añade archivos.|Copiar|Copiado|No se pueden añadir archivos de más de 20 MB|Este tipo de archivo no se puede enviar a OpenRouter|Quitar|Nuevo chat',
+fr:'Ajouter des fichiers|Fermer|Saisissez un message et appuyez sur Entrée. / affiche les commandes, + ajoute des fichiers.|Copier|Copié|Impossible d’ajouter un fichier de plus de 20 Mo|Ce type de fichier ne peut pas être envoyé à OpenRouter|Retirer|Nouvelle discussion',
+id:'Tambah berkas|Tutup|Ketik pesan lalu tekan Enter. / menampilkan perintah, + menambah berkas.|Salin|Disalin|Berkas di atas 20 MB tidak dapat ditambahkan|Jenis berkas ini tidak dapat dikirim ke OpenRouter|Hapus|Obrolan baru',
+it:'Aggiungi file|Chiudi|Scrivi un messaggio e premi Invio. / mostra i comandi, + aggiunge file.|Copia|Copiato|Non è possibile aggiungere file oltre 20 MB|Questo tipo di file non può essere inviato a OpenRouter|Rimuovi|Nuova chat',
+ko:'파일 추가|닫기|메시지를 입력하고 Enter를 누르세요. /로 명령 목록, +로 파일을 추가합니다.|복사|복사됨|20MB를 넘는 파일은 추가할 수 없습니다|이 파일 형식은 OpenRouter로 보낼 수 없습니다|삭제|새 채팅',
+'pt-BR':'Adicionar arquivos|Fechar|Digite uma mensagem e pressione Enter. / mostra os comandos, + adiciona arquivos.|Copiar|Copiado|Não é possível adicionar arquivos acima de 20 MB|Este tipo de arquivo não pode ser enviado ao OpenRouter|Remover|Nova conversa',
+tr:'Dosya ekle|Kapat|Bir ileti yazıp Enter’a basın. / komutları gösterir, + dosya ekler.|Kopyala|Kopyalandı|20 MB’tan büyük dosyalar eklenemez|Bu dosya türü OpenRouter’a gönderilemez|Kaldır|Yeni sohbet',
+uk:'Додати файли|Закрити|Введіть повідомлення й натисніть Enter. / показує команди, + додає файли.|Копіювати|Скопійовано|Не можна додати файл, більший за 20 МБ|Цей тип файлу не можна надіслати в OpenRouter|Вилучити|Новий чат',
+vi:'Thêm tệp|Đóng|Nhập tin nhắn rồi nhấn Enter. / để xem lệnh, + để thêm tệp.|Sao chép|Đã sao chép|Không thể thêm tệp lớn hơn 20 MB|Không thể gửi loại tệp này tới OpenRouter|Xóa|Cuộc trò chuyện mới',
+'zh-CN':'添加文件|关闭|输入消息后按 Enter 发送。输入 / 查看命令，点 + 添加文件。|复制|已复制|无法添加超过 20 MB 的文件|无法将此类文件发送到 OpenRouter|移除|新对话',
+'zh-TW':'新增檔案|關閉|輸入訊息後按 Enter 傳送。輸入 / 查看指令，按 + 新增檔案。|複製|已複製|無法新增超過 20 MB 的檔案|無法將此類檔案傳送到 OpenRouter|移除|新對話'
 };
 
 function el(parent,tag,txt,cls){
@@ -1128,10 +1128,14 @@ class ClaudeNoteCli extends Plugin{
     this.raw=(await this.loadData())||{};
     this.s={...defaults,...this.raw.terminalV1};
     this.s.models={...this.s.models};this.s.efforts={...this.s.efforts};this.s.grants=[...this.s.grants];
+    // 1.2: date and time next to each answer became the default; older saved settings switch once.
+    const migrate=!this.s.timeDefault12;
+    if(migrate){this.s.time=true;this.s.timeDefault12=true;}
     const [lang,locale]=language(getLanguage());this.locale=locale;this.lang=lang;this.labels=Object.fromEntries('model effort note history time provider native'.split(' ').map((k,i)=>[k,tips[lang].split('|')[i]]));
     const strings=words[lang].split('|'),more=(extra[lang]||'').split('|'),fallback=extra.en.split('|');
     this.t=id=>{const i=ids.indexOf(id);if(i>=0)return strings[i]||id;const j=extraIds.indexOf(id);return more[j]||fallback[j]||id;};
     this.tail=Promise.resolve();this.chats=new Map();this.draft='';this.visible=false;this.files=[];
+    if(migrate)this.save();
     this.addSettingTab(new Preferences(this));
     this.addCommand({id:'toggle-terminal',name:this.t('panel'),callback:()=>this.toggle()});
     this.app.workspace.onLayoutReady(()=>{
@@ -1162,6 +1166,12 @@ class ClaudeNoteCli extends Plugin{
     this.tab.setAttribute('aria-expanded',String(this.visible));
     this.tab.classList.toggle('is-active',this.visible);
     if(this.visible){this.paint();this.input.focus();}
+  }
+  // Starts a new chat with the current provider for this note (same as /new).
+  reset(){
+    if(this.controller)return;
+    const c=this.conversation();c.id=null;c.messages=[];c.rows=[];
+    this.menu?.replaceChildren();this.paint();this.input?.focus();
   }
   conversation(){
     const key=this.target || null;
@@ -1203,6 +1213,7 @@ class ClaudeNoteCli extends Plugin{
     el(sw,'span',t('history')).onclick=()=>{const v=!s.history;s.history=v;this.save();toggle.setValue(v);};
 
     const tools=el(bar,'div',null,'cnc-tools');
+    iconButton(tools,'message-square-plus',t('newChat'),()=>this.reset(),'cnc-new').disabled=busy;
     iconButton(tools,'settings',t('settings'),()=>{this.app.setting?.open();this.app.setting?.openTabById(this.manifest.id);});
     iconButton(tools,'x',t('close'),()=>this.toggle());
 
@@ -1359,7 +1370,7 @@ class ClaudeNoteCli extends Plugin{
     const key=Object.fromEntries(specs)[cmd];
     this.draft='';
     if(key==='help')c.rows.push({kind:'system',who:APP,text:catalog(this,p).map(i=>i.key+'  '+i.desc).join('\n')});
-    if(key==='fresh'){c.id=null;c.messages=[];c.rows=[];}
+    if(key==='fresh'){c.id=null;c.messages=[];c.rows=[];c.home=undefined;}
     if(key==='model' && arg)this.s.models[p]=arg;
     if(key==='effort' && efforts[p].includes(arg))this.s.efforts[p]=arg;
     if(key==='provider' && names[arg])this.s.provider=arg;
