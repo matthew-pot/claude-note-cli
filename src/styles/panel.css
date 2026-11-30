@@ -1,0 +1,163 @@
+/* The chat panel (spec 8th ed. draft 3). The Codex approval card (.cxcli-card) is styled in codex.css. */
+.notecli-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0 !important;
+}
+.notecli-panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-2);
+  border-bottom: var(--border-width) solid var(--background-modifier-border);
+  flex-wrap: wrap;
+}
+.notecli-panel-mode {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-small);
+}
+.notecli-panel-chip {
+  font-size: var(--font-ui-small);
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notecli-panel-reflect.is-active {
+  color: var(--interactive-accent);
+}
+.notecli-panel-perm {
+  font-size: var(--font-ui-small);
+  margin-left: auto;
+}
+.notecli-panel-stop {
+  font-size: var(--font-ui-small);
+}
+.notecli-panel:not(.is-busy) .notecli-panel-stop {
+  display: none;
+}
+.notecli-panel-transcript {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: var(--size-4-2) var(--size-4-3);
+  user-select: text;
+}
+.notecli-panel-msg {
+  margin-bottom: var(--size-4-3);
+}
+.notecli-panel-meta {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-bottom: var(--size-2-1);
+}
+.notecli-panel-user .notecli-panel-text {
+  white-space: pre-wrap;
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-1) var(--size-4-2);
+}
+.notecli-panel-activity {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.notecli-panel-activity-item {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.notecli-panel-agent.is-working .notecli-panel-activity summary {
+  animation: notecli-panel-pulse 1.4s ease-in-out infinite;
+}
+@keyframes notecli-panel-pulse {
+  50% { opacity: 0.45; }
+}
+.notecli-panel-line {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  margin: var(--size-4-1) 0 var(--size-4-2);
+}
+.notecli-panel-error {
+  color: var(--text-error);
+}
+.notecli-panel-cards:empty {
+  display: none;
+}
+.notecli-panel-cards {
+  padding: 0 var(--size-4-2) var(--size-4-2);
+  max-height: 50%;
+  overflow-y: auto;
+}
+.notecli-panel-fork {
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-2);
+  background: var(--background-secondary);
+}
+.notecli-panel-fork-warn {
+  color: var(--text-warning);
+  font-size: var(--font-ui-small);
+  margin-top: var(--size-2-2);
+}
+.notecli-panel-fork-buttons {
+  display: flex;
+  gap: var(--size-4-2);
+  justify-content: flex-end;
+  margin-top: var(--size-4-2);
+}
+.notecli-panel-input {
+  border-top: var(--border-width) solid var(--background-modifier-border);
+  padding: var(--size-4-2);
+  position: relative;
+}
+.notecli-panel-input .cm-editor {
+  max-height: 12em;
+  background: var(--background-primary);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: var(--size-2-2) var(--size-4-2);
+}
+.notecli-panel-input .cm-editor.cm-focused {
+  outline: none;
+  border-color: var(--interactive-accent);
+}
+.notecli-panel-input .cm-content:empty::before,
+.notecli-panel-input .cm-content[data-placeholder]:has(> .cm-line:only-child:empty)::before {
+  content: attr(data-placeholder);
+  color: var(--text-faint);
+  position: absolute;
+  pointer-events: none;
+}
+.notecli-status-panel.notecli-status-hidden {
+  display: none;
+}
+/* the input's own suggestion list (src/panel/inputEditor.ts), opening upwards above the box */
+.notecli-input-suggest:empty {
+  display: none;
+}
+.notecli-input-suggest {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  max-height: 16em;
+  overflow-y: auto;
+  background: var(--background-primary);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+  z-index: var(--layer-popover);
+}
+.notecli-input-suggest-item {
+  padding: var(--size-2-2) var(--size-4-2);
+  cursor: pointer;
+}
+.notecli-input-suggest-item.is-selected {
+  background: var(--background-modifier-hover);
+}
+.notecli-input-suggest-detail {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}

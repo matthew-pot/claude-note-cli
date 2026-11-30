@@ -17,6 +17,9 @@ export const SCREEN_VIEW_MODES: Readonly<Record<string, ModeId>> = Object.freeze
   "note-cli-codex-terminal": "codex",
 });
 
+/** The host's own views: their keys belong to no engine (the chat panel handles its own). */
+export const HOST_VIEW_TYPES: ReadonlySet<string> = new Set(["note-cli-panel"]);
+
 export interface KeyPlace {
   /** data-type of the workspace leaf the key was pressed in, or null (not in a leaf). */
   leafType: string | null;
@@ -24,8 +27,10 @@ export interface KeyPlace {
   leafNoteMode: ModeId | null;
 }
 
-export function keyOwner(place: KeyPlace, activeNoteMode: ModeId): ModeId {
+/** null: the key was pressed in one of the host's own views, and no engine gets it. */
+export function keyOwner(place: KeyPlace, activeNoteMode: ModeId): ModeId | null {
   if (place.leafType !== null) {
+    if (HOST_VIEW_TYPES.has(place.leafType)) return null;
     const screen = SCREEN_VIEW_MODES[place.leafType];
     if (screen) return screen;
     if (place.leafNoteMode !== null) return place.leafNoteMode;

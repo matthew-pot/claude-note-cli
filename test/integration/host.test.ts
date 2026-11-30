@@ -180,7 +180,7 @@ test("both engines start inside the one plugin, without clashing registrations",
     assert.equal(codex.length, 11);
     assert.ok(codex.every((c: any) => c.name.startsWith("Codex: ")));
     assert.equal(new Set(ids).size, ids.length);
-    assert.deepEqual([...plugin.views.keys()].sort(), ["note-cli-codex-terminal", "note-cli-terminal"]);
+    assert.deepEqual([...plugin.views.keys()].sort(), ["note-cli-codex-terminal", "note-cli-panel", "note-cli-terminal"]);
     // one settings tab, with both modes' settings drawn into it
     assert.equal(plugin.settingTabs.length, 1);
     settingLog.length = 0;
@@ -199,8 +199,11 @@ test("both engines start inside the one plugin, without clashing registrations",
     assert.equal(sections[0].children[0], (plugin as any).tabs.get("claude").containerEl);
     assert.equal(sections[1].children[0], (plugin as any).tabs.get("codex").containerEl);
     assert.ok(settingLog.length > 20, "both engines drew their settings");
-    // 0.6.2's three status items and 0.4.2's two
-    assert.equal(plugin.statusItems.length, 5);
+    // the chat panel's settings come after "Common", before the modes
+    assert.equal(headings[1], "Chat panel");
+    for (const id of ["open-chat-panel", "send-selection-to-chat-panel"]) assert.ok(ids.includes(`note-cli:${id}`), id);
+    // 0.6.2's three status items, 0.4.2's two and the chat panel's reflect switch
+    assert.equal(plugin.statusItems.length, 6);
   } finally {
     plugin.unload();
   }
@@ -387,7 +390,9 @@ test("a mode's settings that fail to draw show the error; the next mode's sectio
 test("the ribbon icon makes a session note in the mode for new notes; its menu offers each running mode", { skip }, async () => {
   const { plugin } = await loadPlugin({ schema: 7, common: { newNoteMode: "codex" }, claude: { settingsVersion: 3, claudePath: CLAUDE }, codex: { codexPath: CODEX } });
   try {
-    assert.equal(plugin.ribbons.length, 1);
+    // the new session note, then the chat panel
+    assert.deepEqual(plugin.ribbons.map((x: any) => x.icon), ["terminal", "message-square"]);
+    assert.equal(plugin.ribbons[1].title, "Open the chat panel");
     const r = plugin.ribbons[0];
     assert.equal(r.icon, "terminal");
     assert.equal(r.title, "New session note");

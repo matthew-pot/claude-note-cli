@@ -7,6 +7,8 @@ export const Transaction = { addToHistory: { of: (x: unknown) => x }, userEvent:
 export const Prec = { high: (x: unknown) => x, highest: (x: unknown) => x };
 export class Text {}
 export class WidgetType {}
-export const Decoration = { none: [], set: (x: unknown) => x, mark: () => ({ range: () => ({}) }), widget: () => ({ range: () => ({}) }) };
-export const EditorView = { decorations: { from: (x: unknown) => x }, domEventHandlers: (x: unknown) => x, updateListener: { of: (x: unknown) => x }, findFromDOM: () => null };
+export const Decoration = { none: [], set: (x: unknown) => x, mark: () => ({ range: () => ({}) }), widget: () => ({ range: () => ({}) }), replace: () => ({ range: () => ({}) }) };
+export const EditorView = { decorations: { from: (x: unknown) => x }, domEventHandlers: (x: unknown) => x, updateListener: { of: (x: unknown) => x }, findFromDOM: () => null, lineWrapping: {} };
 export const ViewPlugin = { define: (x: unknown) => x, fromClass: (x: unknown) => x };
+export const keymap = { of: (x: unknown) => x };
+export class RangeSetBuilder { add() {} finish() { return []; } }

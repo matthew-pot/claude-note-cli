@@ -8,6 +8,8 @@
 import { App, Plugin, PluginSettingTab, Setting } from "obsidian";
 import { ht, type HostKey } from "./i18n";
 import type { ModeId } from "./modes";
+import type { PanelSettings } from "./data";
+import { pt } from "../panel/i18n";
 
 export interface SettingsHost {
   newNoteMode(): ModeId;
@@ -16,6 +18,8 @@ export interface SettingsHost {
   modeTab(mode: ModeId): PluginSettingTab | null;
   /** Why the mode is off (shown in its section), or null. */
   modeOff(mode: ModeId): string | null;
+  panel(): Readonly<PanelSettings>;
+  setPanel(patch: Partial<PanelSettings>): Promise<void>;
 }
 
 /** Product names, the same in every language (the dropdown). */
@@ -52,7 +56,49 @@ export class HostSettingTab extends PluginSettingTab {
             if (v === "claude" || v === "codex") await this.host.setNewNoteMode(v);
           }),
       );
+    this.drawPanel(containerEl);
     for (const mode of ["claude", "codex"] as const) this.drawMode(containerEl, mode);
+  }
+
+  private drawPanel(containerEl: HTMLElement): void {
+    const p = this.host.panel();
+    new Setting(containerEl).setName(pt("setPanelHeading")).setHeading();
+    new Setting(containerEl)
+      .setName(pt("setReflectDefault"))
+      .setDesc(pt("setReflectDefaultDesc"))
+      .addToggle((t) => t.setValue(p.reflectByDefault).onChange((v) => void this.host.setPanel({ reflectByDefault: v })));
+    new Setting(containerEl)
+      .setName(pt("setTellEdits"))
+      .setDesc(pt("setTellEditsDesc"))
+      .addToggle((t) => t.setValue(p.tellEditedReplies).onChange((v) => void this.host.setPanel({ tellEditedReplies: v })));
+    new Setting(containerEl).setName(pt("setTurnEdits")).addDropdown((d) =>
+      d
+        .addOption("ask", pt("setTurnEditsAsk"))
+        .addOption("deny", pt("setTurnEditsDeny"))
+        .addOption("allow", pt("setTurnEditsAllow"))
+        .setValue(p.turnEdits)
+        .onChange((v) => {
+          if (v === "ask" || v === "deny" || v === "allow") void this.host.setPanel({ turnEdits: v });
+        }),
+    );
+    new Setting(containerEl)
+      .setName(pt("setRebuildLimit"))
+      .setDesc(pt("setRebuildLimitDesc"))
+      .addText((t) =>
+        t.setValue(String(p.rebuildLimit)).onChange((v) => {
+          const n = Number(v.trim());
+          if (Number.isFinite(n) && n >= 0) void this.host.setPanel({ rebuildLimit: n });
+        }),
+      );
+    new Setting(containerEl).setName(pt("setSendKey")).addDropdown((d) =>
+      d
+        .addOption("enter", pt("setSendEnter"))
+        .addOption("mod-enter", pt("setSendMod"))
+        .setValue(p.sendKey)
+        .onChange((v) => {
+          if (v === "enter" || v === "mod-enter") void this.host.setPanel({ sendKey: v });
+        }),
+    );
   }
 
   private drawMode(containerEl: HTMLElement, mode: ModeId): void {

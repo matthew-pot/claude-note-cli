@@ -29,7 +29,8 @@ export interface EngineHost {
   commandId(mode: ModeId, id: string): string;
   commandName(mode: ModeId, name: string): string;
   /** The mode a key event belongs to (host/keys.ts). */
-  keyOwner(event: Event): ModeId;
+  /** The mode a key event belongs to; null when it belongs to the host's own views. */
+  keyOwner(event: Event): ModeId | null;
 }
 
 let constructing: { host: EngineHost; mode: ModeId } | null = null;

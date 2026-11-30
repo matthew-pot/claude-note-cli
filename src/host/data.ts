@@ -11,12 +11,28 @@ import { isModeId, type ModeId } from "./modes";
 
 export const DATA_SCHEMA = 7;
 
+/** The chat panel (spec 8th ed. draft 3–5). Kept in "common": 0.6.2 never reads it. */
+export interface PanelSettings {
+  /** The reflect switch's state in a new chat. */
+  reflectByDefault: boolean;
+  /** Tell Claude Code about replies edited in the note (5.6.2). */
+  tellEditedReplies: boolean;
+  /** When Claude Code edits the chat written into a note (5.6.5). */
+  turnEdits: "ask" | "deny" | "allow";
+  /** Characters of the note's chat sent again when Claude Code's record is gone (5.6.4). */
+  rebuildLimit: number;
+  sendKey: "enter" | "mod-enter";
+}
+
+export const PANEL_DEFAULTS: Readonly<PanelSettings> = Object.freeze({ reflectByDefault: true, tellEditedReplies: true, turnEdits: "ask", rebuildLimit: 20000, sendKey: "enter" });
+
 export interface CommonSettings {
   /** Spec 4.1 rule 4 and 8: the mode of a note that has no mode yet. */
   newNoteMode: ModeId;
+  panel: PanelSettings;
 }
 
-export const COMMON_DEFAULTS: Readonly<CommonSettings> = Object.freeze({ newNoteMode: "claude" });
+export const COMMON_DEFAULTS: Readonly<CommonSettings> = Object.freeze({ newNoteMode: "claude", panel: PANEL_DEFAULTS });
 
 export interface HostData {
   schema: number;
@@ -46,9 +62,22 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+export function readPanel(v: unknown): PanelSettings {
+  const p = isRecord(v) ? v : {};
+  const d = PANEL_DEFAULTS;
+  const limit = typeof p.rebuildLimit === "number" && Number.isFinite(p.rebuildLimit) ? Math.min(200000, Math.max(0, Math.round(p.rebuildLimit))) : d.rebuildLimit;
+  return {
+    reflectByDefault: typeof p.reflectByDefault === "boolean" ? p.reflectByDefault : d.reflectByDefault,
+    tellEditedReplies: typeof p.tellEditedReplies === "boolean" ? p.tellEditedReplies : d.tellEditedReplies,
+    turnEdits: p.turnEdits === "ask" || p.turnEdits === "deny" || p.turnEdits === "allow" ? p.turnEdits : d.turnEdits,
+    rebuildLimit: limit,
+    sendKey: p.sendKey === "enter" || p.sendKey === "mod-enter" ? p.sendKey : d.sendKey,
+  };
+}
+
 function readCommon(v: unknown): CommonSettings {
   const c = isRecord(v) ? v : {};
-  return { newNoteMode: isModeId(c.newNoteMode) ? c.newNoteMode : COMMON_DEFAULTS.newNoteMode };
+  return { newNoteMode: isModeId(c.newNoteMode) ? c.newNoteMode : COMMON_DEFAULTS.newNoteMode, panel: readPanel(c.panel) };
 }
 
 /** Never throws; whatever was stored is kept somewhere rather than dropped. */
@@ -121,6 +150,10 @@ export class DataStore {
   setSection(mode: ModeId, value: unknown): Promise<void> {
     this.data = { ...this.data, [mode]: cloneJson(value) ?? null };
     return this.flush();
+  }
+
+  setPanel(patch: Partial<PanelSettings>): Promise<void> {
+    return this.setCommon({ panel: readPanel({ ...this.data.common.panel, ...patch }) });
   }
 
   setCommon(patch: Partial<CommonSettings>): Promise<void> {

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Messages API stand-in that makes the agent edit a file: a user text "EDIT:<path>|<old>|<new>" is
-answered with a Read tool call, then an Edit tool call, then the final text "EDITED <path>".
-Any other text is answered with "REPLY:<text>". Logs every request as one JSON line.
+"""Messages API stand-in that drives the agent's tools. The last user text decides:
+  "EDIT:<path>|<old>|<new>"  a Read tool call, then an Edit tool call, then "EDITED <path>";
+  "BASH:<command>"           a Bash tool call, then "RAN";
+  "SLOW"                     starts a reply and never finishes it (for interrupting);
+  anything else              "REPLY:<text>".
+Logs every request as one JSON line.
 
 usage: mock_tools.py PORT LOGFILE
 """
@@ -29,6 +32,7 @@ class H(BaseHTTPRequestHandler):
                 "auth": self.headers.get("authorization"),
                 "x_api_key": self.headers.get("x-api-key"),
                 "model": (body or {}).get("model"),
+                "shape": [[m.get("role")] + ([p.get("type") + (":" + p.get("text", "")[:20] if p.get("type") == "text" else "") for p in m["content"]] if isinstance(m.get("content"), list) else ["str:" + str(m.get("content"))[:20]]) for m in (body or {}).get("messages", [])],
                 "user_texts": [part.get("text") if isinstance(part, dict) else part
                                for m in (body or {}).get("messages", []) if m.get("role") == "user"
                                for part in (m.get("content") if isinstance(m.get("content"), list) else [m.get("content")])
@@ -70,28 +74,58 @@ class H(BaseHTTPRequestHandler):
             return
         model = body.get("model", "mock")
         msgs = body.get("messages", [])
-        results = 0
-        first_text = ""
+        # Claude Code merges consecutive messages of one role, so the order of parts is not a
+        # reliable clock. Each prompt occurrence k gets its own tool IDs; the step is read from
+        # which of those IDs already have results.
+        prompts = []
+        result_ids = set()
         for m in msgs:
+            if m.get("role") != "user":
+                continue
             c = m.get("content")
-            if isinstance(c, list):
-                for part in c:
-                    if part.get("type") == "tool_result":
-                        results += 1
-                    if m.get("role") == "user" and part.get("type") == "text" and not part.get("text", "").startswith("<"):
-                        first_text = part["text"]
-            elif isinstance(c, str) and m.get("role") == "user":
-                first_text = c
-        # the last user text that is not a tool result decides the plan
+            parts = c if isinstance(c, list) else [{"type": "text", "text": c}]
+            for part in parts:
+                if part.get("type") == "tool_result":
+                    result_ids.add(part.get("tool_use_id"))
+                elif part.get("type") == "text" and not part.get("text", "").startswith("<"):
+                    prompts.append(part["text"])
+        first_text = prompts[-1] if prompts else ""
+        k = len(prompts)
+        rid = lambda name: f"toolu_{name}_{k}"
         blocks = []
         if first_text.startswith("EDIT:"):
             path, old, new = first_text[5:].split("|", 2)
-            if results == 0:
-                blocks = [{"type": "tool_use", "id": "toolu_read1", "name": "Read", "input": {"file_path": path}}]
-            elif results == 1:
-                blocks = [{"type": "tool_use", "id": "toolu_edit1", "name": "Edit", "input": {"file_path": path, "old_string": old, "new_string": new}}]
+            if rid("read") not in result_ids:
+                blocks = [{"type": "tool_use", "id": rid("read"), "name": "Read", "input": {"file_path": path}}]
+            elif rid("edit") not in result_ids:
+                blocks = [{"type": "tool_use", "id": rid("edit"), "name": "Edit", "input": {"file_path": path, "old_string": old, "new_string": new}}]
             else:
                 blocks = [{"type": "text", "text": "EDITED " + path}]
+        elif first_text.startswith("BASH:"):
+            if rid("bash") not in result_ids:
+                blocks = [{"type": "tool_use", "id": rid("bash"), "name": "Bash", "input": {"command": first_text[5:], "description": "probe"}}]
+            else:
+                blocks = [{"type": "text", "text": "RAN"}]
+        elif first_text.startswith("SLOW"):
+            # starts answering, then waits: the client interrupts
+            self.send_response(200)
+            self.send_header("content-type", "text/event-stream")
+            self.end_headers()
+            self.wfile.write(sse("message_start", {"type": "message_start", "message": {
+                "id": "msg_slow", "type": "message", "role": "assistant", "model": model, "content": [],
+                "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 10, "output_tokens": 0}}}))
+            self.wfile.write(sse("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}))
+            self.wfile.write(sse("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "thinking slowly"}}))
+            self.wfile.flush()
+            import time
+            try:
+                for _ in range(300):
+                    time.sleep(0.1)
+                    self.wfile.write(b": keep\n\n")
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            return
         else:
             blocks = [{"type": "text", "text": "REPLY:" + first_text}]
         stop = "tool_use" if blocks[0]["type"] == "tool_use" else "end_turn"

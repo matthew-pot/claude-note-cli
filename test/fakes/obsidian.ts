@@ -275,6 +275,7 @@ export class Menu {
     return this;
   }
   showAtMouseEvent(_ev: unknown) { Menu.last = this; }
+  showAtPosition(_p: unknown) { Menu.last = this; }
 }
 export class Scope {
   constructor(_parent?: unknown) {}
@@ -383,3 +384,14 @@ export function makeApp(base: string) {
   };
   return app;
 }
+export function setIcon(el: any, name: string) {
+  if (el && typeof el === "object") el.dataset ? (el.dataset.icon = name) : (el.icon = name);
+}
+export const rendered: string[] = [];
+export const MarkdownRenderer = {
+  render: async (_app: unknown, md: string, el: any) => {
+    rendered.push(md);
+    if (el && "textContent" in el) el.textContent = md;
+  },
+};
+export class WorkspaceLeaf {}
