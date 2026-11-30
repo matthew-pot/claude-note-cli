@@ -1,3 +1,6 @@
+/* Claude Note CLI: the host (spec 7th ed. 3.2) — a mode's status bar items while the active note is in another mode */
+.status-bar-item.notecli-status-hidden { display: none; }
+
 /*! Claude Note CLI - Copyright (c) 2026 Matthew. Released under the MIT License (see LICENSE). */
 /* Claude Note CLI — 実行中の表示と承認カード */
 .ncli-run {
@@ -169,6 +172,160 @@ a.ncli-input-link { cursor: var(--cursor-link); }
 .ncli-help-keys { font-family: var(--font-monospace); white-space: nowrap; }
 .ncli-help-screen td { color: var(--text-muted); }
 .ncli-model-input { width: 100%; }
+
+/*! Codex Note CLI - Copyright (c) 2026 Matthew. Released under the MIT License (see LICENSE). */
+/* Codex Note CLI: run panel, approval cards and prompt bar */
+.cxcli-run {
+  border: 1px solid var(--background-modifier-border);
+  border-inline-start: 3px solid var(--interactive-accent);
+  border-radius: var(--radius-s);
+  padding: var(--size-4-2) var(--size-4-3);
+  margin: var(--size-4-1) 0 var(--size-4-2);
+  background: var(--background-secondary);
+}
+.cxcli-run-head { display: flex; justify-content: space-between; align-items: center; gap: var(--size-4-2); }
+.cxcli-run-phase { font-size: var(--font-ui-small); color: var(--text-muted); }
+.cxcli-run-stream, .cxcli-run-tools {
+  white-space: pre-wrap;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  margin: var(--size-4-1) 0 0;
+  max-height: 40vh;
+  overflow-y: auto;
+  /* answers, commands and diffs pick their direction per paragraph (English or code in a right-to-left UI, and the reverse) */
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+.cxcli-run-tools { color: var(--text-muted); }
+.cxcli-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: var(--size-4-2);
+  margin-top: var(--size-4-2);
+  background: var(--background-primary);
+}
+.cxcli-card-title { font-weight: var(--font-semibold); margin-bottom: var(--size-4-1); }
+.cxcli-card-row { display: flex; gap: var(--size-4-2); font-size: var(--font-ui-small); }
+.cxcli-card-key { color: var(--text-muted); min-width: 6em; }
+.cxcli-card-val { word-break: break-all; white-space: pre-wrap; unicode-bidi: plaintext; }
+.cxcli-card-reason { font-size: var(--font-ui-small); color: var(--text-muted); margin-top: var(--size-4-1); }
+.cxcli-card-warning { font-size: var(--font-ui-small); color: var(--text-warning); margin-top: var(--size-4-1); }
+.cxcli-card-body {
+  white-space: pre-wrap;
+  font-size: var(--font-ui-smaller);
+  max-height: 30vh;
+  overflow: auto;
+  margin: var(--size-4-1) 0;
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+.cxcli-card-msg { width: 100%; margin-top: var(--size-4-1); }
+.cxcli-card-buttons { display: flex; flex-wrap: wrap; gap: var(--size-4-2); margin-top: var(--size-4-2); }
+.cxcli-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-3);
+  padding-top: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+.cxcli-card-footer .cxcli-card-buttons { margin-top: 0; justify-content: flex-end; }
+.cxcli-card-always {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--size-4-2);
+  align-items: center;
+}
+.cxcli-card-always-box { grid-column: 1; grid-row: 1; margin: 0; }
+.cxcli-card-always-label { grid-column: 2; grid-row: 1; cursor: pointer; }
+.cxcli-card-always-note { grid-column: 2; grid-row: 2; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.cxcli-card-opt { display: block; font-size: var(--font-ui-small); }
+.cxcli-card-desc { color: var(--text-muted); }
+.cxcli-card-q { margin-bottom: var(--size-4-2); }
+.cxcli-modal-pre { white-space: pre-wrap; max-height: 40vh; overflow: auto; background: var(--background-secondary); padding: var(--size-4-2); unicode-bidi: plaintext; text-align: start; }
+
+.cxcli-suggest-desc {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.cxcli-suggest-tag {
+  margin-inline-start: var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 0 var(--size-2-1);
+}
+
+/* prompt bar: near the top of the window, like the command palette */
+.modal.cxcli-bar {
+  align-self: flex-start;
+  margin-top: 12vh;
+  width: min(720px, 92vw);
+  padding: var(--size-4-3);
+}
+.cxcli-bar .modal-close-button { display: none; }
+.cxcli-bar-input {
+  width: 100%;
+  resize: none;
+  font-size: var(--font-ui-medium);
+  font-family: var(--font-text);
+}
+.cxcli-bar-hint {
+  margin-top: var(--size-4-1);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+/* badge on an output block that was edited after it was written (spec 4.4) */
+.cxcli-tampered-badge {
+  display: inline-block;
+  margin-inline-start: var(--size-4-2);
+  padding: 1px var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  color: var(--text-warning);
+  border: 1px solid var(--text-warning);
+  border-radius: var(--radius-s);
+  vertical-align: middle;
+}
+
+/* the run panel inside Reading view */
+.markdown-preview-view .callout[data-callout="cxcli-out"] .cxcli-run {
+  margin-top: var(--size-4-2);
+  background: var(--background-primary);
+}
+
+/* [[ ]] inside an input block (Obsidian does not treat text in a code block as a link) */
+.cxcli-input-link {
+  color: var(--link-color);
+  text-decoration: underline;
+}
+.cxcli-input-link.is-unresolved {
+  color: var(--link-unresolved-color);
+  opacity: var(--link-unresolved-opacity);
+  text-decoration-style: dotted;
+}
+a.cxcli-input-link { cursor: var(--cursor-link); }
+
+/* Codex Note CLI additions */
+.cxcli-run-abort { flex-shrink: 0; }
+.cxcli-run-cards:empty { display: none; }
+.cxcli-card-note { font-size: var(--font-ui-small); color: var(--text-muted); margin: var(--size-4-1) 0; unicode-bidi: plaintext; text-align: start; }
+.cxcli-card-rows { display: flex; flex-direction: column; gap: var(--size-2-1); }
+.cxcli-card-rows .cxcli-card-val { direction: ltr; text-align: start; }
+.cxcli-card-questions { display: flex; flex-direction: column; gap: var(--size-4-2); }
+.cxcli-card-questions input[type="text"],
+.cxcli-card-questions input[type="password"] { width: 100%; }
+
+/* ---- the interactive screen (spec 13.3) ---- */
+/* the tab's content element: the leaf's type in the selector outweighs Obsidian's padding of .view-content */
+.workspace-leaf-content[data-type="note-cli-codex-terminal"] > .view-content.cxcli-term { padding: 0; }
+.cxcli-term { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.cxcli-term-bar { display: flex; align-items: center; gap: var(--size-4-2); padding: var(--size-4-1) var(--size-4-2); border-bottom: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); color: var(--text-muted); }
+.cxcli-term-host { flex: 1 1 auto; min-height: 0; padding: var(--size-4-1); background: var(--background-primary); }
+.cxcli-term-host .xterm { height: 100%; }
 
 /* ---- xterm.js (MIT License, see NOTICE): css/xterm.css ---- */
 /**

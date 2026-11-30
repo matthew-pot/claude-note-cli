@@ -1,0 +1,172 @@
+/*! Claude Note CLI - Copyright (c) 2026 Matthew. Released under the MIT License (see LICENSE). */
+/* Claude Note CLI — 実行中の表示と承認カード */
+.ncli-run {
+  border: 1px solid var(--background-modifier-border);
+  border-inline-start: 3px solid var(--interactive-accent);
+  border-radius: var(--radius-s);
+  padding: var(--size-4-2) var(--size-4-3);
+  margin: var(--size-4-1) 0 var(--size-4-2);
+  background: var(--background-secondary);
+}
+.ncli-run-head { display: flex; justify-content: space-between; align-items: center; gap: var(--size-4-2); }
+.ncli-run-phase { font-size: var(--font-ui-small); color: var(--text-muted); }
+.ncli-run-stream, .ncli-run-tools {
+  white-space: pre-wrap;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  margin: var(--size-4-1) 0 0;
+  max-height: 40vh;
+  overflow-y: auto;
+  /* 応答・コマンド・差分は、段落ごとに文字の向きを決める（右から左の UI の中の英語やコード、その逆） */
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+.ncli-run-tools { color: var(--text-muted); }
+.ncli-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: var(--size-4-2);
+  margin-top: var(--size-4-2);
+  background: var(--background-primary);
+}
+.ncli-card-title { font-weight: var(--font-semibold); margin-bottom: var(--size-4-1); }
+.ncli-card-row { display: flex; gap: var(--size-4-2); font-size: var(--font-ui-small); }
+.ncli-card-key { color: var(--text-muted); min-width: 6em; }
+.ncli-card-val { word-break: break-all; white-space: pre-wrap; unicode-bidi: plaintext; }
+.ncli-card-reason { font-size: var(--font-ui-small); color: var(--text-muted); margin-top: var(--size-4-1); }
+.ncli-card-warning { font-size: var(--font-ui-small); color: var(--text-warning); margin-top: var(--size-4-1); }
+.ncli-card-body {
+  white-space: pre-wrap;
+  font-size: var(--font-ui-smaller);
+  max-height: 30vh;
+  overflow: auto;
+  margin: var(--size-4-1) 0;
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+.ncli-card-msg { width: 100%; margin-top: var(--size-4-1); }
+.ncli-card-buttons { display: flex; flex-wrap: wrap; gap: var(--size-4-2); margin-top: var(--size-4-2); }
+.ncli-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-3);
+  padding-top: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+.ncli-card-footer .ncli-card-buttons { margin-top: 0; justify-content: flex-end; }
+.ncli-card-always {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--size-4-2);
+  align-items: center;
+}
+.ncli-card-always-box { grid-column: 1; grid-row: 1; margin: 0; }
+.ncli-card-always-label { grid-column: 2; grid-row: 1; cursor: pointer; }
+.ncli-card-always-note { grid-column: 2; grid-row: 2; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.ncli-card-opt { display: block; font-size: var(--font-ui-small); }
+.ncli-card-desc { color: var(--text-muted); }
+.ncli-card-q { margin-bottom: var(--size-4-2); }
+.ncli-modal-pre { white-space: pre-wrap; max-height: 40vh; overflow: auto; background: var(--background-secondary); padding: var(--size-4-2); unicode-bidi: plaintext; text-align: start; }
+
+.ncli-suggest-desc {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.ncli-suggest-tag {
+  margin-inline-start: var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 0 var(--size-2-1);
+}
+
+/* 指示バー：コマンドパレットのように画面の上の方に出す */
+.modal.ncli-bar {
+  align-self: flex-start;
+  margin-top: 12vh;
+  width: min(720px, 92vw);
+  padding: var(--size-4-3);
+}
+.ncli-bar .modal-close-button { display: none; }
+.ncli-bar-input {
+  width: 100%;
+  resize: none;
+  font-size: var(--font-ui-medium);
+  font-family: var(--font-text);
+}
+.ncli-bar-hint {
+  margin-top: var(--size-4-1);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+/* 過去出力ブロックの編集検知バッジ（4.4） */
+.ncli-tampered-badge {
+  display: inline-block;
+  margin-inline-start: var(--size-4-2);
+  padding: 1px var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  color: var(--text-warning);
+  border: 1px solid var(--text-warning);
+  border-radius: var(--radius-s);
+  vertical-align: middle;
+}
+
+/* 閲覧表示（Reading View）内の実行中ウィジェット */
+.markdown-preview-view .callout[data-callout="ncli-out"] .ncli-run {
+  margin-top: var(--size-4-2);
+  background: var(--background-primary);
+}
+
+/* 入力ブロックの中の [[ ]]（コードブロックの中なので、Obsidian はリンクとして扱わない） */
+.ncli-input-link {
+  color: var(--link-color);
+  text-decoration: underline;
+}
+.ncli-input-link.is-unresolved {
+  color: var(--link-unresolved-color);
+  opacity: var(--link-unresolved-opacity);
+  text-decoration-style: dotted;
+}
+a.ncli-input-link { cursor: var(--cursor-link); }
+
+/* 対話画面（Claude Code 自身の画面を xterm.js で描く） */
+.ncli-term {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  height: 100%;
+}
+.ncli-term-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--size-4-1) var(--size-4-2);
+  background: var(--background-primary);
+}
+.ncli-term-host .xterm { height: 100%; }
+.ncli-term-host .xterm .xterm-viewport { background-color: transparent; }
+.ncli-term-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.ncli-term-msg { white-space: pre-wrap; unicode-bidi: plaintext; }
+
+/* ショートカットの一覧 */
+.ncli-help-table { width: 100%; border-collapse: collapse; font-size: var(--font-ui-small); }
+.ncli-help-table td { padding: var(--size-2-2) var(--size-4-2); vertical-align: top; border-top: 1px solid var(--background-modifier-border); }
+.ncli-help-keys { font-family: var(--font-monospace); white-space: nowrap; }
+.ncli-help-screen td { color: var(--text-muted); }
+.ncli-model-input { width: 100%; }
+

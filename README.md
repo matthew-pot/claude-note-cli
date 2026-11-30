@@ -1,10 +1,21 @@
 # Claude Note CLI
 
-Turn an Obsidian note into a Claude Code session. You write an instruction in the note, press a key, and Claude Code's answer, its tool approvals and the files it touched come back into the same note. The note keeps the whole conversation, so you can read it later, link to it, and pick the session up again.
+Turn an Obsidian note into a Claude Code session or a Codex thread. You write an instruction in the note, press a key, and Claude Code's answer, its tool approvals and the files it touched come back into the same note. The note keeps the whole conversation, so you can read it later, link to it, and pick the session up again.
 
-> **Status:** development version (0.6.x), available in the [Community plugins directory](https://community.obsidian.md/plugins/note-cli). Version 0.5 was tested on macOS. The additions in 0.6 (Claude Code's command line, the interactive screen, the keyboard shortcuts) have so far been tested only with automated tests on Linux, not yet inside Obsidian. Windows is not yet tested.
+> **Status:** this branch is the development version of 0.7.0 (stages 0–2 of the integration with Codex Note CLI), not a release. 0.6.2 is the version in the [Community plugins directory](https://community.obsidian.md/plugins/note-cli). Version 0.5 was tested on macOS; 0.6 and this branch have so far been tested only with automated tests on Linux, not yet inside Obsidian. Windows is not yet tested.
 
-> **Not affiliated with Anthropic.** This is an independent plugin. "Claude" and "Claude Code" are trademarks of Anthropic. The plugin starts the Claude Code program that you install yourself; it does not include or redistribute any Anthropic software.
+> **Not affiliated with Anthropic or OpenAI.** This is an independent plugin. "Claude" and "Claude Code" are trademarks of Anthropic; "Codex" is a trademark of OpenAI. The plugin starts the Claude Code and Codex programs that you install yourself; it does not include or redistribute any Anthropic or OpenAI software.
+
+## Modes (0.7.0 development)
+
+Each session note is in one of two modes:
+
+- **Claude Code** — the note works exactly as in Claude Note CLI 0.6.2 (input blocks ` ```ncli `, properties `notecli-…`). Everything below describes this mode.
+- **Codex** — the note works exactly as in [Codex Note CLI](https://github.com/matthew-pot/codex-note-cli) 0.4.2 (input blocks ` ```cxcli `, properties `cxnote-…`); see that plugin's README for its input and shortcuts. Notes made with Codex Note CLI open and continue here.
+
+A note's mode comes from its properties: `notecli-backend`, then `cxnote-…` (Codex), then `notecli-…` (Claude Code). An ordinary note uses the setting **Mode for new notes** (Claude Code unless changed): it decides which mode's trigger answers and whose status bar items show. Both modes have their own commands; Codex's are named "Codex: …". You need at least one of `claude` and `codex` installed.
+
+If Codex Note CLI is also enabled in the vault, the Codex mode stays off (both would run the same notes); disable Codex Note CLI to use it. Switching a note's mode, the `:mode` command and choosing a provider (OpenRouter and others) are later stages of 0.7.0.
 
 ## How it works
 
@@ -105,13 +116,14 @@ Claude Code's path and model, the line-start trigger, the folder for new session
 
 ### Network use
 
-The plugin itself makes no network requests and has no telemetry. It starts the Claude Code program, which sends your instructions, the notes and command output you include, and the files Claude Code reads with its tools to Anthropic (or to the provider you configured in Claude Code), and which may use the internet through its own tools such as web search and web fetch. See Anthropic's terms and privacy policy for how that data is handled.
+The plugin itself makes no network requests and has no telemetry. It starts the Claude Code program, which sends your instructions, the notes and command output you include, and the files Claude Code reads with its tools to Anthropic (or to the provider you configured in Claude Code), and which may use the internet through its own tools such as web search and web fetch. See Anthropic's terms and privacy policy for how that data is handled. In the Codex mode, the plugin starts the Codex CLI, which sends the same kinds of data to OpenAI (or to the provider set in your Codex configuration); web search follows Codex's own setting unless you change it in the plugin settings, and the network for commands in Codex's sandbox is off unless you turn it on.
 
 ### Programs the plugin starts (Node.js `child_process`)
 
 The plugin is a front end for the Claude Code CLI, so it starts programs on your computer. Programs started this way have the same access to your computer as programs you start yourself. The plugin starts them only as part of something you do in a session note, a command or the settings:
 
 - Claude Code (`claude`) for each run, and `claude --version` when it looks for Claude Code;
+- in the Codex mode, the Codex CLI (`codex app-server`) for each run, `codex` in the interactive screen and for the `codex …` command lines you type, and `codex --version` when it looks for Codex;
 - your login shell once, to read the `PATH` and other environment variables a terminal would have (macOS and Linux; it prints the environment and exits);
 - Python (`python3`, `python` on Windows, or the path in the settings) for the interactive screen, with a small helper script that creates a terminal for `claude` (the script is passed on the command line and no file is written), and once to check that it works;
 - your shell for the commands you write on `!` lines;
@@ -132,7 +144,8 @@ Notes are read and written through Obsidian's own API. The plugin uses Node.js's
 - the working folder: its real path, whether it exists, and whether it holds `.claude` or `.mcp.json` (before asking whether you trust it); and listing its file names for `@` completion (hidden folders and `node_modules` skipped, at most 5000 files, 8 levels deep);
 - Claude Code's own files: to check whether a session can be resumed, it lists the session files under Claude Code's configuration folder (`~/.claude/projects/`, or `CLAUDE_CONFIG_DIR`); after the interactive screen closes, it reads that session's conversation record there (`<session>.jsonl`) to write the turns into the note. It never reads Claude Code's credential files and blocks Claude Code's tools from reading them;
 - resolving the real paths of the notes and folders that Claude Code's tools must not touch;
-- the temporary file of Ctrl+G, in your system's temporary folder, which it deletes afterwards.
+- the temporary file of Ctrl+G, in your system's temporary folder, which it deletes afterwards;
+- in the Codex mode: whether the working folder holds `AGENTS.md` or `.codex`; the copies of files taken before an approved change (for `:undo`) and the diffs for `/diff`, in your user cache folder (`~/Library/Caches/note-cli/codex`, `%LOCALAPPDATA%\note-cli\codex\Cache` or `~/.cache/note-cli/codex`; at most the 20 newest turns and 50 MB).
 
 It does not write any other file outside the vault.
 
@@ -146,7 +159,7 @@ The plugin uses the clipboard only in the interactive screen: it writes the sele
 
 ### Data stored by the plugin
 
-Settings are saved in the plugin's `data.json`. Trusted folders, "always allow" rules, the list of available commands, per-session cost totals, each note's permission mode and your past inputs (for recall with ↑ and Ctrl+R, up to 200) are saved in this device's local storage and are not synced. The model chosen for a note with Option/Alt+P is written to the note's `notecli-model` property.
+Settings are saved in the plugin's `data.json`, each mode's in its own section (`claude`, `codex`) with the shared ones in `common`; the Claude Code settings are also kept at the top level, as 0.6.2 stored them, so that going back to 0.6.2 keeps them. In the Codex mode, "always allow" rules, trusted folders, each note's `/permissions` choice and the notes whose screen turns are not written in yet are kept in this device's local storage under names starting `note-cli-codex-` (not shared with Codex Note CLI). Trusted folders, "always allow" rules, the list of available commands, per-session cost totals, each note's permission mode and your past inputs (for recall with ↑ and Ctrl+R, up to 200) are saved in this device's local storage and are not synced. The model chosen for a note with Option/Alt+P is written to the note's `notecli-model` property.
 
 ## Limitations
 
@@ -155,6 +168,8 @@ Settings are saved in the plugin's `data.json`. Trusted folders, "always allow" 
 - **In the interactive screen, Claude Code's own permission prompts apply, not the note's approval cards.** The plugin starts it in the note's permission mode and passes the paths it protects (the session note, the vault's configuration folder, blocked folders, tags and patterns) as deny rules, but the checks that need the plugin while a tool runs (tags added during the run, symbolic links, paths inside shell commands) are not available there, "always allow" rules do not apply, and you can change the permission mode inside the screen. File changes made there are not covered by the note's approval record.
 - The permission modes `acceptEdits` and `plan` for turns run in the note (Shift+Tab) are passed to Claude Code as they are; in `acceptEdits`, edits inside the working folder no longer show an approval card. Protected paths stay blocked in every mode.
 - Windows support is untested.
+- The Codex mode has Codex Note CLI 0.4.2's limitations (see its README): among them, its sandbox was checked on Linux only, and its interactive screen uses Codex's own approvals.
+- Stopping the plugin (or quitting Obsidian) hangs up open interactive screens: the program gets a hang-up signal and three seconds to save its turn, and is then ended. Turns it saved are written into the note at its next run.
 
 ## Contributing
 

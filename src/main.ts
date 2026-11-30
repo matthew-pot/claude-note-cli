@@ -1,0 +1,177 @@
+/**
+ * Claude Note CLI — an Obsidian note as a Claude Code session or a Codex thread.
+ * Copyright (c) 2026 Matthew. MIT License.
+ *
+ * The plugin is a host for one engine per mode (spec 7th ed. 3.2, 3.3):
+ *   - Claude Code: Claude Note CLI 0.6.2's engine (src/modes/claude),
+ *   - Codex: Codex Note CLI 0.4.2's engine (src/modes/codex).
+ * This file decides which engine answers for which note, keeps their settings in one data.json and
+ * one settings tab, and shows only the active mode's status bar items. Stage 1–2 add no features:
+ * each mode does what its plugin did.
+ */
+import { Notice, Plugin, PluginSettingTab, TFile, getLanguage } from "obsidian";
+import { DataStore, migrateData, type MigrationKind } from "./host/data";
+import { EngineBase, constructEngine, type EngineHost } from "./host/engine";
+import { setHostLang, ht } from "./host/i18n";
+import { MODE_IDS, commandIdFor, commandNameFor, decideMode, type ModeId } from "./host/modes";
+import { HostSettingTab } from "./host/settings";
+import { ClaudeEngineCtor } from "./modes/claude";
+import CodexEngine from "./modes/codex/engine";
+
+/** The standalone Codex plugin; running both would run the same cxcli notes twice. */
+export const CODEX_STANDALONE_ID = "codex-note-cli";
+
+interface StatusEntry {
+  mode: ModeId;
+  el: HTMLElement;
+}
+
+export default class NoteCliPlugin extends Plugin {
+  private store!: DataStore;
+  readonly engines = new Map<ModeId, EngineBase>();
+  private readonly tabs = new Map<ModeId, PluginSettingTab>();
+  private readonly off = new Map<ModeId, string>();
+  private readonly statusEntries: StatusEntry[] = [];
+  /** How data.json was read at load (for the tests and for diagnosis). */
+  dataMigration: MigrationKind = "empty";
+
+  async onload(): Promise<void> {
+    let lang = "en";
+    try {
+      lang = getLanguage();
+    } catch {
+      /* older Obsidian */
+    }
+    setHostLang(lang);
+    const migrated = migrateData(await this.loadData());
+    this.dataMigration = migrated.kind;
+    this.store = new DataStore(migrated.data, (file) => this.saveData(file));
+    this.addSettingTab(
+      new HostSettingTab(this.app, this, {
+        newNoteMode: () => this.store.common.newNoteMode,
+        setNewNoteMode: async (mode) => {
+          await this.store.setCommon({ newNoteMode: mode });
+          this.refreshStatus();
+        },
+        modeTab: (mode) => this.tabs.get(mode) ?? null,
+        modeOff: (mode) => this.off.get(mode) ?? null,
+      }),
+    );
+
+    const host = this.engineHost();
+    // The Claude Code mode first: in 0.6.2 its status bar items were the plugin's only ones.
+    await this.startEngine("claude", () => constructEngine(host, "claude", () => new ClaudeEngineCtor(this.app, this.manifest)));
+    if (this.standaloneCodexEnabled()) {
+      this.off.set("codex", ht("codexStandalone"));
+      new Notice(ht("codexStandalone"), 15000);
+    } else {
+      await this.startEngine("codex", () => constructEngine(host, "codex", () => new CodexEngine(this.app, this.manifest)));
+    }
+
+    const refresh = () => this.refreshStatus();
+    this.registerEvent(this.app.workspace.on("active-leaf-change", refresh));
+    this.registerEvent(this.app.workspace.on("file-open", refresh));
+    this.registerEvent(
+      this.app.metadataCache.on("changed", (file) => {
+        if (file.path === this.app.workspace.getActiveFile()?.path) refresh();
+      }),
+    );
+    this.app.workspace.onLayoutReady(refresh);
+    refresh();
+  }
+
+  onunload(): void {
+    // The engines are children of this plugin: Obsidian unloads them (and runs their onunload) with it.
+  }
+
+  /** The mode of a note (spec 4.1); null: no note. */
+  modeOf(file: TFile | null): ModeId {
+    const fallback = this.store?.common.newNoteMode ?? "claude";
+    if (!file) return fallback;
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter ?? null;
+    return decideMode(fm, fallback).mode;
+  }
+
+  /** True when the mode's engine is running. */
+  isModeOn(mode: ModeId): boolean {
+    return this.engines.has(mode) && !this.off.has(mode);
+  }
+
+  private engineHost(): EngineHost {
+    return {
+      plugin: this,
+      loadSection: (mode) => this.store.section(mode),
+      saveSection: (mode, value) => this.store.setSection(mode, value),
+      owns: (mode, file) => this.modeOf(file) === mode,
+      statusItem: (mode) => {
+        const el = this.addStatusBarItem();
+        el.addClass("notecli-status", `notecli-status-${mode}`);
+        this.statusEntries.push({ mode, el });
+        this.showStatus({ mode, el });
+        return el;
+      },
+      settingTab: (mode, tab) => {
+        this.tabs.set(mode, tab);
+      },
+      commandId: commandIdFor,
+      commandName: commandNameFor,
+    };
+  }
+
+  private async startEngine(mode: ModeId, make: () => EngineBase): Promise<void> {
+    let engine: EngineBase;
+    try {
+      engine = make();
+    } catch (e) {
+      this.engineFailed(mode, e);
+      return;
+    }
+    // Component.load() does not wait for an async onload; wrap it so a failure is caught and shown.
+    let started: Promise<void> = Promise.resolve();
+    const original = (engine as unknown as { onload: () => unknown }).onload.bind(engine);
+    (engine as unknown as { onload: () => void }).onload = () => {
+      started = Promise.resolve().then(() => original() as Promise<void> | void);
+    };
+    this.engines.set(mode, engine);
+    this.addChild(engine);
+    try {
+      await started;
+    } catch (e) {
+      this.engineFailed(mode, e);
+      // undo what it registered before failing (events, DOM handlers, timers) and drop it
+      this.engines.delete(mode);
+      try {
+        this.removeChild(engine);
+      } catch (e2) {
+        console.error(`[note-cli] the ${mode} mode could not be unloaded after failing`, e2);
+      }
+    }
+  }
+
+  private engineFailed(mode: ModeId, e: unknown): void {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error(`[note-cli] the ${mode} mode could not start`, e);
+    this.off.set(mode, msg);
+    new Notice(ht("engineFailed", { mode, error: msg }), 15000);
+  }
+
+  private standaloneCodexEnabled(): boolean {
+    const plugins = (this.app as unknown as { plugins?: { enabledPlugins?: Set<string> } }).plugins;
+    try {
+      return plugins?.enabledPlugins?.has(CODEX_STANDALONE_ID) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  private refreshStatus(): void {
+    for (const s of this.statusEntries) this.showStatus(s);
+  }
+
+  private showStatus(s: StatusEntry): void {
+    const active = this.app.workspace?.getActiveFile?.() ?? null;
+    s.el.toggleClass("notecli-status-hidden", this.modeOf(active) !== s.mode);
+  }
+}
+
+export { MODE_IDS };

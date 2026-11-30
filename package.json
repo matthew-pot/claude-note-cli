@@ -1,0 +1,33 @@
+{
+  "name": "claude-note-cli",
+  "version": "0.7.0-dev.2",
+  "private": true,
+  "description": "Turn an Obsidian note into a Claude Code session or a Codex thread.",
+  "license": "MIT",
+  "author": "Matthew",
+  "scripts": {
+    "build": "node scripts/build-i18n.mjs && node scripts/extract-claude-0.6.2.mjs && node scripts/build-css.mjs && tsc --noEmit && node esbuild.config.mjs production",
+    "dev": "node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test.mjs unit",
+    "test:integration": "node scripts/test.mjs integration",
+    "i18n": "node scripts/build-i18n.mjs",
+    "engine": "node scripts/extract-claude-0.6.2.mjs",
+    "css": "node scripts/build-css.mjs",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.38.6",
+    "@types/node": "^22.20.7",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/headless": "^6.0.0",
+    "@xterm/xterm": "^6.0.0",
+    "esbuild": "^0.25.12",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "obsidian": "^1.11.4",
+    "typescript": "5.8",
+    "typescript-eslint": "^8.74.0"
+  }
+}

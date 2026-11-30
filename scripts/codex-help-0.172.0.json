@@ -1,0 +1,3916 @@
+{
+ "": {
+  "subs": [
+   "agents",
+   "exec",
+   "review",
+   "login",
+   "logout",
+   "mcp",
+   "plugin",
+   "app-server",
+   "remote-control",
+   "completion",
+   "update",
+   "doctor",
+   "sandbox",
+   "debug",
+   "apply",
+   "resume",
+   "queue",
+   "archive",
+   "delete",
+   "migrate-rollouts",
+   "migrate-nfs-db",
+   "unarchive",
+   "fork",
+   "cloud",
+   "exec-server",
+   "features"
+  ],
+  "aliases": {
+   "exec": [
+    "e"
+   ]
+  },
+  "args": [
+   "[PROMPT]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--image",
+    "short": "-i",
+    "value": "<FILE>..."
+   },
+   {
+    "long": "--model",
+    "short": "-m",
+    "value": "<MODEL>"
+   },
+   {
+    "long": "--oss",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--local-provider",
+    "short": null,
+    "value": "<OSS_PROVIDER>"
+   },
+   {
+    "long": "--profile",
+    "short": "-p",
+    "value": "<CONFIG_PROFILE_V2>"
+   },
+   {
+    "long": "--sandbox",
+    "short": "-s",
+    "value": "<SANDBOX_MODE>"
+   },
+   {
+    "long": "--approve-for-me",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-approvals-and-sandbox",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-hook-trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--cd",
+    "short": "-C",
+    "value": "<DIR>"
+   },
+   {
+    "long": "--worktree",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--add-dir",
+    "short": null,
+    "value": "<DIR>"
+   },
+   {
+    "long": "--ask-for-approval",
+    "short": "-a",
+    "value": "<APPROVAL_POLICY>"
+   },
+   {
+    "long": "--search",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--no-alt-screen",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--no-daemon",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   },
+   {
+    "long": "--version",
+    "short": "-V",
+    "value": ""
+   }
+  ]
+ },
+ "agents": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--no-daemon",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--cd",
+    "short": "-C",
+    "value": "<DIR>"
+   },
+   {
+    "long": "--no-alt-screen",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "exec": {
+  "subs": [
+   "resume",
+   "fork",
+   "review"
+  ],
+  "aliases": {},
+  "args": [
+   "[PROMPT]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--image",
+    "short": "-i",
+    "value": "<FILE>..."
+   },
+   {
+    "long": "--model",
+    "short": "-m",
+    "value": "<MODEL>"
+   },
+   {
+    "long": "--oss",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--local-provider",
+    "short": null,
+    "value": "<OSS_PROVIDER>"
+   },
+   {
+    "long": "--profile",
+    "short": "-p",
+    "value": "<CONFIG_PROFILE_V2>"
+   },
+   {
+    "long": "--sandbox",
+    "short": "-s",
+    "value": "<SANDBOX_MODE>"
+   },
+   {
+    "long": "--approve-for-me",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-approvals-and-sandbox",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-hook-trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--cd",
+    "short": "-C",
+    "value": "<DIR>"
+   },
+   {
+    "long": "--worktree",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--add-dir",
+    "short": null,
+    "value": "<DIR>"
+   },
+   {
+    "long": "--thread-source",
+    "short": null,
+    "value": "<SOURCE>"
+   },
+   {
+    "long": "--cyber-access-program",
+    "short": null,
+    "value": "<PROGRAM>"
+   },
+   {
+    "long": "--skip-git-repo-check",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ephemeral",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ignore-user-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ignore-rules",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--output-schema",
+    "short": null,
+    "value": "<FILE>"
+   },
+   {
+    "long": "--color",
+    "short": null,
+    "value": "<COLOR>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--output-last-message",
+    "short": "-o",
+    "value": "<FILE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   },
+   {
+    "long": "--version",
+    "short": "-V",
+    "value": ""
+   }
+  ]
+ },
+ "exec resume": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "[SESSION_ID]",
+   "[PROMPT]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--last",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--all",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--image",
+    "short": "-i",
+    "value": "<FILE>"
+   },
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--model",
+    "short": "-m",
+    "value": "<MODEL>"
+   },
+   {
+    "long": "--dangerously-bypass-approvals-and-sandbox",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-hook-trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--worktree",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--thread-source",
+    "short": null,
+    "value": "<SOURCE>"
+   },
+   {
+    "long": "--cyber-access-program",
+    "short": null,
+    "value": "<PROGRAM>"
+   },
+   {
+    "long": "--skip-git-repo-check",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ephemeral",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ignore-user-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ignore-rules",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--output-schema",
+    "short": null,
+    "value": "<FILE>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--output-last-message",
+    "short": "-o",
+    "value": "<FILE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "exec fork": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<SESSION_ID>",
+   "[PROMPT]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--image",
+    "short": "-i",
+    "value": "<FILE>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--model",
+    "short": "-m",
+    "value": "<MODEL>"
+   },
+   {
+    "long": "--dangerously-bypass-approvals-and-sandbox",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-hook-trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--worktree",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--thread-source",
+    "short": null,
+    "value": "<SOURCE>"
+   },
+   {
+    "long": "--cyber-access-program",
+    "short": null,
+    "value": "<PROGRAM>"
+   },
+   {
+    "long": "--skip-git-repo-check",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ephemeral",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ignore-user-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ignore-rules",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--output-schema",
+    "short": null,
+    "value": "<FILE>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--output-last-message",
+    "short": "-o",
+    "value": "<FILE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "exec review": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "[PROMPT]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--uncommitted",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--base",
+    "short": null,
+    "value": "<BRANCH>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--commit",
+    "short": null,
+    "value": "<SHA>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--title",
+    "short": null,
+    "value": "<TITLE>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--model",
+    "short": "-m",
+    "value": "<MODEL>"
+   },
+   {
+    "long": "--dangerously-bypass-approvals-and-sandbox",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-hook-trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--worktree",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--thread-source",
+    "short": null,
+    "value": "<SOURCE>"
+   },
+   {
+    "long": "--cyber-access-program",
+    "short": null,
+    "value": "<PROGRAM>"
+   },
+   {
+    "long": "--skip-git-repo-check",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ephemeral",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ignore-user-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ignore-rules",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--output-schema",
+    "short": null,
+    "value": "<FILE>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--output-last-message",
+    "short": "-o",
+    "value": "<FILE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "review": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "[PROMPT]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--uncommitted",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--base",
+    "short": null,
+    "value": "<BRANCH>"
+   },
+   {
+    "long": "--commit",
+    "short": null,
+    "value": "<SHA>"
+   },
+   {
+    "long": "--title",
+    "short": null,
+    "value": "<TITLE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "login": {
+  "subs": [
+   "status"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--with-api-key",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--with-access-token",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--device-auth",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "login status": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "logout": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "mcp": {
+  "subs": [
+   "list",
+   "get",
+   "add",
+   "remove",
+   "login",
+   "logout"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "mcp list": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "mcp get": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<NAME>"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "mcp add": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<NAME>",
+   "[COMMAND]..."
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--env",
+    "short": null,
+    "value": "<KEY=VALUE>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--url",
+    "short": null,
+    "value": "<URL>"
+   },
+   {
+    "long": "--bearer-token-env-var",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--oauth-client-id",
+    "short": null,
+    "value": "<CLIENT_ID>"
+   },
+   {
+    "long": "--oauth-client-secret",
+    "short": null,
+    "value": "<CLIENT_SECRET>"
+   },
+   {
+    "long": "--oauth-client-registration",
+    "short": null,
+    "value": "<AUTO|CIMD|DCR>"
+   },
+   {
+    "long": "--oauth-resource",
+    "short": null,
+    "value": "<RESOURCE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "mcp remove": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<NAME>"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "mcp login": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<NAME>"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--no-browser",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--scopes",
+    "short": null,
+    "value": "<SCOPE,SCOPE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--oauth-client-registration",
+    "short": null,
+    "value": "<AUTO|CIMD|DCR>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "mcp logout": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<NAME>"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "plugin": {
+  "subs": [
+   "add",
+   "list",
+   "marketplace",
+   "remove"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "plugin add": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<PLUGIN"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--marketplace",
+    "short": "-m",
+    "value": "<MARKETPLACE>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "plugin list": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--marketplace",
+    "short": "-m",
+    "value": "<MARKETPLACE>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--available",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "plugin marketplace": {
+  "subs": [
+   "add",
+   "list",
+   "upgrade",
+   "remove"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "plugin marketplace add": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<SOURCE>"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--ref",
+    "short": null,
+    "value": "<REF>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--sparse",
+    "short": null,
+    "value": "<PATH>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "plugin marketplace list": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "plugin marketplace upgrade": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "[MARKETPLACE_NAME]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "plugin marketplace remove": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<MARKETPLACE_NAME>"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "plugin remove": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<PLUGIN"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--marketplace",
+    "short": "-m",
+    "value": "<MARKETPLACE>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server": {
+  "subs": [
+   "daemon",
+   "proxy",
+   "generate-ts",
+   "generate-json-schema"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--startup-sign-out",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--print-startup-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--startup-client-info",
+    "short": null,
+    "value": "<STARTUP_CLIENT_INFO>"
+   },
+   {
+    "long": "--cloud-skills-snapshot",
+    "short": null,
+    "value": "<PATH>"
+   },
+   {
+    "long": "--code-mode-host",
+    "short": null,
+    "value": "<URL>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--listen",
+    "short": null,
+    "value": "<URL>"
+   },
+   {
+    "long": "--stdio",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--analytics-default-enabled",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ws-auth",
+    "short": null,
+    "value": "<MODE>"
+   },
+   {
+    "long": "--ws-token-file",
+    "short": null,
+    "value": "<PATH>"
+   },
+   {
+    "long": "--ws-token-sha256",
+    "short": null,
+    "value": "<HEX>"
+   },
+   {
+    "long": "--ws-shared-secret-file",
+    "short": null,
+    "value": "<PATH>"
+   },
+   {
+    "long": "--ws-issuer",
+    "short": null,
+    "value": "<ISSUER>"
+   },
+   {
+    "long": "--ws-audience",
+    "short": null,
+    "value": "<AUDIENCE>"
+   },
+   {
+    "long": "--ws-max-clock-skew-seconds",
+    "short": null,
+    "value": "<SECONDS>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server daemon": {
+  "subs": [
+   "bootstrap",
+   "start",
+   "restart",
+   "update",
+   "enable-remote-control",
+   "disable-remote-control",
+   "stop",
+   "version"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server daemon bootstrap": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--remote-control",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server daemon start": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server daemon restart": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server daemon update": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--from-cli",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--yes",
+    "short": "-y",
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server daemon enable-remote-control": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server daemon disable-remote-control": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server daemon stop": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server daemon version": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server proxy": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--sock",
+    "short": null,
+    "value": "<SOCKET_PATH>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server generate-ts": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--out",
+    "short": "-o",
+    "value": "<DIR>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--prettier",
+    "short": "-p",
+    "value": "<PRETTIER_BIN>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--experimental",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "app-server generate-json-schema": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--out",
+    "short": "-o",
+    "value": "<DIR>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--experimental",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "remote-control": {
+  "subs": [
+   "start",
+   "stop",
+   "pair"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--no-daemon",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "remote-control start": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "remote-control stop": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "remote-control pair": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "completion": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "[SHELL]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "update": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "doctor": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--network-only",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--summary",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--all",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--no-color",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--ascii",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "sandbox": {
+  "subs": [
+   "uninstall"
+  ],
+  "aliases": {},
+  "args": [
+   "[COMMAND]..."
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--transparent-tcp",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--sandbox-state-json",
+    "short": null,
+    "value": "<JSON>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--sandbox-state-readable-root",
+    "short": null,
+    "value": "<SANDBOX_STATE_READABLE_ROOT>"
+   },
+   {
+    "long": "--sandbox-state-disable-network",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--permission-profile",
+    "short": "-P",
+    "value": "<NAME>"
+   },
+   {
+    "long": "--profile",
+    "short": "-p",
+    "value": "<CONFIG_PROFILE>"
+   },
+   {
+    "long": "--cd",
+    "short": "-C",
+    "value": "<DIR>"
+   },
+   {
+    "long": "--include-managed-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "sandbox uninstall": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "debug": {
+  "subs": [
+   "models",
+   "app-server",
+   "prompt-input"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "debug models": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--bundled",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "debug app-server": {
+  "subs": [
+   "send-message-v2"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "debug app-server send-message-v2": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<USER_MESSAGE>"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "debug prompt-input": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "[PROMPT]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--image",
+    "short": "-i",
+    "value": "<FILE>..."
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "apply": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<TASK_ID>"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "resume": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "[SESSION_ID]",
+   "[PROMPT]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--last",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--all",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--include-non-interactive",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--image",
+    "short": "-i",
+    "value": "<FILE>..."
+   },
+   {
+    "long": "--model",
+    "short": "-m",
+    "value": "<MODEL>"
+   },
+   {
+    "long": "--oss",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--local-provider",
+    "short": null,
+    "value": "<OSS_PROVIDER>"
+   },
+   {
+    "long": "--profile",
+    "short": "-p",
+    "value": "<CONFIG_PROFILE_V2>"
+   },
+   {
+    "long": "--sandbox",
+    "short": "-s",
+    "value": "<SANDBOX_MODE>"
+   },
+   {
+    "long": "--approve-for-me",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-approvals-and-sandbox",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-hook-trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--cd",
+    "short": "-C",
+    "value": "<DIR>"
+   },
+   {
+    "long": "--worktree",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--add-dir",
+    "short": null,
+    "value": "<DIR>"
+   },
+   {
+    "long": "--ask-for-approval",
+    "short": "-a",
+    "value": "<APPROVAL_POLICY>"
+   },
+   {
+    "long": "--search",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--no-alt-screen",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--no-daemon",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   },
+   {
+    "long": "--version",
+    "short": "-V",
+    "value": ""
+   }
+  ]
+ },
+ "queue": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--thread",
+    "short": null,
+    "value": "<THREAD>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--message",
+    "short": null,
+    "value": "<TEXT>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--resume",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--profile",
+    "short": "-p",
+    "value": "<CONFIG_PROFILE_V2>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "archive": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<SESSION>"
+  ],
+  "flags": [
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--image",
+    "short": "-i",
+    "value": "<FILE>..."
+   },
+   {
+    "long": "--model",
+    "short": "-m",
+    "value": "<MODEL>"
+   },
+   {
+    "long": "--oss",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--local-provider",
+    "short": null,
+    "value": "<OSS_PROVIDER>"
+   },
+   {
+    "long": "--profile",
+    "short": "-p",
+    "value": "<CONFIG_PROFILE_V2>"
+   },
+   {
+    "long": "--sandbox",
+    "short": "-s",
+    "value": "<SANDBOX_MODE>"
+   },
+   {
+    "long": "--approve-for-me",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-approvals-and-sandbox",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-hook-trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--cd",
+    "short": "-C",
+    "value": "<DIR>"
+   },
+   {
+    "long": "--worktree",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--add-dir",
+    "short": null,
+    "value": "<DIR>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "delete": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<SESSION>"
+  ],
+  "flags": [
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--image",
+    "short": "-i",
+    "value": "<FILE>..."
+   },
+   {
+    "long": "--model",
+    "short": "-m",
+    "value": "<MODEL>"
+   },
+   {
+    "long": "--oss",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--local-provider",
+    "short": null,
+    "value": "<OSS_PROVIDER>"
+   },
+   {
+    "long": "--profile",
+    "short": "-p",
+    "value": "<CONFIG_PROFILE_V2>"
+   },
+   {
+    "long": "--sandbox",
+    "short": "-s",
+    "value": "<SANDBOX_MODE>"
+   },
+   {
+    "long": "--approve-for-me",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-approvals-and-sandbox",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-hook-trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--cd",
+    "short": "-C",
+    "value": "<DIR>"
+   },
+   {
+    "long": "--worktree",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--add-dir",
+    "short": null,
+    "value": "<DIR>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--force",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "migrate-rollouts": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--apply",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--thread",
+    "short": null,
+    "value": "<THREAD_ID>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--max-mib-per-second",
+    "short": null,
+    "value": "<MIB>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--verbose",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "migrate-nfs-db": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--staging-dir",
+    "short": null,
+    "value": "<STAGING_DIR>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "unarchive": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<SESSION>"
+  ],
+  "flags": [
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--image",
+    "short": "-i",
+    "value": "<FILE>..."
+   },
+   {
+    "long": "--model",
+    "short": "-m",
+    "value": "<MODEL>"
+   },
+   {
+    "long": "--oss",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--local-provider",
+    "short": null,
+    "value": "<OSS_PROVIDER>"
+   },
+   {
+    "long": "--profile",
+    "short": "-p",
+    "value": "<CONFIG_PROFILE_V2>"
+   },
+   {
+    "long": "--sandbox",
+    "short": "-s",
+    "value": "<SANDBOX_MODE>"
+   },
+   {
+    "long": "--approve-for-me",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-approvals-and-sandbox",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-hook-trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--cd",
+    "short": "-C",
+    "value": "<DIR>"
+   },
+   {
+    "long": "--worktree",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--add-dir",
+    "short": null,
+    "value": "<DIR>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "fork": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "[SESSION_ID]",
+   "[PROMPT]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--last",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--all",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<ADDR>"
+   },
+   {
+    "long": "--remote-auth-token-env",
+    "short": null,
+    "value": "<ENV_VAR>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--image",
+    "short": "-i",
+    "value": "<FILE>..."
+   },
+   {
+    "long": "--model",
+    "short": "-m",
+    "value": "<MODEL>"
+   },
+   {
+    "long": "--oss",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--local-provider",
+    "short": null,
+    "value": "<OSS_PROVIDER>"
+   },
+   {
+    "long": "--profile",
+    "short": "-p",
+    "value": "<CONFIG_PROFILE_V2>"
+   },
+   {
+    "long": "--sandbox",
+    "short": "-s",
+    "value": "<SANDBOX_MODE>"
+   },
+   {
+    "long": "--approve-for-me",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-approvals-and-sandbox",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--dangerously-bypass-hook-trust",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--cd",
+    "short": "-C",
+    "value": "<DIR>"
+   },
+   {
+    "long": "--worktree",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--add-dir",
+    "short": null,
+    "value": "<DIR>"
+   },
+   {
+    "long": "--ask-for-approval",
+    "short": "-a",
+    "value": "<APPROVAL_POLICY>"
+   },
+   {
+    "long": "--search",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--no-alt-screen",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--no-daemon",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   },
+   {
+    "long": "--version",
+    "short": "-V",
+    "value": ""
+   }
+  ]
+ },
+ "cloud": {
+  "subs": [
+   "exec",
+   "status",
+   "list",
+   "apply",
+   "diff"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   },
+   {
+    "long": "--version",
+    "short": "-V",
+    "value": ""
+   }
+  ]
+ },
+ "cloud exec": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "[QUERY]"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--env",
+    "short": null,
+    "value": "<ENV_ID>"
+   },
+   {
+    "long": "--attempts",
+    "short": null,
+    "value": "<ATTEMPTS>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--branch",
+    "short": null,
+    "value": "<BRANCH>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "cloud status": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<TASK_ID>"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "cloud list": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--env",
+    "short": null,
+    "value": "<ENV_ID>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--limit",
+    "short": null,
+    "value": "<N>"
+   },
+   {
+    "long": "--cursor",
+    "short": null,
+    "value": "<CURSOR>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--json",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "cloud apply": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<TASK_ID>"
+  ],
+  "flags": [
+   {
+    "long": "--attempt",
+    "short": null,
+    "value": "<N>"
+   },
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "cloud diff": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<TASK_ID>"
+  ],
+  "flags": [
+   {
+    "long": "--attempt",
+    "short": null,
+    "value": "<N>"
+   },
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "exec-server": {
+  "subs": [
+   "forward"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--linux-sandbox-pid-namespace",
+    "short": null,
+    "value": "<MODE>"
+   },
+   {
+    "long": "--linux-sandbox-transparent-tcp",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--tcp-upstream-proxy",
+    "short": null,
+    "value": "<HOST:PORT>"
+   },
+   {
+    "long": "--proxy-private-ips-via-upstream",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--concurrent-requests",
+    "short": null,
+    "value": "<COUNT>"
+   },
+   {
+    "long": "--listen",
+    "short": null,
+    "value": "<URL>"
+   },
+   {
+    "long": "--ws-auth",
+    "short": null,
+    "value": "<MODE>"
+   },
+   {
+    "long": "--ws-token-file",
+    "short": null,
+    "value": "<PATH>"
+   },
+   {
+    "long": "--ws-token-sha256",
+    "short": null,
+    "value": "<HEX>"
+   },
+   {
+    "long": "--ws-shared-secret-file",
+    "short": null,
+    "value": "<PATH>"
+   },
+   {
+    "long": "--ws-issuer",
+    "short": null,
+    "value": "<ISSUER>"
+   },
+   {
+    "long": "--ws-audience",
+    "short": null,
+    "value": "<AUDIENCE>"
+   },
+   {
+    "long": "--ws-max-clock-skew-seconds",
+    "short": null,
+    "value": "<SECONDS>"
+   },
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<URL>"
+   },
+   {
+    "long": "--remote-transport",
+    "short": null,
+    "value": "<REMOTE_TRANSPORT>"
+   },
+   {
+    "long": "--environment-id",
+    "short": null,
+    "value": "<ID>"
+   },
+   {
+    "long": "--name",
+    "short": null,
+    "value": "<NAME>"
+   },
+   {
+    "long": "--use-agent-identity-auth",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--registration-bearer-stdin",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--executor-credential-stdin",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--chatgpt-token-stdin",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--chatgpt-account-id",
+    "short": null,
+    "value": "<ID>"
+   },
+   {
+    "long": "--aws-sigv4",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--aws-profile",
+    "short": null,
+    "value": "<PROFILE>"
+   },
+   {
+    "long": "--aws-region",
+    "short": null,
+    "value": "<REGION>"
+   },
+   {
+    "long": "--aws-service",
+    "short": null,
+    "value": "<SERVICE>"
+   },
+   {
+    "long": "--exit-on-stdin-close",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "exec-server forward": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--connect",
+    "short": null,
+    "value": "<URL>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--strict-config",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--linux-sandbox-pid-namespace",
+    "short": null,
+    "value": "<MODE>"
+   },
+   {
+    "long": "--linux-sandbox-transparent-tcp",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--tcp-upstream-proxy",
+    "short": null,
+    "value": "<HOST:PORT>"
+   },
+   {
+    "long": "--proxy-private-ips-via-upstream",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--remote",
+    "short": null,
+    "value": "<URL>"
+   },
+   {
+    "long": "--remote-transport",
+    "short": null,
+    "value": "<REMOTE_TRANSPORT>"
+   },
+   {
+    "long": "--environment-id",
+    "short": null,
+    "value": "<ID>"
+   },
+   {
+    "long": "--name",
+    "short": null,
+    "value": "<NAME>"
+   },
+   {
+    "long": "--use-agent-identity-auth",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--registration-bearer-stdin",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--executor-credential-stdin",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--aws-sigv4",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--aws-profile",
+    "short": null,
+    "value": "<PROFILE>"
+   },
+   {
+    "long": "--aws-region",
+    "short": null,
+    "value": "<REGION>"
+   },
+   {
+    "long": "--aws-service",
+    "short": null,
+    "value": "<SERVICE>"
+   },
+   {
+    "long": "--exit-on-stdin-close",
+    "short": null,
+    "value": ""
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "features": {
+  "subs": [
+   "list",
+   "enable",
+   "disable"
+  ],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "features list": {
+  "subs": [],
+  "aliases": {},
+  "args": [],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "features enable": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<FEATURE>"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ },
+ "features disable": {
+  "subs": [],
+  "aliases": {},
+  "args": [
+   "<FEATURE>"
+  ],
+  "flags": [
+   {
+    "long": "--config",
+    "short": "-c",
+    "value": "<key=value>"
+   },
+   {
+    "long": "--enable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--disable",
+    "short": null,
+    "value": "<FEATURE>"
+   },
+   {
+    "long": "--help",
+    "short": "-h",
+    "value": ""
+   }
+  ]
+ }
+}
