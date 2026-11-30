@@ -80,5 +80,9 @@ jobs:
               *) gh release edit "$tag" --title="$tag" ;;
             esac
           else
-            gh release create "$tag" --title="$tag" --notes-from-tag --verify-tag main.js manifest.json styles.css
+            # a version with a hyphen (0.8.0-dev.3) is a development build: a pre-release, never "latest"
+            case "$tag" in
+              *-*) gh release create "$tag" --title="$tag" --notes-from-tag --verify-tag --prerelease --latest=false main.js manifest.json styles.css ;;
+              *) gh release create "$tag" --title="$tag" --notes-from-tag --verify-tag main.js manifest.json styles.css ;;
+            esac
           fi
