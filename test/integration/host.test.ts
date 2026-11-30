@@ -411,3 +411,32 @@ test("the ribbon icon makes a session note in the mode for new notes; its menu o
     plugin.unload();
   }
 });
+
+test("a key pressed in a Codex note or Codex's screen goes to the Codex mode only, and the reverse", { skip }, async () => {
+  const { MarkdownView } = await import("../fakes/obsidian");
+  writeFileSync(join(vault, "k-cl.md"), "---\nnotecli: session\n---\n\n```ncli\n\n```\n");
+  writeFileSync(join(vault, "k-cx.md"), "---\ncxnote: session\n---\n\n```cxcli\n\n```\n");
+  const { plugin, app, setActive } = await loadPlugin({ settingsVersion: 3, claudePath: CLAUDE });
+  try {
+    // leaves: one per note, one Codex screen, one Claude Code screen
+    const leafEl = (type: string) => ({ getAttribute: (k: string) => (k === "data-type" ? type : null) });
+    const elIn = (leaf: any) => ({ closest: (sel: string) => (sel === ".workspace-leaf-content" ? leaf : null) });
+    const clLeaf = leafEl("markdown"), cxLeaf = leafEl("markdown");
+    const view = (leaf: any, file: string) => Object.assign(Object.create(MarkdownView.prototype), { containerEl: { contains: (x: unknown) => x === leaf }, file: fileOf(app, file) });
+    const views = [view(clLeaf, "k-cl.md"), view(cxLeaf, "k-cx.md")];
+    app.workspace.iterateAllLeaves = (fn: (l: any) => void) => views.forEach((v) => fn({ view: v }));
+    setActive(fileOf(app, "k-cl.md"));
+    const key = (target: unknown) => ({ type: "keydown", key: "Escape", target });
+    assert.equal(plugin.keyOwnerOf(key(elIn(cxLeaf))), "codex", "in the Codex note, although the Claude Code note is active");
+    assert.equal(plugin.keyOwnerOf(key(elIn(clLeaf))), "claude");
+    assert.equal(plugin.keyOwnerOf(key(elIn(leafEl("note-cli-codex-terminal")))), "codex");
+    assert.equal(plugin.keyOwnerOf(key(elIn(leafEl("note-cli-terminal")))), "claude");
+    // a dialog (no leaf): the active note's mode
+    assert.equal(plugin.keyOwnerOf(key({ closest: () => null })), "claude");
+    setActive(fileOf(app, "k-cx.md"));
+    assert.equal(plugin.keyOwnerOf(key({ closest: () => null })), "codex");
+    assert.equal(plugin.keyOwnerOf(key(null)), "codex");
+  } finally {
+    plugin.unload();
+  }
+});

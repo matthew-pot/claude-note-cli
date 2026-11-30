@@ -187,3 +187,38 @@ test("the Claude Code engine is the published 0.6.2 code: regenerating it gives 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("keys belong to where they are pressed: a screen tab, a note's tab, or else the active note", async () => {
+  const { keyOwner, SCREEN_VIEW_MODES } = await import("../../src/host/keys");
+  assert.equal(keyOwner({ leafType: "note-cli-codex-terminal", leafNoteMode: null }, "claude"), "codex");
+  assert.equal(keyOwner({ leafType: "note-cli-terminal", leafNoteMode: null }, "codex"), "claude");
+  assert.equal(keyOwner({ leafType: "markdown", leafNoteMode: "codex" }, "claude"), "codex");
+  assert.equal(keyOwner({ leafType: "markdown", leafNoteMode: null }, "claude"), "claude");
+  assert.equal(keyOwner({ leafType: null, leafNoteMode: null }, "codex"), "codex");
+  assert.equal(keyOwner({ leafType: "graph", leafNoteMode: null }, "codex"), "codex");
+  assert.deepEqual(Object.values(SCREEN_VIEW_MODES).sort(), ["claude", "codex"]);
+});
+
+test("EngineBase: window- and document-wide key listeners hear only their mode's keys; others are left alone", async () => {
+  const { EngineBase, constructEngine } = await import("../../src/host/engine");
+  let owner: "claude" | "codex" = "codex";
+  const host: any = { plugin: {}, keyOwner: () => owner };
+  const engine = constructEngine(host, "claude", () => new (EngineBase as any)({}, { id: "note-cli" }));
+  const listeners: Array<{ type: string; fn: (ev: unknown) => unknown }> = [];
+  const win: any = { addEventListener: (type: string, fn: any) => listeners.push({ type, fn }), removeEventListener: () => void 0 };
+  win.window = win;
+  const doc: any = { nodeType: 9, addEventListener: (type: string, fn: any) => listeners.push({ type, fn }), removeEventListener: () => void 0 };
+  const el: any = { addEventListener: (type: string, fn: any) => listeners.push({ type, fn }), removeEventListener: () => void 0 };
+  const heard: string[] = [];
+  engine.registerDomEvent(win, "keydown", () => void heard.push("win-keydown"));
+  engine.registerDomEvent(doc, "keyup", () => void heard.push("doc-keyup"));
+  engine.registerDomEvent(win, "click", () => void heard.push("win-click"));
+  engine.registerDomEvent(el, "keydown", () => void heard.push("el-keydown"));
+  for (const l of listeners) l.fn({ type: l.type });
+  // a Codex key: the Claude Code engine's wide key listeners stay silent; clicks and element listeners run
+  assert.deepEqual(heard, ["win-click", "el-keydown"]);
+  heard.length = 0;
+  owner = "claude";
+  for (const l of listeners) l.fn({ type: l.type });
+  assert.deepEqual(heard, ["win-keydown", "doc-keyup", "win-click", "el-keydown"]);
+});

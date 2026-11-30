@@ -24,11 +24,33 @@ var __copyProps = (to, from, except, desc) => {
 };
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
+// src/host/keys.ts
+function keyOwner(place, activeNoteMode) {
+  if (place.leafType !== null) {
+    const screen = SCREEN_VIEW_MODES[place.leafType];
+    if (screen) return screen;
+    if (place.leafNoteMode !== null) return place.leafNoteMode;
+  }
+  return activeNoteMode;
+}
+var SCREEN_VIEW_MODES, GATED_EVENTS;
+var init_keys = __esm({
+  "src/host/keys.ts"() {
+    "use strict";
+    SCREEN_VIEW_MODES = Object.freeze({
+      "note-cli-terminal": "claude",
+      "note-cli-codex-terminal": "codex"
+    });
+    GATED_EVENTS = /* @__PURE__ */ new Set(["keydown", "keyup", "keypress"]);
+  }
+});
+
 // src/host/engine.ts
 var engine_exports = {};
 __export(engine_exports, {
   EngineBase: () => EngineBase,
   constructEngine: () => constructEngine,
+  gateKeys: () => gateKeys,
   gateSuggest: () => gateSuggest
 });
 function constructEngine(host, mode, make) {
@@ -46,11 +68,23 @@ function gateSuggest(suggest, owns) {
   const original = suggest.onTrigger.bind(suggest);
   suggest.onTrigger = (cursor, editor, file) => owns(file) ? original(cursor, editor, file) : null;
 }
+function isWide(el3) {
+  if (!el3 || typeof el3 !== "object") return false;
+  const o2 = el3;
+  return o2.window === el3 || o2.nodeType === 9;
+}
+function gateKeys(callback, mine) {
+  return function(ev) {
+    if (!mine(ev)) return void 0;
+    return callback.call(this, ev);
+  };
+}
 var import_obsidian, constructing, EngineBase;
 var init_engine = __esm({
   "src/host/engine.ts"() {
     "use strict";
     import_obsidian = require("obsidian");
+    init_keys();
     constructing = null;
     EngineBase = class extends import_obsidian.Component {
       app;
@@ -96,6 +130,10 @@ var init_engine = __esm({
       }
       registerMarkdownPostProcessor(processor, sortOrder) {
         return this.host.plugin.registerMarkdownPostProcessor(processor, sortOrder);
+      }
+      registerDomEvent(el3, type, callback, options) {
+        const cb = isWide(el3) && GATED_EVENTS.has(type) ? gateKeys(callback, (ev) => this.host.keyOwner(ev) === this.mode) : callback;
+        import_obsidian.Component.prototype.registerDomEvent.call(this, el3, type, cb, options);
       }
       registerEditorSuggest(suggest) {
         gateSuggest(suggest, (file) => this.host.owns(this.mode, file));
@@ -36104,6 +36142,9 @@ function ht(key, vars = {}) {
   return s15.replace(/\{(\w+)\}/g, (m, k) => k in vars ? vars[k] : m);
 }
 
+// src/main.ts
+init_keys();
+
 // src/host/settings.ts
 var import_obsidian3 = require("obsidian");
 var MODE_NAMES = { claude: "Claude Code", codex: "Codex" };
@@ -46659,6 +46700,21 @@ var NoteCliPlugin = class extends import_obsidian16.Plugin {
       new import_obsidian16.Notice(ht("engineFailed", { mode: use, error: e instanceof Error ? e.message : String(e) }), 1e4);
     }
   }
+  /** The mode a key event belongs to: where it was pressed (host/keys.ts). */
+  keyOwnerOf(event) {
+    const active = this.modeOf(this.app.workspace.getActiveFile());
+    const target = event.target;
+    const leafEl = typeof target?.closest === "function" ? target.closest(".workspace-leaf-content") : null;
+    if (!leafEl) return keyOwner({ leafType: null, leafNoteMode: null }, active);
+    const leafType = leafEl.getAttribute("data-type");
+    let leafNoteMode = null;
+    if (leafType === "markdown") {
+      this.app.workspace.iterateAllLeaves((leaf) => {
+        if (leafNoteMode === null && leaf.view instanceof import_obsidian16.MarkdownView && leaf.view.containerEl.contains(leafEl) && leaf.view.file) leafNoteMode = this.modeOf(leaf.view.file);
+      });
+    }
+    return keyOwner({ leafType, leafNoteMode }, active);
+  }
   /** The mode of a note (spec 4.1); null: no note. */
   modeOf(file) {
     const fallback = this.store?.common.newNoteMode ?? "claude";
@@ -46687,7 +46743,8 @@ var NoteCliPlugin = class extends import_obsidian16.Plugin {
         this.tabs.set(mode, tab);
       },
       commandId: commandIdFor,
-      commandName: commandNameFor
+      commandName: commandNameFor,
+      keyOwner: (event) => this.keyOwnerOf(event)
     };
   }
   async startEngine(mode, make) {

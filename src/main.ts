@@ -9,11 +9,12 @@
  * one settings tab, and shows only the active mode's status bar items. Stage 1–2 add no features:
  * each mode does what its plugin did.
  */
-import { Menu, Notice, Plugin, PluginSettingTab, TFile, getLanguage } from "obsidian";
+import { MarkdownView, Menu, Notice, Plugin, PluginSettingTab, TFile, getLanguage } from "obsidian";
 import { DataStore, migrateData, type MigrationKind } from "./host/data";
 import { EngineBase, constructEngine, type EngineHost } from "./host/engine";
 import { setHostLang, ht } from "./host/i18n";
 import { MODE_IDS, commandIdFor, commandNameFor, decideMode, type ModeId } from "./host/modes";
+import { keyOwner } from "./host/keys";
 import { HostSettingTab, MODE_NAMES } from "./host/settings";
 import { ClaudeEngineCtor } from "./modes/claude";
 import CodexEngine from "./modes/codex/engine";
@@ -122,6 +123,22 @@ export default class NoteCliPlugin extends Plugin {
     }
   }
 
+  /** The mode a key event belongs to: where it was pressed (host/keys.ts). */
+  keyOwnerOf(event: Event): ModeId {
+    const active = this.modeOf(this.app.workspace.getActiveFile());
+    const target = event.target as { closest?: (sel: string) => Element | null } | null;
+    const leafEl = typeof target?.closest === "function" ? target.closest(".workspace-leaf-content") : null;
+    if (!leafEl) return keyOwner({ leafType: null, leafNoteMode: null }, active);
+    const leafType = leafEl.getAttribute("data-type");
+    let leafNoteMode: ModeId | null = null;
+    if (leafType === "markdown") {
+      this.app.workspace.iterateAllLeaves((leaf) => {
+        if (leafNoteMode === null && leaf.view instanceof MarkdownView && leaf.view.containerEl.contains(leafEl) && leaf.view.file) leafNoteMode = this.modeOf(leaf.view.file);
+      });
+    }
+    return keyOwner({ leafType, leafNoteMode }, active);
+  }
+
   /** The mode of a note (spec 4.1); null: no note. */
   modeOf(file: TFile | null): ModeId {
     const fallback = this.store?.common.newNoteMode ?? "claude";
@@ -153,6 +170,7 @@ export default class NoteCliPlugin extends Plugin {
       },
       commandId: commandIdFor,
       commandName: commandNameFor,
+      keyOwner: (event) => this.keyOwnerOf(event),
     };
   }
 

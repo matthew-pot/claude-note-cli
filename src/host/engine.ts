@@ -15,6 +15,7 @@
 import { App, Command, Component, EditorSuggest, MarkdownPostProcessor, Plugin, PluginManifest, PluginSettingTab, TFile, ViewCreator } from "obsidian";
 import type { Extension } from "@codemirror/state";
 import type { ModeId } from "./modes";
+import { GATED_EVENTS } from "./keys";
 
 /** What the host offers an engine. Implemented by the plugin (main.ts) and by the tests' fake host. */
 export interface EngineHost {
@@ -27,6 +28,8 @@ export interface EngineHost {
   settingTab(mode: ModeId, tab: PluginSettingTab): void;
   commandId(mode: ModeId, id: string): string;
   commandName(mode: ModeId, name: string): string;
+  /** The mode a key event belongs to (host/keys.ts). */
+  keyOwner(event: Event): ModeId;
 }
 
 let constructing: { host: EngineHost; mode: ModeId } | null = null;
@@ -103,6 +106,19 @@ export class EngineBase extends Component {
     return this.host.plugin.registerMarkdownPostProcessor(processor, sortOrder);
   }
 
+  /**
+   * Window- and document-wide key listeners hear only the keys of this mode's notes and screens
+   * (host/keys.ts). Other listeners, and listeners on elements, are registered as they are.
+   */
+  registerDomEvent<K extends keyof WindowEventMap>(el: Window, type: K, callback: (this: HTMLElement, ev: WindowEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void;
+  registerDomEvent<K extends keyof DocumentEventMap>(el: Document, type: K, callback: (this: HTMLElement, ev: DocumentEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void;
+  registerDomEvent<K extends keyof HTMLElementEventMap>(el: HTMLElement, type: K, callback: (this: HTMLElement, ev: HTMLElementEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void;
+  registerDomEvent(el: Window | Document | HTMLElement, type: string, callback: (this: HTMLElement, ev: Event) => unknown, options?: boolean | AddEventListenerOptions): void {
+    const cb = isWide(el) && GATED_EVENTS.has(type) ? gateKeys(callback, (ev) => this.host.keyOwner(ev) === this.mode) : callback;
+    // Component's overloads differ only in the element's type; the call is the same for all three
+    (Component.prototype.registerDomEvent as (this: Component, el: unknown, type: string, cb: unknown, o?: boolean | AddEventListenerOptions) => void).call(this, el, type, cb, options);
+  }
+
   registerEditorSuggest(suggest: EditorSuggest<unknown>): void {
     gateSuggest(suggest, (file) => this.host.owns(this.mode, file));
     this.host.plugin.registerEditorSuggest(suggest);
@@ -113,4 +129,20 @@ export class EngineBase extends Component {
 export function gateSuggest(suggest: EditorSuggest<unknown>, owns: (file: TFile | null) => boolean): void {
   const original = suggest.onTrigger.bind(suggest);
   suggest.onTrigger = (cursor, editor, file) => (owns(file) ? original(cursor, editor, file) : null);
+}
+
+/** window or document, of any window (Obsidian's pop-out windows have their own). */
+function isWide(el: unknown): boolean {
+  if (!el || typeof el !== "object") return false;
+  const o = el as { window?: unknown; defaultView?: unknown; nodeType?: number };
+  // a Window refers to itself as .window; a Document is node type 9
+  return o.window === el || o.nodeType === 9;
+}
+
+/** Wraps a listener so it runs only when `mine(event)`. Exported for the tests. */
+export function gateKeys(callback: (this: HTMLElement, ev: Event) => unknown, mine: (ev: Event) => boolean): (this: HTMLElement, ev: Event) => unknown {
+  return function (this: HTMLElement, ev: Event) {
+    if (!mine(ev)) return undefined;
+    return callback.call(this, ev);
+  };
 }
