@@ -151,7 +151,8 @@ export async function transcribe(s: VoiceSettings, input: TranscribeInput, deps:
   if (ep.needsKey && !deps.apiKey) throw new VoiceError("no-key", "no API key");
   const fields: Record<string, string> = { model: ep.model, response_format: "json" };
   const lang = languageHint(s, deps.obsidianLang);
-  if (lang) fields.language = lang;
+  // gpt-transcribe takes `languages` (a list) in place of `language`, and not both (OpenAI's guide)
+  if (lang) fields[/^gpt-transcribe/i.test(ep.model) ? "languages[]" : "language"] = lang;
   const vocab = s.vocabulary.trim();
   if (vocab) fields.prompt = vocab.slice(0, 800);
   const mime = input.mime.split(";")[0] || "audio/webm";

@@ -110,6 +110,11 @@ export class Recorder {
     } catch (e) {
       throw new MicUnavailable(micErrorKind(e), e instanceof Error ? e.message : String(e));
     }
+    // cancelled or stopped while the microphone was being opened: let it go at once
+    if (this.cancelled || this.stopping) {
+      for (const t of stream.getTracks?.() ?? []) t.stop();
+      return;
+    }
     this.stream = stream;
     this.mime = pickMime(this.o.media);
     this.startedAt = this.now();

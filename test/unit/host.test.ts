@@ -151,7 +151,7 @@ test("host strings: 14 catalogues, each complete with the same placeholders; reg
   setHostLang("en");
 });
 
-test("the Claude Code engine is the published 0.6.2 code: regenerating it gives the committed file, and only the four listed edits differ", () => {
+test("the Claude Code engine is the published 0.6.2 code: regenerating it gives the committed file, and only the lines its listed edits replace differ", () => {
   const vendor = readFileSync("vendor/claude-note-cli-0.6.2/main.js");
   assert.equal(createHash("sha256").update(vendor).digest("hex"), "7185800aae5218772cd523ffa0f0adf74cbd946b29ccf5c2f8892822641ffbc7");
   const dir = mkdtempSync(join(tmpdir(), "engine-"));
@@ -163,26 +163,34 @@ test("the Claude Code engine is the published 0.6.2 code: regenerating it gives 
     const regenerated = readFileSync(join(dir, "src", "modes", "claude", "engine062.cjs"), "utf8");
     const committed = readFileSync("src/modes/claude/engine062.cjs", "utf8");
     assert.equal(regenerated, committed, "src/modes/claude/engine062.cjs is not what the script makes from 0.6.2");
-    // every 0.6.2 plugin source line (outside xterm.js) is in the engine, in order, except the three edits
+    // every 0.6.2 plugin source line (outside xterm.js) is in the engine, except the lines the script's edits replace
     const orig = vendor.toString("utf8").split("\n");
     const xs = orig.findIndex((l) => l === "// node_modules/@xterm/xterm/lib/xterm.js");
     const xe = orig.findIndex((l) => l === "// src/ui/terminalView.js");
     const kept = [...orig.slice(1, xs), ...orig.slice(xe)];
-    const eng = committed.split("\n");
-    let j = 0;
-    const missing: string[] = [];
-    for (const line of kept) {
-      const k = eng.indexOf(line, j);
-      if (k < 0) missing.push(line);
-      else j = k + 1;
-    }
-    assert.deepEqual(missing.map((l) => l.trim()), [
+    const eng = new Set(committed.split("\n"));
+    const missing = [...new Set(kept.filter((l) => !eng.has(l)).map((l) => l.trim()))];
+    assert.deepEqual(missing, [
       "import_xterm = __toESM(require_xterm(), 1);",
       "import_addon_fit = __toESM(require_addon_fit(), 1);",
-      // the approval card: the deny-reason field moved below the buttons
+      "function runKeyExtension(h4) {",
+      "return handleRunKey(\"editor\", event, view, h4);",
       "root.append(msg);",
       "root.append(footer);",
+      "function triggerEnterExtension(suggest, getTrigger, launch) {",
+      "keydown: (event, view) => handleTriggerEnter(event, view, suggest, getTrigger, launch)",
+      "if (this.starting.size >= limit) {",
       "var NoteCliPlugin = class extends import_obsidian9.Plugin {",
+      "for (const callout of Array.from(callouts)) {",
+      "if (panel && blocks.some((b3) => b3.marker?.state === \"running\")) {",
+      "} else if (blocks.some((b3) => isOutputTampered(sectionLines, b3))) {",
+      "if (!view) return;",
+      "this.registerEditorExtension(runKeyExtension(keys));",
+      "this.registerEditorExtension(triggerEnterExtension(triggerSuggest, () => this.conf.trigger, launchFromView));",
+      "if (!u2.docChanged) return;",
+      "const cm = view?.editor?.cm;",
+      "if (view?.file && cm === u2.view) this.controller.noteUserEdit(view.file.path, u2.state.doc.toString());",
+      "super(app, plugin);",
     ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -9,17 +9,18 @@
  * one settings tab, and shows only the active mode's status bar items. Stage 1–2 add no features:
  * each mode does what its plugin did.
  */
-import { MarkdownView, Menu, Notice, Plugin, PluginSettingTab, TFile, editorLivePreviewField, getLanguage, requestUrl, type Editor, type WorkspaceLeaf } from "obsidian";
+import { MarkdownView, Notice, Plugin, PluginSettingTab, TFile, editorLivePreviewField, getLanguage, requestUrl, setIcon, type Editor } from "obsidian";
 import { DataStore, migrateData, type MigrationKind } from "./host/data";
 import { EngineBase, constructEngine, type EngineHost } from "./host/engine";
 import { setHostLang, ht } from "./host/i18n";
 import { MODE_IDS, commandIdFor, commandNameFor, decideMode, type ModeId } from "./host/modes";
 import { keyOwner } from "./host/keys";
-import { HostSettingTab, MODE_NAMES } from "./host/settings";
+import { HostSettingTab } from "./host/settings";
 import { ClaudeEngineCtor } from "./modes/claude";
 import CodexEngine from "./modes/codex/engine";
-import { ChatPanelView, PANEL_ICON, PANEL_VIEW } from "./panel/view";
-import { pt, setPanelLang } from "./panel/i18n";
+import { NoteBar } from "./bar/noteBar";
+import { bt } from "./bar/i18n";
+import { setPanelLang } from "./panel/i18n";
 import { hideMarkersExtension } from "./note/hideMarkers";
 import type { ClaudeEngine } from "./modes/claude";
 import { VoiceInput, type VoiceProblem, type VoiceState, type VoiceTarget } from "./voice/controller";
@@ -43,12 +44,10 @@ export default class NoteCliPlugin extends Plugin {
   private readonly tabs = new Map<ModeId, PluginSettingTab>();
   private readonly off = new Map<ModeId, string>();
   private readonly statusEntries: StatusEntry[] = [];
-  private panelStatus: HTMLElement | null = null;
+  private bar: NoteBar | null = null;
   private voiceStatus: HTMLElement | null = null;
   private lang = "en";
   voice: VoiceInput | null = null;
-  /** The panel the current dictation is for (null: the note, or none). */
-  private voicePanel: ChatPanelView | null = null;
   /** How data.json was read at load (for the tests and for diagnosis). */
   dataMigration: MigrationKind = "empty";
 
@@ -92,8 +91,7 @@ export default class NoteCliPlugin extends Plugin {
       await this.startEngine("codex", () => constructEngine(host, "codex", () => new CodexEngine(this.app, this.manifest)));
     }
 
-    this.addNewNoteIcon();
-    this.addChatPanel();
+    this.addNoteBar();
     this.addVoiceInput();
 
     const refresh = () => this.refreshStatus();
@@ -113,57 +111,45 @@ export default class NoteCliPlugin extends Plugin {
   }
 
   /**
-   * The ribbon icon: a new session note in the mode for new notes; right-click to choose the mode.
-   * (Each mode's "New session note" command is still there for hotkeys.)
+   * The input bar (src/bar): the one place to type, over the open note. Its status bar icon shows or
+   * minimizes it. The editor extension hides the conversation's marker lines in Live Preview (they
+   * stay visible in Source mode).
    */
-  private addNewNoteIcon(): void {
-    const icon = this.addRibbonIcon(RIBBON_ICON, ht("ribbonNewNote"), () => void this.newSessionNote(this.store.common.newNoteMode));
-    this.registerDomEvent(icon, "contextmenu", (ev: MouseEvent) => {
-      ev.preventDefault();
-      const menu = new Menu();
-      for (const mode of MODE_IDS) {
-        if (!this.isModeOn(mode)) continue;
-        menu.addItem((item) => item.setTitle(ht("menuNewNoteIn", { mode: MODE_NAMES[mode] })).setIcon(RIBBON_ICON).onClick(() => void this.newSessionNote(mode)));
-      }
-      menu.showAtMouseEvent(ev);
+  private addNoteBar(): void {
+    const icon = this.addStatusBarItem();
+    icon.addClass("notecli-status", "notecli-status-bar", "mod-clickable");
+    icon.setAttribute("aria-label", bt("barShow"));
+    setIcon(icon, RIBBON_ICON);
+    this.registerDomEvent(icon, "click", () => this.bar?.toggle());
+    const bar = new NoteBar(this.app, {
+      claudeEngine: () => (this.isModeOn("claude") ? ((this.engines.get("claude") as unknown as ClaudeEngine | undefined) ?? null) : null),
+      codexLaunch: () => {
+        const d = this.isModeOn("codex") ? (this.engines.get("codex") as unknown as { detected?: { launch: { command: string; prefix: string[]; env: Record<string, string> }; env: NodeJS.ProcessEnv } | null } | undefined)?.detected : null;
+        return d ? { command: d.launch.command, prefix: d.launch.prefix, env: { ...d.env, ...d.launch.env } } : null;
+      },
+      settings: () => this.store.common.panel,
+      saveSettings: (patch) => void this.store.setPanel(patch),
+      toggleVoice: () => void this.toggleVoiceForBar(),
+      cancelVoice: () => void this.voice?.cancel(),
+      voiceBusy: () => this.voice !== null && this.voice.current !== "idle",
+      onVisibility: (shown) => icon.toggleClass("is-active", shown),
     });
-  }
-
-  /**
-   * The chat panel (spec 8th ed. draft 3): its view, its commands and ribbon icon, the status bar
-   * line for the reflect switch, and the editor extension that hides the chat's marker lines in
-   * Live Preview (they stay visible in Source mode).
-   */
-  private addChatPanel(): void {
-    this.panelStatus = this.addStatusBarItem();
-    this.panelStatus.addClass("notecli-status", "notecli-status-panel", "notecli-status-hidden");
-    this.registerView(
-      PANEL_VIEW,
-      (leaf: WorkspaceLeaf) =>
-        new ChatPanelView(leaf, {
-          claudeEngine: () => (this.isModeOn("claude") ? ((this.engines.get("claude") as unknown as ClaudeEngine | undefined) ?? null) : null),
-          settings: () => this.store.common.panel,
-          toggleVoice: (view) => void this.toggleVoiceFor(view),
-          cancelVoice: () => void this.voice?.cancel(),
-          voiceBusy: () => this.voice !== null && this.voice.current !== "idle",
-          setStatus: (text) => {
-            const el = this.panelStatus;
-            if (!el) return;
-            el.setText(text ?? "");
-            el.toggleClass("notecli-status-hidden", text === null);
-          },
-        }),
-    );
-    this.addRibbonIcon(PANEL_ICON, pt("cmdOpenPanel"), () => void this.openPanel());
-    this.addCommand({ id: "open-chat-panel", name: pt("cmdOpenPanel"), callback: () => void this.openPanel() });
+    this.bar = bar;
+    this.app.workspace.onLayoutReady(() => {
+      // the chat panel of 0.8.0-dev.1/2 is gone: close what a saved layout still holds of it
+      this.app.workspace.detachLeavesOfType("note-cli-panel");
+      this.addChild(bar);
+    });
+    this.addCommand({ id: "toggle-input-bar", name: bt("cmdToggleBar"), callback: () => bar.toggle() });
     this.addCommand({
-      id: "send-selection-to-chat-panel",
-      name: pt("cmdSendSelection"),
-      editorCallback: (editor) => {
-        const sel = editor.getSelection();
-        void this.openPanel().then((v) => v?.insertText(sel));
+      id: "focus-input-bar",
+      name: bt("cmdFocusBar"),
+      callback: () => {
+        bar.setShown(true);
+        bar.focusInput();
       },
     });
+    this.addCommand({ id: "send-selection-to-input-bar", name: bt("cmdSendSelectionBar"), editorCallback: (editor) => bar.insertText(editor.getSelection()) });
     this.registerEditorExtension(
       hideMarkersExtension({
         enabled: (state) => {
@@ -210,13 +196,12 @@ export default class NoteCliPlugin extends Plugin {
       onState: (st) => {
         if (st === "starting" || st === "idle") elapsed = 0;
         this.showVoice(st, elapsed);
-        if (st === "idle") this.voicePanel = null;
       },
       onProblem: (p) => this.voiceProblem(p),
     });
     this.voice = voice;
     this.register(() => void voice.cancel());
-    this.addCommand({ id: "voice-input-panel", name: vt("cmdVoicePanel"), icon: "mic", callback: () => void this.toggleVoiceFor(null) });
+    this.addCommand({ id: "voice-input-panel", name: vt("cmdVoicePanel"), icon: "mic", callback: () => void this.toggleVoiceForBar() });
     this.addCommand({
       id: "voice-input-note",
       name: vt("cmdVoiceNote"),
@@ -226,24 +211,22 @@ export default class NoteCliPlugin extends Plugin {
     this.addCommand({ id: "voice-input-cancel", name: vt("cmdVoiceCancel"), callback: () => void voice.cancel() });
   }
 
-  /** Dictation into a panel (the given one, or the open one, which is opened if needed). */
-  private async toggleVoiceFor(view: ChatPanelView | null): Promise<void> {
+  /** Dictation into the input bar (shown first if it is minimized). */
+  private async toggleVoiceForBar(): Promise<void> {
     const voice = this.voice;
-    if (!voice) return;
+    const bar = this.bar;
+    if (!voice || !bar) return;
     if (voice.current === "recording") return voice.stop();
     if (voice.current !== "idle") return;
-    const panel = view ?? (await this.openPanel());
-    if (!panel) return;
-    this.voicePanel = panel;
+    if (!bar.shown) bar.setShown(true);
     const target: VoiceTarget = {
       kind: "panel",
       insert: (text) => {
-        panel.insertText(text);
-        if (this.store.common.voice.sendAfter) panel.sendInput();
+        bar.insertText(text);
+        if (this.store.common.voice.sendAfter) bar.sendInput();
       },
     };
     await voice.start(target);
-    if (voice.current === "idle") this.voicePanel = null;
   }
 
   /** Dictation into the active note, at the cursor as it was when the recording started. */
@@ -287,10 +270,7 @@ export default class NoteCliPlugin extends Plugin {
       el.toggleClass("notecli-status-hidden", text === "");
       el.toggleClass("is-recording", st === "recording");
     }
-    for (const leaf of this.app.workspace.getLeavesOfType?.(PANEL_VIEW) ?? []) {
-      const v = leaf.view;
-      if (v instanceof ChatPanelView) v.showVoice(st, kind === "panel" && v === this.voicePanel, elapsedMs);
-    }
+    this.bar?.showVoice(st, kind === "panel", elapsedMs);
   }
 
   private voiceProblem(p: VoiceProblem): void {
@@ -300,22 +280,6 @@ export default class NoteCliPlugin extends Plugin {
     else if (p.kind === "service") msg = vt(p.partial ? "voiceFailedPartial" : "voiceFailed", { msg: p.detail });
     else msg = vt(keyOf[p.kind]);
     new Notice(msg, p.kind === "service" || p.kind === "mic" ? 10000 : 6000);
-  }
-
-  /** Shows the chat panel (in the bottom of the right sidebar's split, or where it was), bound to the active note. */
-  async openPanel(): Promise<ChatPanelView | null> {
-    const ws = this.app.workspace;
-    let leaf = ws.getLeavesOfType(PANEL_VIEW)[0] ?? null;
-    if (!leaf) {
-      leaf = ws.getLeaf("split", "horizontal");
-      await leaf.setViewState({ type: PANEL_VIEW, active: true });
-    }
-    await ws.revealLeaf(leaf);
-    const view = leaf.view instanceof ChatPanelView ? leaf.view : null;
-    const active = ws.getActiveFile();
-    if (view && active && active.extension === "md" && !view.hasNote()) await view.bindNote(active.path);
-    view?.focusInput();
-    return view;
   }
 
   /** A new session note in `mode`, or in the other mode when that one is off. */
@@ -338,6 +302,8 @@ export default class NoteCliPlugin extends Plugin {
   keyOwnerOf(event: Event): ModeId | null {
     const active = this.modeOf(this.app.workspace.getActiveFile());
     const target = event.target as { closest?: (sel: string) => Element | null } | null;
+    // the input bar sits inside a note's view, but its keys are its own
+    if (typeof target?.closest === "function" && target.closest(".notecli-bar")) return null;
     const leafEl = typeof target?.closest === "function" ? target.closest(".workspace-leaf-content") : null;
     if (!leafEl) return keyOwner({ leafType: null, leafNoteMode: null }, active);
     const leafType = leafEl.getAttribute("data-type");

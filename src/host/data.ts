@@ -23,9 +23,14 @@ export interface PanelSettings {
   /** Characters of the note's chat sent again when Claude Code's record is gone (5.6.4). */
   rebuildLimit: number;
   sendKey: "enter" | "mod-enter";
+  /** The input bar's model ("" : Claude Code's own default) and effort ("" : the model's default). */
+  model: string;
+  effort: string;
+  /** The input bar is minimized (the status bar icon brings it back). */
+  barHidden: boolean;
 }
 
-export const PANEL_DEFAULTS: Readonly<PanelSettings> = Object.freeze({ reflectByDefault: true, tellEditedReplies: true, turnEdits: "ask", rebuildLimit: 20000, sendKey: "enter" });
+export const PANEL_DEFAULTS: Readonly<PanelSettings> = Object.freeze({ reflectByDefault: true, tellEditedReplies: true, turnEdits: "ask", rebuildLimit: 20000, sendKey: "enter", model: "", effort: "", barHidden: false });
 
 export interface CommonSettings {
   /** Spec 4.1 rule 4 and 8: the mode of a note that has no mode yet. */
@@ -75,6 +80,9 @@ export function readPanel(v: unknown): PanelSettings {
     turnEdits: p.turnEdits === "ask" || p.turnEdits === "deny" || p.turnEdits === "allow" ? p.turnEdits : d.turnEdits,
     rebuildLimit: limit,
     sendKey: p.sendKey === "enter" || p.sendKey === "mod-enter" ? p.sendKey : d.sendKey,
+    model: typeof p.model === "string" ? p.model.trim().slice(0, 100) : d.model,
+    effort: typeof p.effort === "string" && /^[a-z]{0,10}$/.test(p.effort) ? p.effort : d.effort,
+    barHidden: typeof p.barHidden === "boolean" ? p.barHidden : d.barHidden,
   };
 }
 

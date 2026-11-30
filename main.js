@@ -24,6 +24,37 @@ var __copyProps = (to, from, except, desc) => {
 };
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
+// src/ui/internals.ts
+function cmOf(editor) {
+  const cm = editor?.cm;
+  return cm && typeof cm === "object" ? cm : null;
+}
+function editorSuggestManager(app) {
+  const m = app.workspace.editorSuggest;
+  return m && typeof m === "object" ? m : null;
+}
+function vaultConfig(app, key) {
+  const v2 = app.vault;
+  return typeof v2.getConfig === "function" ? v2.getConfig(key) : void 0;
+}
+function enabledPluginIds(app) {
+  const ids = app.plugins?.enabledPlugins;
+  return ids instanceof Set ? ids : /* @__PURE__ */ new Set();
+}
+function updateLeafHeader(leaf) {
+  const l = leaf;
+  if (typeof l.updateHeader === "function") l.updateHeader();
+}
+function suggestionList(suggest) {
+  const list = suggest.suggestions;
+  return list && typeof list.useSelectedItem === "function" ? list : null;
+}
+var init_internals = __esm({
+  "src/ui/internals.ts"() {
+    "use strict";
+  }
+});
+
 // src/host/keys.ts
 function keyOwner(place, activeNoteMode) {
   if (place.leafType !== null) {
@@ -68,7 +99,7 @@ function constructEngine(host, mode, make) {
 }
 function gateSuggest(suggest, owns) {
   const original = suggest.onTrigger.bind(suggest);
-  suggest.onTrigger = (cursor, editor, file) => owns(file) ? original(cursor, editor, file) : null;
+  suggest.onTrigger = (cursor, editor, file) => file && owns(file) ? original(cursor, editor, file) : null;
 }
 function isWide(el3) {
   if (!el3 || typeof el3 !== "object") return false;
@@ -86,6 +117,7 @@ var init_engine = __esm({
   "src/host/engine.ts"() {
     "use strict";
     import_obsidian = require("obsidian");
+    init_internals();
     init_keys();
     constructing = null;
     EngineBase = class extends import_obsidian.Component {
@@ -108,6 +140,19 @@ var init_engine = __esm({
       /** The real plugin, for APIs that need a Plugin (e.g. PluginSettingTab's constructor). */
       get hostPlugin() {
         return this.host.plugin;
+      }
+      /**
+       * True when `view` shows a Markdown note of this mode. Editor extensions are registered for every
+       * editor, so each mode's handlers use this to stay out of the other mode's notes, of Canvas cards
+       * and of editors that show no note.
+       */
+      ownsView(view) {
+        if (!view?.state) return false;
+        const info = view.state.field(import_obsidian.editorInfoField, false);
+        if (info && "file" in info) return info.file instanceof import_obsidian.TFile && info.file.extension === "md" ? this.host.owns(this.mode, info.file) : false;
+        const mv = this.app.workspace.getActiveViewOfType(import_obsidian.MarkdownView);
+        if (mv?.file && cmOf(mv.editor) === view) return this.host.owns(this.mode, mv.file);
+        return false;
       }
       loadData() {
         return Promise.resolve(this.host.loadSection(this.mode));
@@ -17570,7 +17615,7 @@ if __name__ == "__main__":
     function pythonFlags(platform22 = process.platform) {
       return platform22 === "win32" ? ["-u", "-B"] : ["-u", "-B", "-I"];
     }
-    var import_node_child_process8;
+    var import_node_child_process9;
     var CTRL_C;
     var TYPE_ENTER_DELAY_MS;
     var CLOSE_CTRL_C_GAP_MS;
@@ -17580,7 +17625,7 @@ if __name__ == "__main__":
     var TermSession2;
     var init_session = __esm2({
       "src/term/session.js"() {
-        import_node_child_process8 = require("node:child_process");
+        import_node_child_process9 = require("node:child_process");
         init_ptyHelperSource();
         CTRL_C = "";
         TYPE_ENTER_DELAY_MS = 250;
@@ -17610,7 +17655,7 @@ if __name__ == "__main__":
             this.tail = "";
             const env = { ...o2.env, TERM: "xterm-256color", COLORTERM: "truecolor" };
             const argv = [...pythonFlags(), "-c", ptyHelperSource_default, String(this.cols), String(this.rows), o2.cwd, o2.command, ...o2.args];
-            this.child = (o2.spawn ?? import_node_child_process8.spawn)(o2.python, argv, { cwd: o2.cwd, env, stdio: ["pipe", "pipe", "pipe", "pipe"], windowsHide: true });
+            this.child = (o2.spawn ?? import_node_child_process9.spawn)(o2.python, argv, { cwd: o2.cwd, env, stdio: ["pipe", "pipe", "pipe", "pipe"], windowsHide: true });
             this.child.stdin?.on("error", () => void 0);
             this.child.stdio[3]?.on?.("error", () => void 0);
             this.child.stdout?.on("data", (d) => {
@@ -17837,7 +17882,7 @@ if __name__ == "__main__":
       const root = (0, import_node_path10.join)(env.CLAUDE_CONFIG_DIR || (0, import_node_path10.join)((0, import_node_os6.homedir)(), ".claude"), "projects");
       let dirs;
       try {
-        dirs = await import_node_fs7.promises.readdir(root, { withFileTypes: true });
+        dirs = await import_node_fs8.promises.readdir(root, { withFileTypes: true });
       } catch {
         return null;
       }
@@ -17846,7 +17891,7 @@ if __name__ == "__main__":
         if (!d.isDirectory()) continue;
         const file = (0, import_node_path10.join)(root, d.name, `${sessionId}.jsonl`);
         try {
-          const st2 = await import_node_fs7.promises.stat(file);
+          const st2 = await import_node_fs8.promises.stat(file);
           if (st2.isFile() && st2.size > 0 && (!best || st2.mtimeMs > best.mtimeMs)) best = { file, mtimeMs: st2.mtimeMs };
         } catch {
         }
@@ -18001,7 +18046,7 @@ if __name__ == "__main__":
       const all = [...text.matchAll(/claude\s+(?:--resume|-r)\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi)];
       return all.length > 0 ? all[all.length - 1][1] : null;
     }
-    var import_node_fs7;
+    var import_node_fs8;
     var import_node_os6;
     var import_node_path10;
     var UUID_RE;
@@ -18009,7 +18054,7 @@ if __name__ == "__main__":
     var SYSTEM_TEXT_RE;
     var init_sync = __esm2({
       "src/term/sync.js"() {
-        import_node_fs7 = require("node:fs");
+        import_node_fs8 = require("node:fs");
         import_node_os6 = require("node:os");
         import_node_path10 = require("node:path");
         UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -21080,7 +21125,7 @@ if __name__ == "__main__":
       return found;
     }
     var import_state8 = require("@codemirror/state");
-    var import_view9 = require("@codemirror/view");
+    var import_view8 = require("@codemirror/view");
     var OPEN_RE2 = /^( {0,3})(`{3,}|~{3,})([^\n]*)$/;
     function parseOpenFence2(line) {
       const m3 = OPEN_RE2.exec(line);
@@ -21434,11 +21479,11 @@ if __name__ == "__main__":
       else h4.onRun(view);
       return true;
     }
-    function runKeyExtension2(h4) {
+    function runKeyExtension2(h4, owns = () => true) {
       return import_state8.Prec.highest(
-        import_view9.EditorView.domEventHandlers({
+        import_view8.EditorView.domEventHandlers({
           keydown(event, view) {
-            return handleRunKey2("editor", event, view, h4);
+            return owns(view) && handleRunKey2("editor", event, view, h4);
           }
         })
       );
@@ -22076,10 +22121,10 @@ if __name__ == "__main__":
       launch(view, hit.rest);
       return true;
     }
-    function triggerEnterExtension2(suggest, getTrigger, launch) {
+    function triggerEnterExtension2(suggest, getTrigger, launch, owns = () => true) {
       return import_state8.Prec.highest(
         import_view32.EditorView.domEventHandlers({
-          keydown: (event, view) => handleTriggerEnter2(event, view, suggest, getTrigger, launch)
+          keydown: (event, view) => owns(view) && handleTriggerEnter2(event, view, suggest, getTrigger, launch)
         })
       );
     }
@@ -24971,7 +25016,7 @@ ${this.tail}`, omitted: this.dropped };
           return;
         }
         const limit = this.settings().maxConcurrent;
-        if (this.starting.size >= limit) {
+        if ((/* @__PURE__ */ new Set([...this.starting, ...this.active.keys()])).size >= limit) {
           new import_obsidian72.Notice(t22("tooManyRuns", { n: limit }));
           return;
         }
@@ -26430,20 +26475,24 @@ ${transcript}`
           const sectionLines = splitLines2(info.text).slice(info.lineStart, info.lineEnd + 1);
           const blocks = findOutputBlocks2(sectionLines);
           const panel = this.controller.panels.get(ctx.sourcePath);
-          for (const callout of Array.from(callouts)) {
-            if (panel && blocks.some((b3) => b3.marker?.state === "running")) {
+          Array.from(callouts).forEach((callout, idx) => {
+            const b3 = blocks[idx];
+            if (!b3) return;
+            if (panel && b3.marker?.state === "running") {
               const mounted = mountRunPanelDOM2(panel);
               callout.appendChild(mounted.root);
               const child = new import_obsidian92.MarkdownRenderChild(mounted.root);
               child.register(() => mounted.cleanup());
               ctx.addChild(child);
-            } else if (blocks.some((b3) => isOutputTampered2(sectionLines, b3))) {
+            } else if (isOutputTampered2(sectionLines, b3)) {
               const title = callout.querySelector(".callout-title");
               if (title && !title.querySelector(".ncli-tampered-badge")) title.appendChild(createSpan({ cls: "ncli-tampered-badge", text: t22("tamperedBadge") }));
             }
-          }
+          });
         });
+        const owns = (view) => this.ownsView(view);
         const launchFromView = (view, rest) => {
+          if (!owns(view)) return;
           const mv = this.app.workspace.getActiveViewOfType(import_obsidian92.MarkdownView);
           const cm = mv?.editor?.cm;
           if (mv && cm === view) this.openBar(rest, mv.editor, mv.file);
@@ -26465,7 +26514,7 @@ ${transcript}`
               if (event.defaultPrevented) return;
             }
             const view = this.focusedCmView();
-            if (!view) return;
+            if (!view || !owns(view)) return;
             if (handleRunKey2("window", event, view, keys)) return;
             if (this.conf.cliShortcuts && this.handleShortcutKey(event, view)) return;
             if (event.key === "Escape") return;
@@ -26473,16 +26522,17 @@ ${transcript}`
           },
           { capture: true }
         );
-        this.registerEditorExtension(runKeyExtension2(keys));
+        this.registerEditorExtension(runKeyExtension2(keys, owns));
         this.registerEditorExtension(panelExtension2(this.controller.panels));
         this.registerEditorSuggest(triggerSuggest);
         triggerSuggest.prioritize();
-        this.registerEditorExtension(triggerEnterExtension2(triggerSuggest, () => this.conf.trigger, launchFromView));
+        this.registerEditorExtension(triggerEnterExtension2(triggerSuggest, () => this.conf.trigger, launchFromView, owns));
         this.registerEditorExtension(
           triggerComposeExtension2(
             () => this.conf.trigger,
             launchFromView,
             (view) => {
+              if (!owns(view)) return;
               const mv = this.app.workspace.getActiveViewOfType(import_obsidian92.MarkdownView);
               const cm = mv?.editor?.cm;
               if (!mv || cm !== view) return;
@@ -26520,12 +26570,13 @@ ${transcript}`
         this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.refreshModeStatus()));
         this.registerEditorExtension(
           import_view42.EditorView.updateListener.of((u2) => {
-            if (!u2.docChanged) return;
+            if (!u2.docChanged || !owns(u2.view)) return;
             const userish = u2.transactions.some((tr4) => ["input", "delete", "move", "undo", "redo"].some((e2) => tr4.isUserEvent(e2)));
             if (!userish) return;
-            const view = this.app.workspace.getActiveViewOfType(import_obsidian92.MarkdownView);
-            const cm = view?.editor?.cm;
-            if (view?.file && cm === u2.view) this.controller.noteUserEdit(view.file.path, u2.state.doc.toString());
+            const directFile = u2.state.field(import_obsidian92.editorInfoField, false)?.file ?? null;
+            const activeView = directFile ? null : this.app.workspace.getActiveViewOfType(import_obsidian92.MarkdownView);
+            const file = directFile ?? (activeView && activeView.editor?.cm === u2.view ? activeView.file : null);
+            if (file) this.controller.noteUserEdit(file.path, u2.state.doc.toString());
           })
         );
         this.registerEvent(
@@ -27105,10 +27156,14 @@ ${transcript}`
       async saveSettings() {
         await this.saveData(this.conf);
       }
+      cliComplete(before) {
+        const c = cliCompletion2(before);
+        return c ? { from: c.from, query: c.query, items: cliSuggestions(c).slice(0, 120) } : null;
+      }
     };
     var NoteCliSettingTab = class extends import_obsidian92.PluginSettingTab {
       constructor(app, plugin) {
-        super(app, plugin);
+        super(app, plugin.hostPlugin ?? plugin);
         this.plugin = plugin;
       }
       plugin;
@@ -27427,7 +27482,7 @@ async function transcribe(s15, input, deps) {
   if (ep.needsKey && !deps.apiKey) throw new VoiceError("no-key", "no API key");
   const fields = { model: ep.model, response_format: "json" };
   const lang = languageHint(s15, deps.obsidianLang);
-  if (lang) fields.language = lang;
+  if (lang) fields[/^gpt-transcribe/i.test(ep.model) ? "languages[]" : "language"] = lang;
   const vocab = s15.vocabulary.trim();
   if (vocab) fields.prompt = vocab.slice(0, 800);
   const mime = input.mime.split(";")[0] || "audio/webm";
@@ -27474,7 +27529,7 @@ function readVoice(v2) {
 
 // src/host/data.ts
 var DATA_SCHEMA = 7;
-var PANEL_DEFAULTS = Object.freeze({ reflectByDefault: true, tellEditedReplies: true, turnEdits: "ask", rebuildLimit: 2e4, sendKey: "enter" });
+var PANEL_DEFAULTS = Object.freeze({ reflectByDefault: true, tellEditedReplies: true, turnEdits: "ask", rebuildLimit: 2e4, sendKey: "enter", model: "", effort: "", barHidden: false });
 var COMMON_DEFAULTS = Object.freeze({ newNoteMode: "claude", panel: PANEL_DEFAULTS, voice: VOICE_DEFAULTS });
 function stableJson(v2) {
   if (Array.isArray(v2)) return `[${v2.map(stableJson).join(",")}]`;
@@ -27496,7 +27551,10 @@ function readPanel(v2) {
     tellEditedReplies: typeof p.tellEditedReplies === "boolean" ? p.tellEditedReplies : d.tellEditedReplies,
     turnEdits: p.turnEdits === "ask" || p.turnEdits === "deny" || p.turnEdits === "allow" ? p.turnEdits : d.turnEdits,
     rebuildLimit: limit,
-    sendKey: p.sendKey === "enter" || p.sendKey === "mod-enter" ? p.sendKey : d.sendKey
+    sendKey: p.sendKey === "enter" || p.sendKey === "mod-enter" ? p.sendKey : d.sendKey,
+    model: typeof p.model === "string" ? p.model.trim().slice(0, 100) : d.model,
+    effort: typeof p.effort === "string" && /^[a-z]{0,10}$/.test(p.effort) ? p.effort : d.effort,
+    barHidden: typeof p.barHidden === "boolean" ? p.barHidden : d.barHidden
   };
 }
 function readCommon(v2) {
@@ -37271,7 +37329,6 @@ var ZH_HANT = {
   setSendMod: "Ctrl/Cmd+Enter"
 };
 var CATALOGS3 = { en: EN2, de: DE, es: ES, fr: FR, id: ID, it: IT, ja: JA, ko: KO, "pt-BR": PT_BR, tr: TR, uk: UK, vi: VI, "zh-Hans": ZH_HANS, "zh-Hant": ZH_HANT };
-var LOCALES = { en: "en-US", de: "de-DE", es: "es-ES", fr: "fr-FR", id: "id-ID", it: "it-IT", ja: "ja-JP", ko: "ko-KR", "pt-BR": "pt-BR", tr: "tr-TR", uk: "uk-UA", vi: "vi-VN", "zh-Hans": "zh-CN", "zh-Hant": "zh-TW" };
 var current3 = "en";
 var british2 = false;
 function setPanelLang(obsidianLang) {
@@ -37279,16 +37336,12 @@ function setPanelLang(obsidianLang) {
   british2 = /^en-gb(-|$)/.test((typeof obsidianLang === "string" ? obsidianLang : "").toLowerCase().replace(/_/g, "-"));
   return current3;
 }
+function panelLang() {
+  return current3;
+}
 function pt(key, vars = {}) {
   const s15 = CATALOGS3[current3]?.[key] ?? EN2[key];
   return s15.replace(/\{(\w+)\}/g, (m, k) => k in vars ? String(vars[k]) : m);
-}
-function panelLocale() {
-  return current3 === "en" && british2 ? "en-GB" : LOCALES[current3];
-}
-function formatStamp(d, withDate = true) {
-  const o2 = withDate ? { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" };
-  return new Intl.DateTimeFormat(panelLocale(), o2).format(d);
 }
 function activityTitle(counts) {
   const verb = { Read: "toolRead", Edit: "toolEdit", MultiEdit: "toolEdit", NotebookEdit: "toolEdit", Write: "toolWrite", Bash: "toolBash", Grep: "toolGrep", Glob: "toolGlob", WebFetch: "toolWeb", WebSearch: "toolWeb", Task: "toolTask", Agent: "toolTask" };
@@ -43397,32 +43450,7 @@ function countTurns(text) {
 // src/modes/codex/run/writer.ts
 var import_obsidian6 = require("obsidian");
 var import_state2 = require("@codemirror/state");
-
-// src/ui/internals.ts
-function cmOf(editor) {
-  const cm = editor?.cm;
-  return cm && typeof cm === "object" ? cm : null;
-}
-function editorSuggestManager(app) {
-  const m = app.workspace.editorSuggest;
-  return m && typeof m === "object" ? m : null;
-}
-function vaultConfig(app, key) {
-  const v2 = app.vault;
-  return typeof v2.getConfig === "function" ? v2.getConfig(key) : void 0;
-}
-function enabledPluginIds(app) {
-  const ids = app.plugins?.enabledPlugins;
-  return ids instanceof Set ? ids : /* @__PURE__ */ new Set();
-}
-function updateLeafHeader(leaf) {
-  const l = leaf;
-  if (typeof l.updateHeader === "function") l.updateHeader();
-}
-function suggestionList(suggest) {
-  const list = suggest.suggestions;
-  return list && typeof list.useSelectedItem === "function" ? list : null;
-}
+init_internals();
 
 // src/modes/codex/ui/panel.ts
 var import_state = require("@codemirror/state");
@@ -43861,6 +43889,9 @@ async function updateNote(app, file, fn3) {
   });
   return changed;
 }
+
+// src/modes/codex/run/controller.ts
+init_internals();
 
 // src/modes/codex/run/shell.ts
 var import_node_child_process5 = require("node:child_process");
@@ -44666,7 +44697,7 @@ var Controller = class {
       return;
     }
     const limit = this.settings().maxConcurrent;
-    if (this.starting.size + this.active.size >= limit) {
+    if ((/* @__PURE__ */ new Set([...this.starting, ...this.active.keys()])).size >= limit) {
       new import_obsidian8.Notice(t("tooManyRuns", { n: limit }));
       return;
     }
@@ -46796,6 +46827,7 @@ var HistoryModal = class extends import_obsidian9.FuzzySuggestModal {
 
 // src/modes/codex/ui/terminalView.ts
 var import_obsidian10 = require("obsidian");
+init_internals();
 init_xterm();
 init_addon_fit();
 var TERM_VIEW = "note-cli-codex-terminal";
@@ -47074,6 +47106,7 @@ var PromptBar = class extends import_obsidian11.Modal {
 
 // src/modes/codex/ui/suggest.ts
 var import_obsidian12 = require("obsidian");
+init_internals();
 function cliPathSuggestions(paths, lead) {
   return paths.map((p) => ({ kind: "cmd", name: p, hint: "", description: t(cliKey(p)), insert: `${lead}${p}${p ? " " : ""}` }));
 }
@@ -47377,6 +47410,7 @@ var InputLinkSuggest = class extends import_obsidian13.EditorSuggest {
 
 // src/modes/codex/ui/trigger.ts
 var import_obsidian14 = require("obsidian");
+init_internals();
 var import_state4 = require("@codemirror/state");
 var import_view3 = require("@codemirror/view");
 function triggerBlockedAt(lines, line) {
@@ -47465,10 +47499,10 @@ function handleTriggerEnter(event, view, suggest, getTrigger, launch) {
   launch(view, hit.rest);
   return true;
 }
-function triggerEnterExtension(suggest, getTrigger, launch) {
+function triggerEnterExtension(suggest, getTrigger, launch, owns = () => true) {
   return import_state4.Prec.highest(
     import_view3.EditorView.domEventHandlers({
-      keydown: (event, view) => handleTriggerEnter(event, view, suggest, getTrigger, launch)
+      keydown: (event, view) => owns(view) && handleTriggerEnter(event, view, suggest, getTrigger, launch)
     })
   );
 }
@@ -47541,17 +47575,18 @@ function handleRunKey(layer, event, view, h4) {
   else h4.onRun(view);
   return true;
 }
-function runKeyExtension(h4) {
+function runKeyExtension(h4, owns = () => true) {
   return import_state5.Prec.highest(
     import_view4.EditorView.domEventHandlers({
       keydown(event, view) {
-        return handleRunKey("editor", event, view, h4);
+        return owns(view) && handleRunKey("editor", event, view, h4);
       }
     })
   );
 }
 
 // src/modes/codex/engine.ts
+init_internals();
 init_engine();
 var CodexNoteCliPlugin = class extends EngineBase {
   conf = { ...DEFAULTS };
@@ -47613,20 +47648,24 @@ var CodexNoteCliPlugin = class extends EngineBase {
       const sectionLines = splitLines(info.text).slice(info.lineStart, info.lineEnd + 1);
       const blocks = findOutputBlocks(sectionLines);
       const panel = this.controller.panels.get(ctx.sourcePath);
-      for (const callout of Array.from(callouts)) {
-        if (panel && blocks.some((b2) => b2.marker?.state === "running")) {
+      Array.from(callouts).forEach((callout, idx) => {
+        const b2 = blocks[idx];
+        if (!b2) return;
+        if (panel && b2.marker?.state === "running") {
           const mounted = mountRunPanelDOM(panel);
           callout.appendChild(mounted.root);
           const child = new import_obsidian15.MarkdownRenderChild(mounted.root);
           child.register(() => mounted.cleanup());
           ctx.addChild(child);
-        } else if (blocks.some((b2) => isOutputTampered(sectionLines, b2, true))) {
+        } else if (isOutputTampered(sectionLines, b2, true)) {
           const title = callout.querySelector(".callout-title");
           if (title && !title.querySelector(".cxcli-tampered-badge")) title.appendChild(createSpan({ cls: "cxcli-tampered-badge", text: t("tamperedBadge") }));
         }
-      }
+      });
     });
+    const owns = (view) => this.ownsView(view);
     const launchFromView = (view, rest) => {
+      if (!owns(view)) return;
       const mv = this.app.workspace.getActiveViewOfType(import_obsidian15.MarkdownView);
       const cm = cmOf(mv?.editor);
       if (mv && cm === view) this.openBar(rest, mv.editor, mv.file);
@@ -47649,23 +47688,24 @@ var CodexNoteCliPlugin = class extends EngineBase {
       (event) => {
         if (event.key === "Escape") return this.onEscape(event);
         const view = this.focusedCmView();
-        if (!view) return;
+        if (!view || !owns(view)) return;
         if (handleRunKey("window", event, view, keys)) return;
         if (this.handleShortcut(event, view)) return;
         handleTriggerEnter(event, view, triggerSuggest, () => this.conf.trigger, launchFromView);
       },
       { capture: true }
     );
-    this.registerEditorExtension(runKeyExtension(keys));
+    this.registerEditorExtension(runKeyExtension(keys, owns));
     this.registerEditorExtension(panelExtension(this.controller.panels));
     this.registerEditorSuggest(triggerSuggest);
     triggerSuggest.prioritize();
-    this.registerEditorExtension(triggerEnterExtension(triggerSuggest, () => this.conf.trigger, launchFromView));
+    this.registerEditorExtension(triggerEnterExtension(triggerSuggest, () => this.conf.trigger, launchFromView, owns));
     this.registerEditorExtension(
       triggerComposeExtension(
         () => this.conf.trigger,
         launchFromView,
         (view) => {
+          if (!owns(view)) return;
           const mv = this.app.workspace.getActiveViewOfType(import_obsidian15.MarkdownView);
           if (!mv || cmOf(mv.editor) !== view) return;
           try {
@@ -47681,7 +47721,7 @@ var CodexNoteCliPlugin = class extends EngineBase {
     this.registerEditorSuggest(new CommandSuggest(this.app, (f) => this.controller.skillsForFile(f), (p, tx) => this.controller.noteUserEdit(p, tx), () => this.conf.trigger, (f) => this.controller.filesForFile(f)));
     this.registerEditorExtension(
       import_view5.EditorView.updateListener.of((u) => {
-        if (!u.docChanged) return;
+        if (!u.docChanged || !owns(u.view)) return;
         const userish = u.transactions.some((tr2) => ["input", "delete", "move", "undo", "redo"].some((e) => tr2.isUserEvent(e)));
         if (!userish) return;
         const directFile = u.state.field(import_obsidian15.editorInfoField, false)?.file ?? null;
@@ -47786,13 +47826,13 @@ var CodexNoteCliPlugin = class extends EngineBase {
     }
     const f = this.app.workspace.getActiveFile();
     if (!f) return;
+    const view = this.focusedCmView();
+    if (!view || !this.ownsView(view)) return;
     if (!this.controller.isRunning(f.path)) {
-      const view = this.focusedCmView();
-      if (view) this.handleShortcut(event, view);
+      this.handleShortcut(event, view);
       return;
     }
     if (activeDocument.querySelector(".modal-container, .suggestion-container, .menu")) return;
-    if (!this.focusedCmView()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     void this.controller.abort(f.path);
@@ -48419,8 +48459,9 @@ var CodexNoteCliSettingTab = class extends import_obsidian15.PluginSettingTab {
   }
 };
 
-// src/panel/view.ts
-var import_node_fs6 = require("node:fs");
+// src/bar/noteBar.ts
+var import_node_child_process8 = require("node:child_process");
+var import_node_fs7 = require("node:fs");
 var import_node_path9 = require("node:path");
 var import_obsidian16 = require("obsidian");
 
@@ -48453,6 +48494,7 @@ function activityLine(toolName, input, rel) {
   const one = cmd.replace(/\s+/g, " ").trim();
   return { tool: toolName, summary: one ? `\`${[...one].length > 80 ? [...one].slice(0, 79).join("") + "…" : one}\`` : "" };
 }
+var EXIT_DRAIN_MS = 1500;
 var ClaudeSession = class {
   constructor(spec, h2, rel = () => null) {
     this.spec = spec;
@@ -48468,6 +48510,7 @@ var ClaudeSession = class {
   cancels = /* @__PURE__ */ new Map();
   turn = null;
   exited = false;
+  exitTimer = null;
   /** The session ID Claude Code reported last (changes on a fork). */
   session = null;
   get running() {
@@ -48486,12 +48529,15 @@ var ClaudeSession = class {
     });
     child.stdin.on("error", () => void 0);
     child.on("error", (e) => this.finish(null, e.message));
-    child.on("exit", (code) => this.finish(code, ""));
+    child.on("exit", (code) => {
+      this.exitTimer = setTimeout(() => this.ended(code), EXIT_DRAIN_MS);
+    });
+    child.on("close", (code) => this.ended(code));
     void this.request({
       subtype: "initialize",
       hooks: { PreToolUse: [{ hookCallbackIds: ["hook_pre"] }] },
       appendSystemPrompt: this.spec.appendSystemPrompt || void 0
-    }).catch(() => void 0);
+    }).then((info) => this.h.onInit?.(info)).catch(() => void 0);
   }
   /** Sends one prompt; resolves when Claude Code reports the turn's result. */
   send(text) {
@@ -48518,10 +48564,12 @@ var ClaudeSession = class {
         } catch {
         }
       }, graceMs);
-      child.once("exit", () => {
+      const done = () => {
         clearTimeout(timer);
         resolve5();
-      });
+      };
+      child.once("close", done);
+      child.once("exit", () => setTimeout(done, EXIT_DRAIN_MS));
       try {
         child.stdin.end();
       } catch {
@@ -48549,8 +48597,21 @@ var ClaudeSession = class {
       }
     });
   }
+  ended(code) {
+    if (this.exitTimer) clearTimeout(this.exitTimer);
+    this.exitTimer = null;
+    if (this.exited) return;
+    this.buf += this.decoder.end();
+    if (this.buf.trim()) this.buf += "\n";
+    this.drain();
+    this.finish(code, "");
+  }
   onStdout(d) {
+    if (this.exited) return;
     this.buf += this.decoder.write(d);
+    this.drain();
+  }
+  drain() {
     let i;
     while ((i = this.buf.indexOf("\n")) >= 0) {
       const line = this.buf.slice(0, i).trim();
@@ -48617,6 +48678,7 @@ var ClaudeSession = class {
           description: typeof req.description === "string" ? req.description : void 0,
           blockedPath: typeof req.blocked_path === "string" ? req.blocked_path : void 0,
           decisionReason: typeof req.decision_reason === "string" ? req.decision_reason : void 0,
+          suggestions: Array.isArray(req.permission_suggestions) ? req.permission_suggestions : void 0,
           signal: ctl.signal
         });
         result = { ...a, toolUseID: req.tool_use_id };
@@ -48752,7 +48814,7 @@ function bodySafeReply(reply) {
 function renderTurn(marker, content, labels = ENGLISH_LABELS) {
   const reply = bodySafeReply(content.reply);
   const full = { ...marker, promptHash: hashText(content.prompt), replyHash: hashText(reply), activityLines: content.activity.length };
-  const lines = [formatMarker(full), `> [!quote]- ${labels.prompt}`, ...quote(content.prompt)];
+  const lines = [formatMarker(full), `> [!quote] ${labels.prompt}`, ...quote(content.prompt)];
   if (content.activity.length > 0) {
     const counts = {};
     for (const a of content.activity) counts[a.tool] = (counts[a.tool] ?? 0) + 1;
@@ -48928,6 +48990,8 @@ var Conversation = class {
   /** Write each turn into the note. */
   reflect;
   live = null;
+  /** The last process being ended; a new one waits for it. */
+  ending = null;
   /** Replies as Claude Code gave them, by "session:n" (for telling edits, 5.6.2). */
   originals = /* @__PURE__ */ new Map();
   /** Set after a fork: the next written turn goes above the fold. */
@@ -48956,7 +49020,10 @@ var Conversation = class {
   async close() {
     const s15 = this.live;
     this.live = null;
-    await s15?.close();
+    if (!s15) return;
+    const ending = s15.close();
+    this.ending = ending;
+    await ending;
   }
   /** Starts a new conversation in the same panel (the next prompt begins a new session). */
   async reset() {
@@ -48976,7 +49043,8 @@ var Conversation = class {
     const startOpts = null;
     const note = await this.noteTurns();
     if (note && this.session && note.turns.length > 0) {
-      const promptEdited = note.turns.find((t2) => turnState(t2) === "prompt-edited" || turnState(t2) === "both-edited");
+      const promptEditedTurns = note.turns.filter((t2) => turnState(t2) === "prompt-edited" || turnState(t2) === "both-edited");
+      const promptEdited = promptEditedTurns[0];
       if (promptEdited) {
         const n = promptEdited.marker.n;
         const filesChanged = note.turns.filter((t2) => t2.marker.n >= n).reduce((a, t2) => a + t2.marker.filesChanged, 0);
@@ -49010,7 +49078,8 @@ var Conversation = class {
           this.d.events?.onNotice?.("forked", String(n));
           if (first.isError) return first;
         } else {
-          if (this.notePath) await this.d.io.process(this.notePath, (t2) => rehashTurn(t2, this.session ?? "", n, { prompt: true }));
+          const cur = this.session ?? "";
+          if (this.notePath) await this.d.io.process(this.notePath, (t2) => promptEditedTurns.reduce((acc, x) => rehashTurn(acc, cur, x.marker.n, { prompt: true }), t2));
         }
       }
       if (this.d.settings().tellEditedReplies) {
@@ -49018,8 +49087,11 @@ var Conversation = class {
         const note2 = editedRepliesNote(fresh, (t2) => this.originals.get(`${t2.marker.session}:${t2.marker.n}`) ?? null);
         if (note2) {
           prefix += note2 + "\n\n";
-          for (const t2 of fresh) if (turnState(t2) === "reply-edited") tellAfter.push(t2.marker.n);
-          this.d.events?.onNotice?.("told-edits", tellAfter.join(", "));
+          for (const t2 of fresh) {
+            const st2 = turnState(t2);
+            if (st2 === "reply-edited" || st2 === "both-edited") tellAfter.push(t2.marker.n);
+          }
+          if (tellAfter.length > 0) this.d.events?.onNotice?.("told-edits", tellAfter.join(", "));
         }
       }
     }
@@ -49050,6 +49122,7 @@ var Conversation = class {
   async run(prompt, opts) {
     if (opts !== null || !this.live || !this.live.running) {
       await this.live?.close();
+      await this.ending;
       const spec = await this.d.launch();
       this.live = this.d.makeSession(spec, { onPermission: (q2) => this.d.askPermission(q2), onPreToolUse: (n, i) => this.d.preToolUse(n, i), onMessage: (m) => this.d.events?.onMessage?.(m) });
       const o2 = opts ?? (this.session ? { resume: this.session } : {});
@@ -49096,6 +49169,12 @@ var import_state6 = require("@codemirror/state");
 var import_view6 = require("@codemirror/view");
 
 // src/panel/complete.ts
+function shortDetail(text, max = 60) {
+  const s0 = text.replace(/\s+/g, " ").trim();
+  const m = /^(.+?[.!?。！？])(?:\s|$)/.exec(s0);
+  const s15 = m ? m[1] : s0;
+  return [...s15].length > max ? [...s15].slice(0, max - 1).join("") + "…" : s15;
+}
 function findTrigger(text, cursor) {
   if (cursor < 0 || cursor > text.length) return null;
   const before = text.slice(0, cursor);
@@ -49142,7 +49221,14 @@ function refresher(opts) {
         const st2 = view.state;
         const cur = st2.field(suggestField);
         const head = st2.selection.main.head;
-        const t2 = st2.selection.main.empty ? findTrigger(st2.doc.toString(), head) : null;
+        const text = st2.doc.toString();
+        const cli = opts.cli && st2.selection.main.empty && !text.slice(0, head).includes("\n") ? opts.cli(text.slice(0, head)) : null;
+        if (cli && cli.items.length > 0 && cur.dismissedAt !== cli.from) {
+          const same2 = cur.trigger?.kind === "cli" && cur.trigger.from === cli.from && cur.trigger.query === cli.query && cur.items.length === cli.items.length;
+          if (!same2) view.dispatch({ effects: setSuggest.of({ trigger: { kind: "cli", from: cli.from, to: head, query: cli.query }, items: cli.items, selected: 0, dismissedAt: null }) });
+          return;
+        }
+        const t2 = st2.selection.main.empty ? findTrigger(text, head) : null;
         if (!t2 || cur.dismissedAt !== null && cur.dismissedAt === t2.from) {
           if (cur.trigger !== null || cur.items.length > 0) view.dispatch({ effects: setSuggest.of({ ...EMPTY, dismissedAt: t2 ? cur.dismissedAt : null }) });
           return;
@@ -49184,7 +49270,8 @@ var listView = import_view6.ViewPlugin.fromClass(
         if (c.detail) {
           const d = view.dom.ownerDocument.createElement("span");
           d.className = "notecli-input-suggest-detail";
-          d.textContent = c.detail;
+          d.textContent = shortDetail(c.detail);
+          d.title = c.detail;
           row.appendChild(d);
         }
         row.addEventListener("mousedown", (ev) => {
@@ -49200,6 +49287,7 @@ var listView = import_view6.ViewPlugin.fromClass(
   }
 );
 function accept(view, index) {
+  if (view.composing) return false;
   const s15 = view.state.field(suggestField);
   if (!s15.trigger || s15.items.length === 0) return false;
   const c = s15.items[index ?? s15.selected];
@@ -49213,6 +49301,7 @@ function accept(view, index) {
   return true;
 }
 function move(view, by) {
+  if (view.composing) return false;
   const s15 = view.state.field(suggestField);
   if (!s15.trigger || s15.items.length === 0) return false;
   const n = s15.items.length;
@@ -49220,16 +49309,19 @@ function move(view, by) {
   return true;
 }
 function dismiss(view) {
+  if (view.composing) return false;
   const s15 = view.state.field(suggestField);
   if (!s15.trigger || s15.items.length === 0) return false;
   view.dispatch({ effects: setSuggest.of({ ...EMPTY, dismissedAt: s15.trigger.from }) });
   return true;
 }
 function newline(view) {
+  if (view.composing) return false;
   view.dispatch(view.state.replaceSelection("\n"));
   return true;
 }
 function submit(view, opts) {
+  if (view.composing) return false;
   const text = view.state.doc.toString();
   if (text.trim() === "") return true;
   if (opts.onSubmit(text)) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "" }, effects: setSuggest.of(EMPTY) });
@@ -49260,12 +49352,40 @@ function createPanelInput(parent, opts, doc = "") {
 }
 
 // src/panel/protection.ts
+var import_node_fs6 = require("node:fs");
 var import_node_path7 = require("node:path");
 var import_node_os5 = require("node:os");
 var FILE_KEYS = ["file_path", "notebook_path", "path"];
 var EDIT_TOOLS2 = /* @__PURE__ */ new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
+var CASE_INSENSITIVE_FS = process.platform === "win32" || process.platform === "darwin";
+function normCase(p) {
+  return CASE_INSENSITIVE_FS ? p.toLowerCase() : p;
+}
+function expandTilde(p) {
+  if (p === "~") return (0, import_node_os5.homedir)();
+  if (p.startsWith("~/") || p.startsWith("~\\")) return (0, import_node_path7.join)((0, import_node_os5.homedir)(), p.slice(2));
+  return p;
+}
+function resolveLexical(cwd, raw) {
+  return (0, import_node_path7.normalize)((0, import_node_path7.resolve)(cwd, expandTilde(raw)));
+}
+function resolveReal(cwd, raw) {
+  const abs = resolveLexical(cwd, raw);
+  let head = abs;
+  const tail = [];
+  for (; ; ) {
+    try {
+      return (0, import_node_path7.join)((0, import_node_fs6.realpathSync)(head), ...tail);
+    } catch {
+    }
+    const up = (0, import_node_path7.dirname)(head);
+    if (up === head) return abs;
+    tail.unshift((0, import_node_path7.basename)(head));
+    head = up;
+  }
+}
 function inside(child, parent) {
-  const r = (0, import_node_path7.relative)(parent, child);
+  const r = (0, import_node_path7.relative)(normCase(parent), normCase(child));
   return r === "" || !r.startsWith("..") && !(0, import_node_path7.isAbsolute)(r);
 }
 function parseFolderList(s15) {
@@ -49277,29 +49397,33 @@ function protectedRoots(c) {
     { path: (0, import_node_path7.join)(c.vaultRoot, c.configDir), what: c.configDir },
     { path: (0, import_node_path7.join)(claudeDir, ".credentials.json"), what: ".claude/.credentials.json" },
     ...c.blockedFolders.map((f) => ({ path: (0, import_node_path7.join)(c.vaultRoot, f), what: f }))
-  ].map((x) => ({ ...x, path: (0, import_node_path7.normalize)(x.path) }));
+  ].map((x) => ({ ...x, raw: (0, import_node_path7.normalize)(x.path), path: resolveReal(c.vaultRoot || ".", x.path) }));
 }
 function decidePreToolUse(c, toolName, input) {
   const roots = protectedRoots(c);
   for (const k of FILE_KEYS) {
     const v2 = input[k];
     if (typeof v2 !== "string" || v2 === "") continue;
-    const abs = (0, import_node_path7.resolve)(c.cwd, v2);
-    const hit = roots.find((r) => inside(abs, r.path));
+    const real = resolveReal(c.cwd, v2);
+    const lex = resolveLexical(c.cwd, v2);
+    const hit = roots.find((r) => inside(real, r.path) || inside(lex, r.raw));
     if (hit) return { decision: "deny", reason: c.messages.blocked(hit.what) };
   }
   for (const k of ["command", "pattern", "glob"]) {
     const v2 = input[k];
     if (typeof v2 !== "string" || v2 === "") continue;
+    const hay = normCase(v2);
     for (const r of roots) {
-      const relToVault = (0, import_node_path7.relative)(c.vaultRoot, r.path);
-      const names = [r.path, relToVault && !relToVault.startsWith("..") ? relToVault : ""].filter((x) => x.length > 1);
-      if (names.some((n) => v2.includes(n) || v2.includes(n.split(import_node_path7.sep).join("/")))) return { decision: "deny", reason: c.messages.blocked(r.what) };
+      const relToVault = (0, import_node_path7.relative)(c.vaultRoot, r.raw);
+      const names = [.../* @__PURE__ */ new Set([r.raw, r.path, relToVault && !relToVault.startsWith("..") ? relToVault : ""])].filter((x) => x.length > 1).map(normCase);
+      if (names.some((n) => hay.includes(n) || hay.includes(n.split(import_node_path7.sep).join("/")))) return { decision: "deny", reason: c.messages.blocked(r.what) };
     }
   }
   if (c.notePath && EDIT_TOOLS2.has(toolName) && c.turnEdits !== "allow") {
-    const p = typeof input.file_path === "string" ? (0, import_node_path7.resolve)(c.cwd, input.file_path) : "";
-    if (p && (0, import_node_path7.normalize)(p) === (0, import_node_path7.normalize)((0, import_node_path7.join)(c.vaultRoot, c.notePath))) {
+    const given = typeof input.file_path === "string" ? input.file_path : "";
+    const note = (0, import_node_path7.join)(c.vaultRoot, c.notePath);
+    const same = given !== "" && (normCase(resolveReal(c.cwd, given)) === normCase(resolveReal(c.vaultRoot || ".", note)) || normCase(resolveLexical(c.cwd, given)) === normCase((0, import_node_path7.normalize)(note)));
+    if (same) {
       const text = c.noteText();
       if (text !== null && touchesTurns(text, toolName, input)) return { decision: c.turnEdits, reason: c.messages.turnEdit };
     }
@@ -49340,10 +49464,10 @@ function touchesTurns(text, toolName, input) {
 // src/panel/launch.ts
 var import_node_path8 = require("node:path");
 function systemPromptFor(vaultRoot, notePath) {
-  const lines = [`The user is working in an Obsidian vault at ${vaultRoot} and talks to you from a chat panel of the "Claude Note CLI" plugin.`];
+  const lines = [`The user is working in an Obsidian vault at ${vaultRoot} and talks to you from the input bar of the "Claude Note CLI" plugin, shown over the note they have open.`];
   if (notePath) {
     lines.push(`The note bound to this chat is ${(0, import_node_path8.join)(vaultRoot, notePath)}. When the user says "this note" or "the note", they mean that file.`);
-    lines.push("The plugin writes this chat into that note between lines like `%% notecli:turn … %%` and `%% /notecli:turn %%`. Do not change those parts unless the user asks you to.");
+    lines.push("The plugin writes this chat into that note (the user's prompt, then your reply as ordinary Markdown) between lines like `%% notecli:turn … %%` and `%% /notecli:turn %%`. Your reply is all the user sees of your answer, so write it for a reader of the note. Do not change those parts of the note unless the user asks you to.");
   }
   lines.push("Obsidian notes are Markdown; links between notes are written [[Note name]].");
   return lines.join("\n");
@@ -49371,6 +49495,7 @@ function cardFor(r, rel) {
 + ${(newS ?? "").split("\n").join("\n+ ")}`;
   else if (content !== null) body = content.length > 2e3 ? `${content.slice(0, 2e3)}…` : content;
   else if (rows.length === 0) body = JSON.stringify(input, null, 2).slice(0, 2e3);
+  const always = alwaysRulesFor(r);
   return {
     kind: "approval",
     title: r.title ?? r.toolName,
@@ -49380,24 +49505,93 @@ function cardFor(r, rel) {
     warning: r.blockedPath ? rel(r.blockedPath) ?? r.blockedPath : null,
     note: r.description ?? null,
     sub: false,
-    alwaysRules: null,
-    alwaysNote: null,
+    alwaysRules: always.length > 0 ? always.map(ruleText) : null,
+    alwaysNote: always.length > 0 ? always.map(ruleText).join(", ") : null,
     defaultToNo: false
   };
 }
-function answerFor(a, input) {
+function alwaysRulesFor(r) {
+  if (r.suggestions && r.suggestions.length > 0) return r.suggestions;
+  if (!r.toolName || /^(Bash|BashOutput|KillShell|PowerShell)$/.test(r.toolName)) return [];
+  return [{ type: "addRules", rules: [{ toolName: r.toolName }], behavior: "allow", destination: "session" }];
+}
+function ruleText(u) {
+  const o2 = u ?? {};
+  if (Array.isArray(o2.rules)) {
+    return o2.rules.map((x) => `${typeof x.toolName === "string" ? x.toolName : "?"}${typeof x.ruleContent === "string" && x.ruleContent ? `(${x.ruleContent})` : ""}`).join(", ");
+  }
+  if (typeof o2.mode === "string") return `mode: ${o2.mode}`;
+  if (Array.isArray(o2.directories)) return o2.directories.map(String).join(", ");
+  return typeof o2.type === "string" ? o2.type : "?";
+}
+function answerFor(a, input, r) {
+  if (a.kind === "allowAlways" && r) {
+    const rules = alwaysRulesFor(r);
+    if (rules.length > 0) return { behavior: "allow", updatedInput: input, updatedPermissions: rules };
+  }
   if (a.kind === "allow" || a.kind === "allowAlways") return { behavior: "allow", updatedInput: input };
   return { behavior: "deny", message: a.kind === "deny" && a.message ? a.message : "The user declined this in the Obsidian chat panel." };
 }
 
-// src/panel/view.ts
-var PANEL_VIEW = "note-cli-panel";
-var PANEL_ICON = "message-square";
+// src/bar/i18n.ts
+var EN4 = {
+  barMinimize: "Minimize (the status bar icon brings it back)",
+  barShow: "Claude Note CLI: show or minimize the input bar",
+  barPlaceholderEnter: "Message Claude Code. / commands, @ files, [[ notes, --flags, claude …, codex … Enter sends.",
+  barPlaceholderMod: "Message Claude Code. / commands, @ files, [[ notes, --flags, claude …, codex … Ctrl/Cmd+Enter sends.",
+  barModelTip: "Model, effort and permission mode",
+  barEffort: "Effort",
+  barEffortDefault: "Effort: the model's default",
+  barNewConversation: "The next message starts a new conversation.",
+  barNoNote: "Open a note to write to: the conversation is written into the note.",
+  barCliQuote: "A quotation mark is not closed.",
+  barNoCli: "The {name} command was not found.",
+  barCommandLabel: "Command",
+  barCliNoOutput: "The command printed nothing.",
+  barCliTimeout: "The command was stopped after two minutes. Commands that need a terminal cannot run here.",
+  barCliExit: "The command ended with code {code}.",
+  barClaudeCli: "Run a command of the Claude Code CLI.",
+  barCodexCli: "Run a command of the Codex CLI.",
+  cmdToggleBar: "Show or minimize the input bar",
+  cmdFocusBar: "Focus the input bar",
+  cmdSendSelectionBar: "Send the selection to the input bar"
+};
+var JA3 = {
+  barMinimize: "最小化（ステータスバーのアイコンで戻します）",
+  barShow: "Claude Note CLI：入力欄を表示・最小化",
+  barPlaceholderEnter: "Claude Code に指示。/ コマンド、@ ファイル、[[ ノート、--フラグ、claude …、codex … Enter で送信。",
+  barPlaceholderMod: "Claude Code に指示。/ コマンド、@ ファイル、[[ ノート、--フラグ、claude …、codex … Ctrl/Cmd+Enter で送信。",
+  barModelTip: "モデル、思考量、権限モード",
+  barEffort: "思考量",
+  barEffortDefault: "思考量：モデルの既定",
+  barNewConversation: "次のメッセージから新しい会話を始めます。",
+  barNoNote: "書き込むノートを開いてください。会話はノートに書かれます。",
+  barCliQuote: "引用符が閉じていません。",
+  barNoCli: "{name} コマンドが見つかりません。",
+  barCommandLabel: "コマンド",
+  barCliNoOutput: "コマンドは何も出力しませんでした。",
+  barCliTimeout: "2分たったのでコマンドを止めました。端末が必要なコマンドはここでは実行できません。",
+  barCliExit: "コマンドはコード {code} で終わりました。",
+  barClaudeCli: "Claude Code CLI のコマンドを実行します。",
+  barCodexCli: "Codex CLI のコマンドを実行します。",
+  cmdToggleBar: "入力欄を表示・最小化",
+  cmdFocusBar: "入力欄にフォーカス",
+  cmdSendSelectionBar: "選択範囲を入力欄に送る"
+};
+function bt2(key, vars = {}) {
+  const s15 = (panelLang() === "ja" ? JA3[key] : void 0) ?? EN4[key];
+  return s15.replace(/\{(\w+)\}/g, (m, k) => k in vars ? String(vars[k]) : m);
+}
+
+// src/bar/noteBar.ts
 var PERM_MODES = [
   ["default", "permDefault"],
   ["acceptEdits", "permAcceptEdits"],
   ["plan", "permPlan"]
 ];
+var FALLBACK_MODELS = ["default", "fable", "opus", "sonnet", "haiku"].map((v2) => ({ value: v2, displayName: v2 === "default" ? "Default" : v2[0].toUpperCase() + v2.slice(1), efforts: ["low", "medium", "high", "xhigh", "max"] }));
+var CLI_TIMEOUT_MS = 12e4;
+var CLI_OUTPUT_MAX = 2e5;
 function div(cls, text) {
   const e = createDiv();
   e.className = cls;
@@ -49415,64 +49609,116 @@ function button(cls, label, onClick) {
   });
   return b2;
 }
-var ChatPanelView = class extends import_obsidian16.ItemView {
-  constructor(leaf, host) {
-    super(leaf);
+function splitFlagsLine(text) {
+  const nl = text.indexOf("\n");
+  const first = (nl < 0 ? text : text.slice(0, nl)).trim();
+  if (!first.startsWith("-")) return null;
+  const flags = splitArgs(first);
+  if (!flags || flags.length === 0) return null;
+  return { flags, prompt: nl < 0 ? "" : text.slice(nl + 1).trim() };
+}
+var NoteBar = class extends import_obsidian16.Component {
+  constructor(app, host) {
+    super();
+    this.app = app;
     this.host = host;
-    this.reflect = host.settings().reflectByDefault;
   }
   conversation = null;
   notePath = null;
-  reflect = true;
   permissionMode = "default";
   input = null;
   slash = [];
-  live = null;
+  models = FALLBACK_MODELS;
+  /** Flags given on a "--" line: passed to Claude Code until the conversation is started over. */
+  extraFlags = [];
+  /** The running Claude Code was started with other settings (note path, model, flags): end it when the turn ends. */
+  staleLive = false;
+  counts = {};
+  cliRunning = null;
   els;
-  getViewType() {
-    return PANEL_VIEW;
-  }
-  getDisplayText() {
-    return this.notePath ? pt("viewTitleNote", { note: this.noteName(this.notePath) }) : pt("viewTitle");
-  }
-  getIcon() {
-    return PANEL_ICON;
-  }
-  async onOpen() {
+  onload() {
     this.build();
-    this.newConversation();
-    this.refreshHeader();
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => void this.follow()));
+    this.registerEvent(this.app.workspace.on("file-open", () => void this.follow()));
+    this.registerEvent(this.app.workspace.on("layout-change", () => void this.follow()));
+    this.registerEvent(
+      this.app.vault.on("rename", (file, oldPath) => {
+        if (this.notePath !== oldPath || !(file instanceof import_obsidian16.TFile)) return;
+        this.notePath = file.path;
+        if (this.conversation) this.conversation.notePath = file.path;
+        this.restartLive();
+        void this.loadSlashCommands(file.path);
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on("delete", (file) => {
+        if (this.notePath !== file.path) return;
+        void this.conversation?.close().catch(() => void 0);
+        this.conversation = null;
+        this.notePath = null;
+        this.els.root.remove();
+        void this.follow();
+      })
+    );
+    this.setShown(!this.host.settings().barHidden, false);
+    void this.follow();
   }
-  async onClose() {
-    this.host.setStatus(null);
+  onunload() {
+    this.cliRunning?.kill();
     this.input?.destroy();
     this.input = null;
-    await this.conversation?.close();
+    void this.conversation?.close().catch(() => void 0);
+    this.els?.root.remove();
   }
-  /** Binds a note (or none) and continues its latest Claude Code chat, if it has one. */
+  // ---- where the bar is ----
+  get shown() {
+    return !this.els.root.classList.contains("is-minimized");
+  }
+  get busy() {
+    return this.conversation?.busy === true || this.cliRunning !== null;
+  }
+  /** Shows or minimizes the bar. */
+  setShown(shown, save = true) {
+    this.els.root.classList.toggle("is-minimized", !shown);
+    if (save && this.host.settings().barHidden === shown) this.host.saveSettings({ barHidden: !shown });
+    this.host.onVisibility?.(shown);
+    if (shown) {
+      void this.follow();
+      this.focusInput();
+    }
+  }
+  toggle() {
+    this.setShown(!this.shown);
+  }
+  /** Moves the bar to the active note and continues that note's conversation. Stays where it is while a turn runs. */
+  async follow() {
+    const view = this.app.workspace.getActiveViewOfType(import_obsidian16.MarkdownView);
+    const file = view?.file;
+    if (!view || !file || file.extension !== "md") return;
+    const root = this.els.root;
+    if (this.busy && this.notePath !== null && this.notePath !== file.path) return;
+    if (root.parentElement !== view.contentEl) view.contentEl.appendChild(root);
+    if (this.notePath !== file.path || !this.conversation) await this.bindNote(file.path);
+  }
   async bindNote(path) {
-    if (path === this.notePath && this.conversation) return;
-    if (this.conversation?.busy) {
-      new import_obsidian16.Notice(pt("busy"));
-      return;
-    }
-    await this.conversation?.close();
+    await this.conversation?.close().catch(() => void 0);
     this.notePath = path;
-    this.newConversation();
-    if (path) {
-      const text = await this.readNote(path);
-      if (text !== null && this.conversation) this.conversation.session = Conversation.lastSessionIn(text);
-      void this.loadSlashCommands(path);
-    }
-    this.refreshHeader();
+    this.staleLive = false;
+    const c = new Conversation(this.deps(), { notePath: path, reflect: true });
+    this.conversation = c;
+    this.setStatus("");
+    this.els.cards.replaceChildren();
+    const text = await this.readNote(path);
+    if (this.conversation !== c) return;
+    if (text !== null) c.session = Conversation.lastSessionIn(text);
+    void this.loadSlashCommands(path);
+    this.refresh();
   }
-  hasNote() {
-    return this.notePath !== null;
-  }
-  /** Puts text into the input (the "send selection" command). */
+  // ---- what others call ----
   insertText(text) {
     const v2 = this.input;
     if (!v2) return;
+    if (!this.shown) this.setShown(true);
     const at2 = v2.state.selection.main.head;
     v2.dispatch({ changes: { from: at2, insert: text }, selection: { anchor: at2 + text.length } });
     v2.focus();
@@ -49487,10 +49733,10 @@ var ChatPanelView = class extends import_obsidian16.ItemView {
     const text = v2.state.doc.toString();
     if (this.submit(text)) v2.dispatch({ changes: { from: 0, to: v2.state.doc.length, insert: "" } });
   }
-  /** Voice input's state, as the plugin tells it (for this panel or another place). */
+  /** Voice input's state, as the plugin tells it. `mine`: the dictation goes into the bar. */
   showVoice(state, mine, elapsedMs = 0) {
     if (!this.els) return;
-    const { mic, micStatus, root } = this.els;
+    const { mic, root } = this.els;
     const recording = mine && state === "recording";
     const working = mine && (state === "transcribing" || state === "starting");
     mic.classList.toggle("is-recording", recording);
@@ -49501,70 +49747,67 @@ var ChatPanelView = class extends import_obsidian16.ItemView {
     mic.title = recording ? `${label}
 ${vt("micHint")}` : label;
     mic.setAttribute("aria-pressed", recording ? "true" : "false");
-    micStatus.textContent = recording ? vt("micRecording", { time: formatDuration(elapsedMs) }) : working ? vt("micTranscribing") : "";
     root.classList.toggle("is-dictating", recording || working);
+    if (recording) this.setStatus(vt("micRecording", { time: formatDuration(elapsedMs) }));
+    else if (working) this.setStatus(vt("micTranscribing"));
+    else if (mine || state === "idle") {
+      if (!this.busy && this.els.status.dataset.kind === "voice") this.setStatus("");
+    }
+    if (recording || working) this.els.status.dataset.kind = "voice";
   }
   // ---- building ----
   build() {
-    const root = this.contentEl;
-    root.replaceChildren();
-    root.classList.add("notecli-panel");
-    const head = div("notecli-panel-head");
-    head.append(div("notecli-panel-mode", "Claude Code"));
-    const chip = button("notecli-panel-chip", "", () => this.noteMenu(chip));
-    const reflectBtn = button("clickable-icon notecli-panel-reflect", "", () => this.toggleReflect());
-    const perm = createEl("select");
-    perm.className = "dropdown notecli-panel-perm";
-    perm.title = pt("permLabel");
-    perm.setAttribute("aria-label", pt("permLabel"));
-    for (const [v2, k] of PERM_MODES) {
-      const o2 = createEl("option");
-      o2.value = v2;
-      o2.textContent = pt(k);
-      perm.append(o2);
-    }
-    perm.value = this.permissionMode;
-    perm.addEventListener("change", () => void this.setPermissionMode(perm.value));
-    const stop = button("notecli-panel-stop", pt("stop"), () => void this.conversation?.interrupt());
-    const more = button("clickable-icon notecli-panel-more", "", () => this.moreMenu(more));
-    more.setAttribute("aria-label", pt("menuMore"));
-    this.drawIcon(more, "more-horizontal");
-    head.append(chip, reflectBtn, perm, stop, more);
-    const transcript = div("notecli-panel-transcript");
-    const cards = div("notecli-panel-cards");
-    const inputHost = div("notecli-panel-input");
-    const inputRow = div("notecli-panel-input-row");
-    const micStatus = div("notecli-panel-mic-status");
-    micStatus.setAttribute("aria-live", "polite");
-    const mic = button("clickable-icon notecli-panel-mic", "", () => this.host.toggleVoice?.(this));
+    const root = div("notecli-bar");
+    const cards = div("notecli-bar-cards");
+    const status = div("notecli-bar-status");
+    status.setAttribute("aria-live", "polite");
+    const row = div("notecli-bar-row");
+    const inputHost = div("notecli-panel-input notecli-bar-input");
+    const model = button("notecli-bar-model", "", () => this.modelMenu(model));
+    const mic = button("clickable-icon notecli-bar-mic", "", () => this.host.toggleVoice?.());
     this.drawIcon(mic, "mic");
     mic.setAttribute("aria-label", vt("micStart"));
     mic.title = vt("micStart");
-    inputRow.append(inputHost, mic);
-    root.append(head, transcript, cards, micStatus, inputRow);
-    this.els = { root, chip, reflectBtn, perm, stop, transcript, cards, inputHost, mic, micStatus };
+    const stop = button("notecli-bar-stop", pt("stop"), () => this.stopAll());
+    const min = button("clickable-icon notecli-bar-min", "", () => this.setShown(false));
+    this.drawIcon(min, "chevron-down");
+    min.setAttribute("aria-label", bt2("barMinimize"));
+    min.title = bt2("barMinimize");
+    row.append(inputHost, stop, model, mic, min);
+    root.append(cards, status, row);
+    this.els = { root, cards, status, inputHost, model, mic, stop };
     const sendKey = this.host.settings().sendKey;
-    this.input = createPanelInput(inputHost, { candidates: (k, q2) => this.candidates(k, q2), onSubmit: (t2) => this.submit(t2), sendKey });
-    this.input.contentDOM.setAttribute("aria-label", pt(sendKey === "enter" ? "placeholderEnter" : "placeholderMod"));
-    this.input.contentDOM.dataset.placeholder = pt(sendKey === "enter" ? "placeholderEnter" : "placeholderMod");
+    this.input = createPanelInput(inputHost, { candidates: (k, q2) => this.candidates(k, q2), cli: (before) => this.cliCandidates(before), onSubmit: (t2) => this.submit(t2), sendKey });
+    const hint = bt2(sendKey === "enter" ? "barPlaceholderEnter" : "barPlaceholderMod");
+    this.input.contentDOM.setAttribute("aria-label", hint);
+    this.input.contentDOM.dataset.placeholder = hint;
     root.addEventListener(
       "keydown",
       (ev) => {
-        if (ev.key !== "Escape") return;
+        if (ev.key !== "Escape" || isImeKey(ev)) return;
+        const active = root.ownerDocument.activeElement;
+        if (active && (active.instanceOf(HTMLInputElement) || active.instanceOf(HTMLTextAreaElement)) && active.closest(".cxcli-card")) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          active.blur();
+          return;
+        }
         if (this.host.voiceBusy?.()) {
           ev.preventDefault();
           ev.stopPropagation();
           this.host.cancelVoice?.();
           return;
         }
-        if (!this.conversation?.busy) return;
+        if (!this.busy) return;
         const open = this.input?.state.field(suggestField, false);
         if (open && open.trigger && open.items.length > 0) return;
         ev.preventDefault();
-        void this.conversation.interrupt();
+        ev.stopPropagation();
+        this.stopAll();
       },
       true
     );
+    this.refresh();
   }
   drawIcon(el3, name) {
     try {
@@ -49572,68 +49815,90 @@ ${vt("micHint")}` : label;
     } catch {
     }
   }
-  refreshHeader() {
+  refresh() {
     if (!this.els) return;
-    const { chip, reflectBtn, stop, root } = this.els;
-    chip.textContent = this.notePath ? pt("noteChip", { note: this.noteName(this.notePath) }) : pt("noteNone");
-    chip.title = this.notePath ?? "";
-    const on2 = this.reflect && this.notePath !== null;
-    reflectBtn.replaceChildren();
-    this.drawIcon(reflectBtn, on2 ? "notebook-pen" : "notebook");
-    reflectBtn.classList.toggle("is-active", on2);
-    reflectBtn.setAttribute("aria-pressed", on2 ? "true" : "false");
-    reflectBtn.setAttribute("aria-label", `${pt(on2 ? "reflectOn" : "reflectOff")} — ${pt("reflectTip")}`);
-    reflectBtn.title = `${pt(on2 ? "reflectOn" : "reflectOff")}
-${pt("reflectTip")}`;
-    const busy = this.conversation?.busy === true;
-    stop.disabled = !busy;
-    root.classList.toggle("is-busy", busy);
-    this.host.setStatus(this.notePath ? `${on2 ? "✎" : "○"} ${pt(on2 ? "reflectOn" : "reflectOff")}` : null);
-    this.leaf.updateHeader?.();
+    const s15 = this.host.settings();
+    const m = this.models.find((x) => x.value === (s15.model || "default"));
+    const name = m ? m.displayName.replace(/\s*\(.*\)\s*$/, "") : s15.model;
+    this.els.model.textContent = s15.effort ? `${name} · ${s15.effort}` : name;
+    this.els.model.title = bt2("barModelTip");
+    this.els.model.setAttribute("aria-label", bt2("barModelTip"));
+    this.els.root.classList.toggle("is-busy", this.busy);
   }
-  noteName(path) {
-    const base = path.split("/").pop() ?? path;
-    return base.replace(/\.md$/i, "");
+  setStatus(text, kind = "") {
+    const el3 = this.els.status;
+    el3.textContent = text;
+    el3.dataset.kind = kind;
+    el3.classList.toggle("is-error", kind === "error");
   }
-  noteMenu(anchor) {
+  /** The model, the effort, the permission mode, and a new conversation. A change applies from the next prompt. */
+  modelMenu(anchor) {
+    const s15 = this.host.settings();
     const menu = new import_obsidian16.Menu();
-    const active = this.app.workspace.getActiveFile();
-    if (active && active.extension === "md") menu.addItem((i) => i.setTitle(`${pt("noteMenuActive")}: ${active.basename}`).setIcon("file-text").onClick(() => void this.bindNote(active.path)));
-    menu.addItem((i) => i.setTitle(pt("noteMenuNone")).setIcon("x").onClick(() => void this.bindNote(null)));
-    const r = anchor.getBoundingClientRect();
-    menu.showAtPosition({ x: r.left, y: r.bottom });
-  }
-  moreMenu(anchor) {
-    const menu = new import_obsidian16.Menu();
+    const cur = s15.model || "default";
+    for (const m of this.models) {
+      menu.addItem(
+        (i) => i.setTitle(m.displayName).setChecked(m.value === cur).onClick(() => this.setModel(m.value === "default" ? "" : m.value))
+      );
+    }
+    if (s15.model && !this.models.some((m) => m.value === s15.model)) menu.addItem((i) => i.setTitle(s15.model).setChecked(true));
+    menu.addSeparator();
+    const efforts = this.models.find((m) => m.value === cur)?.efforts ?? FALLBACK_MODELS[0].efforts;
+    menu.addItem((i) => i.setTitle(bt2("barEffortDefault")).setChecked(s15.effort === "").onClick(() => this.setEffort("")));
+    for (const e of efforts) menu.addItem((i) => i.setTitle(`${bt2("barEffort")}: ${e}`).setChecked(s15.effort === e).onClick(() => this.setEffort(e)));
+    menu.addSeparator();
+    for (const [mode, key] of PERM_MODES) menu.addItem((i) => i.setTitle(pt(key)).setChecked(this.permissionMode === mode).onClick(() => this.setPermissionMode(mode)));
+    menu.addSeparator();
     menu.addItem((i) => i.setTitle(pt("menuNew")).setIcon("plus").onClick(() => void this.startOver()));
     const r = anchor.getBoundingClientRect();
-    menu.showAtPosition({ x: r.left, y: r.bottom });
+    menu.showAtPosition({ x: r.left, y: r.top });
   }
-  toggleReflect() {
-    if (!this.notePath) {
-      new import_obsidian16.Notice(pt("reflectNeedsNote"));
+  setModel(model) {
+    const efforts = this.models.find((m) => m.value === (model || "default"))?.efforts;
+    const effort = this.host.settings().effort;
+    this.host.saveSettings({ model, effort: efforts && effort && !efforts.includes(effort) ? "" : effort });
+    this.restartLive();
+    this.refresh();
+  }
+  setEffort(effort) {
+    this.host.saveSettings({ effort });
+    this.restartLive();
+    this.refresh();
+  }
+  setPermissionMode(mode) {
+    this.permissionMode = mode;
+    this.restartLive();
+    this.refresh();
+  }
+  /**
+   * Claude Code takes the note's path, the model, the effort, the permission mode and the flags when
+   * it starts. After one of them changed, end the process (now, or when the running turn ends); the
+   * next prompt resumes the same session with the new values.
+   */
+  restartLive() {
+    const c = this.conversation;
+    if (!c) return;
+    if (c.busy) {
+      this.staleLive = true;
       return;
     }
-    this.reflect = !this.reflect;
-    if (this.conversation) this.conversation.reflect = this.reflect;
-    this.refreshHeader();
-  }
-  async setPermissionMode(m) {
-    this.permissionMode = m;
-    if (this.conversation && !this.conversation.busy) await this.conversation.close();
+    this.staleLive = false;
+    void c.close().catch(() => void 0);
   }
   async startOver() {
-    if (this.conversation?.busy) await this.conversation.interrupt();
-    await this.conversation?.close();
-    this.newConversation();
-    this.els.transcript.replaceChildren();
-    this.els.cards.replaceChildren();
-    this.refreshHeader();
+    if (this.busy) {
+      new import_obsidian16.Notice(pt("busy"));
+      return;
+    }
+    await this.conversation?.reset();
+    this.extraFlags = [];
+    this.setStatus(bt2("barNewConversation"), "notice");
+  }
+  stopAll() {
+    this.cliRunning?.kill();
+    void this.conversation?.interrupt();
   }
   // ---- the conversation ----
-  newConversation() {
-    this.conversation = new Conversation(this.deps(), { notePath: this.notePath, reflect: this.reflect });
-  }
   deps() {
     return {
       io: {
@@ -49645,24 +49910,31 @@ ${pt("reflectTip")}`;
         }
       },
       launch: () => this.launchSpec(),
-      makeSession: (spec, h2) => new ClaudeSession(spec, h2, (p) => this.rel(p)),
+      makeSession: (spec, h2) => new ClaudeSession(spec, { ...h2, onInit: (info) => this.learnModels(info) }, (p) => this.rel(p)),
       askPermission: (r) => this.askPermission(r),
       preToolUse: (n, i) => decidePreToolUse(this.protection(), n, i),
       askFork: (q2) => this.askFork(q2),
       labels: () => ({ prompt: pt("promptLabel"), activity: activityTitle, fold: pt("foldLabel") }),
       settings: () => this.host.settings(),
       events: {
-        onSending: (prompt) => this.showSending(prompt),
+        onSending: () => {
+          this.counts = {};
+          this.setStatus(pt("working"), "work");
+          this.refresh();
+        },
         onMessage: (m) => this.showMessage(m),
-        onTurn: (r) => this.showTurn(r),
+        onTurn: (r, written) => this.showTurn(r, written),
         onNotice: (kind, detail) => this.showNotice(kind, detail)
       }
     };
   }
   submit(text) {
     const c = this.conversation;
-    if (!c) return false;
-    if (c.busy) {
+    if (!c || !this.notePath) {
+      new import_obsidian16.Notice(bt2("barNoNote"));
+      return false;
+    }
+    if (this.busy) {
       new import_obsidian16.Notice(pt("busy"));
       return false;
     }
@@ -49672,31 +49944,138 @@ ${pt("reflectTip")}`;
       void this.startOver();
       return true;
     }
+    const cli = /^(claude|codex)(?:\s+([\s\S]*))?$/.exec(t2);
+    if (cli && !t2.includes("\n")) {
+      void this.runCli(cli[1], cli[2] ?? "", t2);
+      return true;
+    }
+    const fl2 = splitFlagsLine(t2);
+    if (fl2) {
+      if (fl2.prompt === "") {
+        void this.runCli("claude", t2, t2);
+        return true;
+      }
+      this.extraFlags = fl2.flags;
+      void c.close().catch(() => void 0);
+      void this.run(c, fl2.prompt);
+      return true;
+    }
     void this.run(c, text);
     return true;
   }
   async run(c, text) {
     const sending = c.send(text);
-    this.refreshHeader();
+    this.refresh();
     try {
       const r = await sending;
       if (r === null) this.input?.dispatch({ changes: { from: 0, insert: text } });
     } catch (e) {
-      this.finishLive();
-      this.line("notecli-panel-error", pt("turnFailed", { msg: e instanceof Error ? e.message : String(e) }));
+      const msg = pt("turnFailed", { msg: e instanceof Error ? e.message : String(e) });
+      this.setStatus(msg, "error");
+      new import_obsidian16.Notice(msg, 1e4);
     } finally {
       this.els.cards.replaceChildren();
-      this.refreshHeader();
+      if (this.staleLive && this.conversation === c) this.restartLive();
+      this.refresh();
     }
+  }
+  /** Runs one command of the Claude Code or Codex CLI and writes what it printed into the note. */
+  async runCli(which, argLine, shown) {
+    const notePath = this.notePath;
+    const args = splitArgs(argLine);
+    if (!notePath) return;
+    if (args === null) {
+      this.setStatus(bt2("barCliQuote"), "error");
+      return;
+    }
+    let launch = null;
+    try {
+      if (which === "claude") {
+        const spec = await this.launchSpec();
+        launch = { command: spec.command, prefix: spec.prefix, env: spec.env };
+      } else {
+        launch = this.host.codexLaunch();
+      }
+    } catch (e) {
+      this.setStatus(e instanceof Error ? e.message : String(e), "error");
+      return;
+    }
+    if (!launch) {
+      this.setStatus(bt2("barNoCli", { name: which }), "error");
+      return;
+    }
+    this.setStatus(`${pt("working")} ${shown}`, "work");
+    let out = "";
+    let code = null;
+    let timedOut = false;
+    await new Promise((resolve5) => {
+      let done = false;
+      const end = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        this.cliRunning = null;
+        resolve5();
+      };
+      const child = (0, import_node_child_process8.spawn)(launch.command, [...launch.prefix, ...args], { cwd: this.cwd(), env: launch.env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+      const take = (d) => {
+        if (out.length < CLI_OUTPUT_MAX) out += d.toString("utf8");
+      };
+      child.stdout.on("data", take);
+      child.stderr.on("data", take);
+      child.on("error", (e) => {
+        out += `
+${e.message}`;
+        end();
+      });
+      child.on("close", (c) => {
+        code = c;
+        end();
+      });
+      const kill = () => {
+        try {
+          child.kill("SIGTERM");
+        } catch {
+        }
+        setTimeout(end, 1500);
+      };
+      const timer = setTimeout(() => {
+        timedOut = true;
+        kill();
+      }, CLI_TIMEOUT_MS);
+      this.cliRunning = { kill };
+      this.refresh();
+    });
+    const text = out.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "").replace(/\r\n?/g, "\n").trimEnd().slice(0, CLI_OUTPUT_MAX);
+    const fence = "`".repeat(Math.max(3, ...(text.match(/`+/g) ?? []).map((x) => x.length + 1)));
+    const lines = ["", `> [!quote] ${bt2("barCommandLabel")}`, `> ${shown}`, "", ...text ? [`${fence}text`, text, fence] : [`*${bt2("barCliNoOutput")}*`], ""];
+    const f = this.app.vault.getAbstractFileByPath(notePath);
+    if (f instanceof import_obsidian16.TFile) await this.app.vault.process(f, (t2) => `${t2.replace(/\n*$/, "\n")}${lines.join("\n")}`);
+    if (timedOut) this.setStatus(bt2("barCliTimeout"), "error");
+    else if (code !== 0 && code !== null) this.setStatus(bt2("barCliExit", { code: String(code) }), "error");
+    else this.setStatus("");
+    this.refresh();
   }
   async launchSpec() {
     const engine = this.host.claudeEngine();
     const found = engine?.detectCached ? await engine.detectCached() : null;
     if (!engine || !found?.path) throw new Error(pt("noClaude"));
     const env = engine.controller?.buildChildEnv ? engine.controller.buildChildEnv(found.env) : { ...found.env };
-    const vaultRoot = this.vaultRoot();
-    const model = typeof engine.conf.model === "string" && engine.conf.model.trim() ? engine.conf.model.trim() : void 0;
-    return { ...commandFor(found.path), cwd: this.cwd(), env, model, permissionMode: this.permissionMode, disallowedTools: [], appendSystemPrompt: systemPromptFor(vaultRoot, this.notePath) };
+    const s15 = this.host.settings();
+    const fromConf = typeof engine.conf.model === "string" && engine.conf.model.trim() ? engine.conf.model.trim() : void 0;
+    const extraArgs = [...s15.effort ? [`--effort=${s15.effort}`] : [], ...this.extraFlags];
+    return { ...commandFor(found.path), cwd: this.cwd(), env, model: s15.model || fromConf, permissionMode: this.permissionMode, disallowedTools: [], appendSystemPrompt: systemPromptFor(this.vaultRoot(), this.notePath), extraArgs };
+  }
+  /** Claude Code's own list of models and their effort levels (its answer to "initialize"). */
+  learnModels(info) {
+    const list = Array.isArray(info.models) ? info.models : [];
+    const models = list.filter((m) => typeof m.value === "string" && m.value !== "").map((m) => ({
+      value: m.value,
+      displayName: typeof m.displayName === "string" && m.displayName ? m.displayName : m.value,
+      efforts: Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((x) => typeof x === "string") : []
+    }));
+    if (models.length > 0) this.models = models;
+    this.refresh();
   }
   /** The note's notecli-cwd, the Claude Code mode's default folder, or the vault. */
   cwd() {
@@ -49738,7 +50117,7 @@ ${pt("reflectTip")}`;
       noteText: () => {
         if (!notePath || !vaultRoot) return null;
         try {
-          return (0, import_node_fs6.readFileSync)((0, import_node_path9.join)(vaultRoot, notePath), "utf8");
+          return (0, import_node_fs7.readFileSync)((0, import_node_path9.join)(vaultRoot, notePath), "utf8");
         } catch {
           return null;
         }
@@ -49756,10 +50135,10 @@ ${pt("reflectTip")}`;
         card.remove();
         resolve5(a);
       };
-      const card = renderCard(cardFor(r, (p) => this.rel(p)), (a) => finish(answerFor(a, r.input)));
+      const card = renderCard(cardFor(r, (p) => this.rel(p)), (a) => finish(answerFor(a, r.input, r)));
       card.classList.add("notecli-panel-card");
       this.els.cards.append(card);
-      card.scrollIntoView?.({ block: "nearest" });
+      if (!this.shown) this.setShown(true, false);
       r.signal.addEventListener("abort", () => finish({ behavior: "deny", message: "cancelled" }), { once: true });
     });
   }
@@ -49776,80 +50155,40 @@ ${pt("reflectTip")}`;
       row.append(button("mod-cta", pt("forkBtn"), () => pick("fork")), button("", pt("continueBtn"), () => pick("continue")), button("", pt("cancelBtn"), () => pick("cancel")));
       bar.append(row);
       this.els.cards.append(bar);
+      if (!this.shown) this.setShown(true, false);
     });
   }
-  // ---- the transcript ----
-  line(cls, text) {
-    const e = div(`notecli-panel-line ${cls}`, text);
-    this.els.transcript.append(e);
-    this.scrollDown();
-    return e;
-  }
-  scrollDown() {
-    const t2 = this.els.transcript;
-    t2.scrollTop = t2.scrollHeight;
-  }
-  showSending(prompt) {
-    this.finishLive();
-    const msg = div("notecli-panel-msg notecli-panel-user");
-    const meta = div("notecli-panel-meta", `${pt("you")} · ${formatStamp(/* @__PURE__ */ new Date(), false)}`);
-    const body = div("notecli-panel-text", prompt);
-    msg.append(meta, body);
-    this.els.transcript.append(msg);
-    const root = div("notecli-panel-msg notecli-panel-agent is-working");
-    const details = createEl("details");
-    details.className = "notecli-panel-activity";
-    const summary = createEl("summary");
-    summary.textContent = pt("working");
-    const list = div("notecli-panel-activity-list");
-    details.append(summary, list);
-    root.append(div("notecli-panel-meta", pt("agent")), details);
-    this.els.transcript.append(root);
-    this.live = { root, activity: summary, list, counts: {} };
-    this.scrollDown();
-  }
+  // ---- what the bar shows of a running turn (the note shows the rest) ----
   showMessage(m) {
-    const live = this.live;
-    if (!live || m.type !== "assistant") return;
+    if (m.type !== "assistant") return;
     const content = m.message?.content;
     if (!Array.isArray(content)) return;
+    let last = "";
     for (const b2 of content) {
       if (b2.type !== "tool_use" || typeof b2.name !== "string") continue;
       const a = activityLine(b2.name, b2.input ?? {}, (p) => this.rel(p));
-      live.counts[a.tool] = (live.counts[a.tool] ?? 0) + 1;
-      live.list.append(div("notecli-panel-activity-item", `${a.tool}: ${a.summary}`));
-      live.activity.textContent = `${pt("working")} ${activityTitle(live.counts)}`;
+      this.counts[a.tool] = (this.counts[a.tool] ?? 0) + 1;
+      last = `${a.tool} ${a.summary}`;
     }
-    this.scrollDown();
+    if (last) this.setStatus(`${pt("working")} ${activityTitle(this.counts)} · ${last}`, "work");
   }
-  finishLive() {
-    const live = this.live;
-    if (!live) return;
-    live.root.classList.remove("is-working");
-    live.activity.textContent = activityTitle(live.counts);
-    if (Object.keys(live.counts).length === 0) live.activity.parentElement?.remove();
-    this.live = null;
-  }
-  showTurn(r) {
-    const live = this.live;
-    this.finishLive();
-    const root = live?.root ?? div("notecli-panel-msg notecli-panel-agent");
-    if (!live) this.els.transcript.append(root);
-    const meta = root.querySelector(".notecli-panel-meta");
-    if (meta) meta.textContent = `${pt("agent")} · ${formatStamp(/* @__PURE__ */ new Date(), false)}`;
-    const body = div("notecli-panel-text markdown-rendered");
-    root.append(body);
+  showTurn(r, written) {
     if (r.isError) {
-      body.classList.add("notecli-panel-error");
-      body.textContent = pt("turnFailed", { msg: r.errorText || r.reply });
-    } else {
-      void import_obsidian16.MarkdownRenderer.render(this.app, r.reply, body, this.notePath ?? "", this);
+      const msg = pt("turnFailed", { msg: r.errorText || r.reply });
+      this.setStatus(msg, "error");
+      new import_obsidian16.Notice(msg, 1e4);
+      return;
     }
-    this.scrollDown();
+    if (written) {
+      this.setStatus("");
+      return;
+    }
+    this.setStatus(r.reply, "notice");
+    new import_obsidian16.Notice(pt("noticeNoteGone"), 1e4);
   }
   showNotice(kind, detail) {
     const key = { "told-edits": "noticeToldEdits", forked: "noticeForked", rebuilt: "noticeRebuilt", "note-gone": "noticeNoteGone", "reflect-failed": "noticeReflectFailed" };
-    this.line("notecli-panel-notice", pt(key[kind], { turns: detail ?? "", n: detail ?? "", msg: detail ?? "" }));
+    new import_obsidian16.Notice(pt(key[kind], { turns: detail ?? "", n: detail ?? "", msg: detail ?? "" }), 8e3);
   }
   // ---- completion ----
   candidates(kind, query) {
@@ -49860,6 +50199,32 @@ ${pt("reflectTip")}`;
       return files.filter((f) => f.extension === "md" && (q2 === "" || f.path.toLowerCase().includes(q2))).slice(0, 200).map((f) => ({ label: f.basename, insert: `[[${this.app.metadataCache.fileToLinktext(f, this.notePath ?? "")}]]`, detail: f.parent && f.parent.path !== "/" ? f.parent.path : void 0 }));
     }
     return files.filter((f) => q2 === "" || f.path.toLowerCase().includes(q2)).slice(0, 200).map((f) => ({ label: f.path, insert: `@${f.path.includes(" ") ? `"${f.path}"` : f.path} ` }));
+  }
+  /** "--flag", "claude …" (the Claude Code mode's table) and "codex …" (the Codex mode's), with one line on each. */
+  cliCandidates(before) {
+    const word = /^(c[a-z]*)$/.exec(before);
+    if (word) {
+      const items = [
+        { label: "claude", insert: "claude ", detail: bt2("barClaudeCli") },
+        { label: "codex", insert: "codex ", detail: bt2("barCodexCli") }
+      ].filter((c) => c.label.startsWith(word[1]) && c.label !== word[1]);
+      return items.length > 0 ? { from: 0, query: word[1], items } : null;
+    }
+    try {
+      if (/^codex(\s|$)/.test(before)) {
+        const r = lineSuggestions(before, true);
+        if (!r) return null;
+        const items = filterSuggestions(r.items, r.query).slice(0, 120).map((s15) => ({ label: `${s15.kind === "cmd" ? `codex ${s15.name}` : s15.name}${s15.hint ? ` ${s15.hint}` : ""}`.trim(), insert: s15.insert ?? `${s15.name}${s15.after ?? ""}`, detail: s15.description || void 0 }));
+        return { from: r.start, query: r.query, items };
+      }
+      if (/^(--?|claude(\s|$))/.test(before)) {
+        const r = this.host.claudeEngine()?.cliComplete?.(before);
+        if (!r) return null;
+        return { from: r.from, query: r.query, items: r.items.map((i) => ({ label: `${i.label}${i.hint ? ` ${i.hint}` : ""}`, insert: i.insert, detail: i.desc || void 0 })) };
+      }
+    } catch {
+    }
+    return null;
   }
   async loadSlashCommands(path) {
     const engine = this.host.claudeEngine();
@@ -49968,6 +50333,10 @@ var Recorder = class {
     } catch (e) {
       throw new MicUnavailable(micErrorKind(e), e instanceof Error ? e.message : String(e));
     }
+    if (this.cancelled || this.stopping) {
+      for (const t2 of stream.getTracks?.() ?? []) t2.stop();
+      return;
+    }
     this.stream = stream;
     this.mime = pickMime(this.o.media);
     this.startedAt = this.now();
@@ -50058,6 +50427,8 @@ var VoiceInput = class {
   texts = [];
   chain = Promise.resolve();
   failed = null;
+  /** Each recording's number: what an older recording reports after a cancel is ignored. */
+  runId = 0;
   get current() {
     return this.state;
   }
@@ -50094,6 +50465,7 @@ var VoiceInput = class {
       this.d.onProblem?.({ kind: "mic", mic: "unsupported", detail: "" });
       return;
     }
+    const id = ++this.runId;
     this.target = target;
     this.texts = [];
     this.failed = null;
@@ -50104,17 +50476,21 @@ var VoiceInput = class {
       media,
       pieceMs: this.d.pieceMs ?? 5 * 60 * 1e3,
       maxMs: s15.maxMinutes * 60 * 1e3,
-      onPiece: (blob, mime, index) => this.queue(blob, mime, index),
-      onTick: (ms2) => this.d.onTick?.(ms2),
+      onPiece: (blob, mime, index) => this.queue(id, blob, mime, index),
+      onTick: (ms2) => {
+        if (this.runId === id) this.d.onTick?.(ms2);
+      },
       onAutoStop: (why) => {
+        if (this.runId !== id) return;
         if (why === "max") this.d.onProblem?.({ kind: "max-reached" });
-        void this.finish();
+        void this.finish(id);
       }
     });
     this.rec = rec;
     try {
       await rec.start();
     } catch (e) {
+      if (this.runId !== id) return;
       this.rec = null;
       this.target = null;
       this.set("idle");
@@ -50122,52 +50498,58 @@ var VoiceInput = class {
       this.d.onProblem?.({ kind: "mic", mic, detail: e instanceof Error ? e.message : String(e) });
       return;
     }
+    if (this.runId !== id) return;
     this.set("recording");
   }
   /** Stops and transcribes what was said. */
   async stop() {
     if (this.state !== "recording" || !this.rec) return;
-    await this.finish();
+    await this.finish(this.runId);
   }
   /** Stops and throws the recording away. */
   async cancel() {
+    this.runId++;
     const rec = this.rec;
-    if (!rec) return;
     this.rec = null;
     this.target = null;
-    await rec.cancel();
-    this.set("idle");
+    this.finishing = false;
+    if (rec) await rec.cancel();
+    if (this.state !== "idle") this.set("idle");
   }
-  queue(blob, mime, index) {
+  queue(id, blob, mime, index) {
     this.chain = this.chain.then(async () => {
-      if (this.failed !== null) return;
+      if (this.runId !== id || this.failed !== null) return;
       try {
         const audio = new Uint8Array(await blob.arrayBuffer());
         const text = await transcribe(this.d.settings(), { audio, mime, index }, { request: this.d.request, apiKey: this.d.apiKey(), obsidianLang: this.d.obsidianLang() });
-        this.texts[index] = text;
+        if (this.runId === id) this.texts[index] = text;
       } catch (e) {
-        this.failed = e instanceof Error ? e.message : String(e);
+        if (this.runId === id) this.failed = e instanceof Error ? e.message : String(e);
       }
     });
   }
   finishing = false;
-  async finish() {
-    if (this.finishing || !this.rec) return;
+  async finish(id) {
+    if (this.finishing || !this.rec || this.runId !== id) return;
     this.finishing = true;
+    const rec = this.rec;
     try {
       this.set("transcribing");
-      await this.rec.stop();
+      await rec.stop();
       await this.chain;
+      if (this.runId !== id) return;
       const target = this.target;
       const text = joinPieces(this.texts.filter((t2) => typeof t2 === "string"), this.d.obsidianLang());
       if (this.failed !== null) this.d.onProblem?.({ kind: "service", detail: this.failed, partial: text !== "" });
       else if (text === "") this.d.onProblem?.({ kind: "nothing-heard" });
       if (target && text !== "") target.insert(text);
     } finally {
-      this.rec = null;
-      this.target = null;
-      this.finishing = false;
-      this.set("idle");
+      if (this.runId === id) {
+        this.rec = null;
+        this.target = null;
+        this.finishing = false;
+        this.set("idle");
+      }
     }
   }
   set(s15) {
@@ -50185,12 +50567,10 @@ var NoteCliPlugin = class extends import_obsidian17.Plugin {
   tabs = /* @__PURE__ */ new Map();
   off = /* @__PURE__ */ new Map();
   statusEntries = [];
-  panelStatus = null;
+  bar = null;
   voiceStatus = null;
   lang = "en";
   voice = null;
-  /** The panel the current dictation is for (null: the note, or none). */
-  voicePanel = null;
   /** How data.json was read at load (for the tests and for diagnosis). */
   dataMigration = "empty";
   async onload() {
@@ -50229,8 +50609,7 @@ var NoteCliPlugin = class extends import_obsidian17.Plugin {
     } else {
       await this.startEngine("codex", () => constructEngine(host, "codex", () => new CodexNoteCliPlugin(this.app, this.manifest)));
     }
-    this.addNewNoteIcon();
-    this.addChatPanel();
+    this.addNoteBar();
     this.addVoiceInput();
     const refresh = () => this.refreshStatus();
     this.registerEvent(this.app.workspace.on("active-leaf-change", refresh));
@@ -50246,55 +50625,44 @@ var NoteCliPlugin = class extends import_obsidian17.Plugin {
   onunload() {
   }
   /**
-   * The ribbon icon: a new session note in the mode for new notes; right-click to choose the mode.
-   * (Each mode's "New session note" command is still there for hotkeys.)
+   * The input bar (src/bar): the one place to type, over the open note. Its status bar icon shows or
+   * minimizes it. The editor extension hides the conversation's marker lines in Live Preview (they
+   * stay visible in Source mode).
    */
-  addNewNoteIcon() {
-    const icon = this.addRibbonIcon(RIBBON_ICON, ht("ribbonNewNote"), () => void this.newSessionNote(this.store.common.newNoteMode));
-    this.registerDomEvent(icon, "contextmenu", (ev) => {
-      ev.preventDefault();
-      const menu = new import_obsidian17.Menu();
-      for (const mode of MODE_IDS) {
-        if (!this.isModeOn(mode)) continue;
-        menu.addItem((item) => item.setTitle(ht("menuNewNoteIn", { mode: MODE_NAMES[mode] })).setIcon(RIBBON_ICON).onClick(() => void this.newSessionNote(mode)));
-      }
-      menu.showAtMouseEvent(ev);
+  addNoteBar() {
+    const icon = this.addStatusBarItem();
+    icon.addClass("notecli-status", "notecli-status-bar", "mod-clickable");
+    icon.setAttribute("aria-label", bt2("barShow"));
+    (0, import_obsidian17.setIcon)(icon, RIBBON_ICON);
+    this.registerDomEvent(icon, "click", () => this.bar?.toggle());
+    const bar = new NoteBar(this.app, {
+      claudeEngine: () => this.isModeOn("claude") ? this.engines.get("claude") ?? null : null,
+      codexLaunch: () => {
+        const d = this.isModeOn("codex") ? this.engines.get("codex")?.detected : null;
+        return d ? { command: d.launch.command, prefix: d.launch.prefix, env: { ...d.env, ...d.launch.env } } : null;
+      },
+      settings: () => this.store.common.panel,
+      saveSettings: (patch) => void this.store.setPanel(patch),
+      toggleVoice: () => void this.toggleVoiceForBar(),
+      cancelVoice: () => void this.voice?.cancel(),
+      voiceBusy: () => this.voice !== null && this.voice.current !== "idle",
+      onVisibility: (shown) => icon.toggleClass("is-active", shown)
     });
-  }
-  /**
-   * The chat panel (spec 8th ed. draft 3): its view, its commands and ribbon icon, the status bar
-   * line for the reflect switch, and the editor extension that hides the chat's marker lines in
-   * Live Preview (they stay visible in Source mode).
-   */
-  addChatPanel() {
-    this.panelStatus = this.addStatusBarItem();
-    this.panelStatus.addClass("notecli-status", "notecli-status-panel", "notecli-status-hidden");
-    this.registerView(
-      PANEL_VIEW,
-      (leaf) => new ChatPanelView(leaf, {
-        claudeEngine: () => this.isModeOn("claude") ? this.engines.get("claude") ?? null : null,
-        settings: () => this.store.common.panel,
-        toggleVoice: (view) => void this.toggleVoiceFor(view),
-        cancelVoice: () => void this.voice?.cancel(),
-        voiceBusy: () => this.voice !== null && this.voice.current !== "idle",
-        setStatus: (text) => {
-          const el3 = this.panelStatus;
-          if (!el3) return;
-          el3.setText(text ?? "");
-          el3.toggleClass("notecli-status-hidden", text === null);
-        }
-      })
-    );
-    this.addRibbonIcon(PANEL_ICON, pt("cmdOpenPanel"), () => void this.openPanel());
-    this.addCommand({ id: "open-chat-panel", name: pt("cmdOpenPanel"), callback: () => void this.openPanel() });
+    this.bar = bar;
+    this.app.workspace.onLayoutReady(() => {
+      this.app.workspace.detachLeavesOfType("note-cli-panel");
+      this.addChild(bar);
+    });
+    this.addCommand({ id: "toggle-input-bar", name: bt2("cmdToggleBar"), callback: () => bar.toggle() });
     this.addCommand({
-      id: "send-selection-to-chat-panel",
-      name: pt("cmdSendSelection"),
-      editorCallback: (editor) => {
-        const sel = editor.getSelection();
-        void this.openPanel().then((v2) => v2?.insertText(sel));
+      id: "focus-input-bar",
+      name: bt2("cmdFocusBar"),
+      callback: () => {
+        bar.setShown(true);
+        bar.focusInput();
       }
     });
+    this.addCommand({ id: "send-selection-to-input-bar", name: bt2("cmdSendSelectionBar"), editorCallback: (editor) => bar.insertText(editor.getSelection()) });
     this.registerEditorExtension(
       hideMarkersExtension({
         enabled: (state) => {
@@ -50340,13 +50708,12 @@ var NoteCliPlugin = class extends import_obsidian17.Plugin {
       onState: (st2) => {
         if (st2 === "starting" || st2 === "idle") elapsed = 0;
         this.showVoice(st2, elapsed);
-        if (st2 === "idle") this.voicePanel = null;
       },
       onProblem: (p) => this.voiceProblem(p)
     });
     this.voice = voice;
     this.register(() => void voice.cancel());
-    this.addCommand({ id: "voice-input-panel", name: vt("cmdVoicePanel"), icon: "mic", callback: () => void this.toggleVoiceFor(null) });
+    this.addCommand({ id: "voice-input-panel", name: vt("cmdVoicePanel"), icon: "mic", callback: () => void this.toggleVoiceForBar() });
     this.addCommand({
       id: "voice-input-note",
       name: vt("cmdVoiceNote"),
@@ -50355,24 +50722,22 @@ var NoteCliPlugin = class extends import_obsidian17.Plugin {
     });
     this.addCommand({ id: "voice-input-cancel", name: vt("cmdVoiceCancel"), callback: () => void voice.cancel() });
   }
-  /** Dictation into a panel (the given one, or the open one, which is opened if needed). */
-  async toggleVoiceFor(view) {
+  /** Dictation into the input bar (shown first if it is minimized). */
+  async toggleVoiceForBar() {
     const voice = this.voice;
-    if (!voice) return;
+    const bar = this.bar;
+    if (!voice || !bar) return;
     if (voice.current === "recording") return voice.stop();
     if (voice.current !== "idle") return;
-    const panel = view ?? await this.openPanel();
-    if (!panel) return;
-    this.voicePanel = panel;
+    if (!bar.shown) bar.setShown(true);
     const target = {
       kind: "panel",
       insert: (text) => {
-        panel.insertText(text);
-        if (this.store.common.voice.sendAfter) panel.sendInput();
+        bar.insertText(text);
+        if (this.store.common.voice.sendAfter) bar.sendInput();
       }
     };
     await voice.start(target);
-    if (voice.current === "idle") this.voicePanel = null;
   }
   /** Dictation into the active note, at the cursor as it was when the recording started. */
   async toggleVoiceIntoNote() {
@@ -50413,10 +50778,7 @@ var NoteCliPlugin = class extends import_obsidian17.Plugin {
       el3.toggleClass("notecli-status-hidden", text === "");
       el3.toggleClass("is-recording", st2 === "recording");
     }
-    for (const leaf of this.app.workspace.getLeavesOfType?.(PANEL_VIEW) ?? []) {
-      const v2 = leaf.view;
-      if (v2 instanceof ChatPanelView) v2.showVoice(st2, kind === "panel" && v2 === this.voicePanel, elapsedMs);
-    }
+    this.bar?.showVoice(st2, kind === "panel", elapsedMs);
   }
   voiceProblem(p) {
     const keyOf = { off: "voiceOff", "no-url": "voiceNoUrl", "no-key": "voiceNoKey", "max-reached": "voiceMax", "nothing-heard": "voiceNothing" };
@@ -50425,21 +50787,6 @@ var NoteCliPlugin = class extends import_obsidian17.Plugin {
     else if (p.kind === "service") msg = vt(p.partial ? "voiceFailedPartial" : "voiceFailed", { msg: p.detail });
     else msg = vt(keyOf[p.kind]);
     new import_obsidian17.Notice(msg, p.kind === "service" || p.kind === "mic" ? 1e4 : 6e3);
-  }
-  /** Shows the chat panel (in the bottom of the right sidebar's split, or where it was), bound to the active note. */
-  async openPanel() {
-    const ws2 = this.app.workspace;
-    let leaf = ws2.getLeavesOfType(PANEL_VIEW)[0] ?? null;
-    if (!leaf) {
-      leaf = ws2.getLeaf("split", "horizontal");
-      await leaf.setViewState({ type: PANEL_VIEW, active: true });
-    }
-    await ws2.revealLeaf(leaf);
-    const view = leaf.view instanceof ChatPanelView ? leaf.view : null;
-    const active = ws2.getActiveFile();
-    if (view && active && active.extension === "md" && !view.hasNote()) await view.bindNote(active.path);
-    view?.focusInput();
-    return view;
   }
   /** A new session note in `mode`, or in the other mode when that one is off. */
   async newSessionNote(mode) {
@@ -50460,6 +50807,7 @@ var NoteCliPlugin = class extends import_obsidian17.Plugin {
   keyOwnerOf(event) {
     const active = this.modeOf(this.app.workspace.getActiveFile());
     const target = event.target;
+    if (typeof target?.closest === "function" && target.closest(".notecli-bar")) return null;
     const leafEl = typeof target?.closest === "function" ? target.closest(".workspace-leaf-content") : null;
     if (!leafEl) return keyOwner({ leafType: null, leafNoteMode: null }, active);
     const leafType = leafEl.getAttribute("data-type");

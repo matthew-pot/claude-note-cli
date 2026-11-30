@@ -10,6 +10,8 @@ import type { EngineBase } from "../../host/engine";
 export interface ClaudeEngine extends EngineBase {
   conf: Record<string, unknown>;
   controller?: ClaudeController;
+  /** What can follow a command line ("--…", "claude …") up to the cursor (added by the extract script). */
+  cliComplete?(before: string): { from: number; query: string; items: Array<{ label: string; insert: string; hint?: string; desc?: string }> } | null;
 }
 
 /** The parts of 0.6.2's Controller that the host and the tests use. */

@@ -95,21 +95,26 @@ export default class CodexNoteCliPlugin extends EngineBase {
       const sectionLines = splitLines(info.text).slice(info.lineStart, info.lineEnd + 1);
       const blocks = findOutputBlocks(sectionLines);
       const panel = this.controller.panels.get(ctx.sourcePath);
-      for (const callout of Array.from(callouts)) {
-        if (panel && blocks.some((b) => b.marker?.state === "running")) {
+      // the n-th callout of the section shows the n-th output block
+      Array.from(callouts).forEach((callout, idx) => {
+        const b = blocks[idx];
+        if (!b) return;
+        if (panel && b.marker?.state === "running") {
           const mounted = mountRunPanelDOM(panel);
           callout.appendChild(mounted.root);
           const child = new MarkdownRenderChild(mounted.root);
           child.register(() => mounted.cleanup());
           ctx.addChild(child);
-        } else if (blocks.some((b) => isOutputTampered(sectionLines, b, true))) {
+        } else if (isOutputTampered(sectionLines, b, true)) {
           const title = callout.querySelector(".callout-title");
           if (title && !title.querySelector(".cxcli-tampered-badge")) title.appendChild(createSpan({ cls: "cxcli-tampered-badge", text: t("tamperedBadge") }));
         }
-      }
+      });
     });
 
+    const owns = (view: EditorView) => this.ownsView(view);
     const launchFromView = (view: EditorView, rest: string) => {
+      if (!owns(view)) return;
       const mv = this.app.workspace.getActiveViewOfType(MarkdownView);
       const cm = cmOf(mv?.editor);
       if (mv && cm === view) this.openBar(rest, mv.editor, mv.file);
@@ -132,23 +137,24 @@ export default class CodexNoteCliPlugin extends EngineBase {
       (event: KeyboardEvent) => {
         if (event.key === "Escape") return this.onEscape(event);
         const view = this.focusedCmView();
-        if (!view) return;
+        if (!view || !owns(view)) return;
         if (handleRunKey("window", event, view, keys)) return;
         if (this.handleShortcut(event, view)) return;
         handleTriggerEnter(event, view, triggerSuggest, () => this.conf.trigger, launchFromView);
       },
       { capture: true },
     );
-    this.registerEditorExtension(runKeyExtension(keys));
+    this.registerEditorExtension(runKeyExtension(keys, owns));
     this.registerEditorExtension(panelExtension(this.controller.panels));
     this.registerEditorSuggest(triggerSuggest);
     triggerSuggest.prioritize();
-    this.registerEditorExtension(triggerEnterExtension(triggerSuggest, () => this.conf.trigger, launchFromView));
+    this.registerEditorExtension(triggerEnterExtension(triggerSuggest, () => this.conf.trigger, launchFromView, owns));
     this.registerEditorExtension(
       triggerComposeExtension(
         () => this.conf.trigger,
         launchFromView,
         (view: EditorView) => {
+          if (!owns(view)) return;
           const mv = this.app.workspace.getActiveViewOfType(MarkdownView);
           if (!mv || cmOf(mv.editor) !== view) return;
           try {
@@ -165,7 +171,7 @@ export default class CodexNoteCliPlugin extends EngineBase {
     this.registerEditorSuggest(new CommandSuggest(this.app, (f) => this.controller.skillsForFile(f), (p, tx) => this.controller.noteUserEdit(p, tx), () => this.conf.trigger, (f) => this.controller.filesForFile(f)));
     this.registerEditorExtension(
       EditorView.updateListener.of((u) => {
-        if (!u.docChanged) return;
+        if (!u.docChanged || !owns(u.view)) return;
         const userish = u.transactions.some((tr) => ["input", "delete", "move", "undo", "redo"].some((e) => tr.isUserEvent(e)));
         if (!userish) return;
         // the editor's own file: an edit in a pane that is not the active one (a split, a pop-out
@@ -276,14 +282,14 @@ export default class CodexNoteCliPlugin extends EngineBase {
     }
     const f = this.app.workspace.getActiveFile();
     if (!f) return;
+    const view = this.focusedCmView();
+    if (!view || !this.ownsView(view)) return;
     if (!this.controller.isRunning(f.path)) {
       // Esc Esc on an empty input block (handleShortcut checks the rest)
-      const view = this.focusedCmView();
-      if (view) this.handleShortcut(event, view);
+      this.handleShortcut(event, view);
       return;
     }
     if (activeDocument.querySelector(".modal-container, .suggestion-container, .menu")) return;
-    if (!this.focusedCmView()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     void this.controller.abort(f.path);

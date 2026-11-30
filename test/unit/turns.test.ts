@@ -10,10 +10,10 @@ const C = {
   reply: "### Proposal\n\nUse `#project/active`. ^summary\n\n- one\n- two",
 };
 
-test("a turn is written as folded prompt and activity, then the reply as plain body text, between hidden markers", () => {
+test("a turn is written as the prompt (shown), the activity (folded), then the reply as plain body text, between hidden markers", () => {
   const lines = renderTurn(M, C);
   assert.match(lines[0], /^%% notecli:turn c=claude s=3e54fc34-7f45-4355-b910-02c13c66b2b2 n=1 u=u-1 a=a-1 ph=[0-9a-f]{12} rh=[0-9a-f]{12} fx=0 ac=2 %%$/);
-  assert.deepEqual(lines.slice(1, 4), ["> [!quote]- Prompt", "> Summarise ![[Guide#Naming]] for me.", "> Two lines."]);
+  assert.deepEqual(lines.slice(1, 4), ["> [!quote] Prompt", "> Summarise ![[Guide#Naming]] for me.", "> Two lines."]);
   assert.equal(lines[5], "> [!example]- Activity (read 1, grep 1)");
   // the reply is not inside any quote or callout: headings and block IDs work as in any note
   const i = lines.indexOf("### Proposal");

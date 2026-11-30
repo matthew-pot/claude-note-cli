@@ -42,7 +42,7 @@ export interface StartOptions {
 }
 
 export type PermissionAnswer =
-  | { behavior: "allow"; updatedInput: Record<string, unknown> }
+  | { behavior: "allow"; updatedInput: Record<string, unknown>; /** Rules to keep ("always allow"): the request's suggestions, sent back. */ updatedPermissions?: unknown[] }
   | { behavior: "deny"; message: string; interrupt?: boolean };
 
 export interface PermissionRequest {
@@ -52,6 +52,8 @@ export interface PermissionRequest {
   description?: string;
   blockedPath?: string;
   decisionReason?: string;
+  /** What Claude Code offers to remember if the user says "always" (its permission_suggestions). */
+  suggestions?: unknown[];
   signal: AbortSignal;
 }
 
@@ -60,6 +62,8 @@ export type HookDecision = { decision: "allow" } | { decision: "deny" | "ask"; r
 export interface SessionHandlers {
   /** Every message Claude Code prints (for the panel's live view). */
   onMessage?: (m: Record<string, unknown>) => void;
+  /** Claude Code's answer to "initialize": its models (with their effort levels), commands and account. */
+  onInit?: (info: Record<string, unknown>) => void;
   /** A tool needs the user's approval. */
   onPermission: (r: PermissionRequest) => Promise<PermissionAnswer>;
   /** Before every tool use: deny, ask (an approval card follows), or let it go on. */
@@ -115,6 +119,12 @@ export function activityLine(toolName: string, input: Record<string, unknown>, r
   return { tool: toolName, summary: one ? `\`${[...one].length > 80 ? [...one].slice(0, 79).join("") + "…" : one}\`` : "" };
 }
 
+/**
+ * After the process exits, how long to wait for its pipes to close ("close") before ending anyway: a
+ * process Claude Code started may keep stdout open, and "close" would then never come.
+ */
+const EXIT_DRAIN_MS = 1500;
+
 export class ClaudeSession {
   private child: ChildProcessWithoutNullStreams | null = null;
   private buf = "";
@@ -125,6 +135,7 @@ export class ClaudeSession {
   private readonly cancels = new Map<string, AbortController>();
   private turn: { events: Record<string, unknown>[]; resolve: (r: TurnResult) => void; reject: (e: Error) => void } | null = null;
   private exited = false;
+  private exitTimer: ReturnType<typeof setTimeout> | null = null;
   /** The session ID Claude Code reported last (changes on a fork). */
   session: string | null = null;
 
@@ -148,13 +159,19 @@ export class ClaudeSession {
     });
     child.stdin.on("error", () => void 0);
     child.on("error", (e) => this.finish(null, e.message));
-    child.on("exit", (code) => this.finish(code, ""));
+    // "close" comes after the last of stdout, so a result written just before exiting is read
+    child.on("exit", (code) => {
+      this.exitTimer = setTimeout(() => this.ended(code), EXIT_DRAIN_MS);
+    });
+    child.on("close", (code) => this.ended(code));
     // the PreToolUse hook is how the plugin's protections run inside Claude Code (as in 0.6.2)
     void this.request({
       subtype: "initialize",
       hooks: { PreToolUse: [{ hookCallbackIds: ["hook_pre"] }] },
       appendSystemPrompt: this.spec.appendSystemPrompt || undefined,
-    }).catch(() => void 0);
+    })
+      .then((info) => this.h.onInit?.(info))
+      .catch(() => void 0);
   }
 
   /** Sends one prompt; resolves when Claude Code reports the turn's result. */
@@ -185,10 +202,12 @@ export class ClaudeSession {
           /* gone */
         }
       }, graceMs);
-      child.once("exit", () => {
+      const done = () => {
         clearTimeout(timer);
         resolve();
-      });
+      };
+      child.once("close", done);
+      child.once("exit", () => setTimeout(done, EXIT_DRAIN_MS));
       try {
         child.stdin.end();
       } catch {
@@ -219,8 +238,24 @@ export class ClaudeSession {
     });
   }
 
+  private ended(code: number | null): void {
+    if (this.exitTimer) clearTimeout(this.exitTimer);
+    this.exitTimer = null;
+    if (this.exited) return;
+    // the last line may have no newline, and a character may be split across chunks
+    this.buf += this.decoder.end();
+    if (this.buf.trim()) this.buf += "\n";
+    this.drain();
+    this.finish(code, "");
+  }
+
   private onStdout(d: Buffer): void {
+    if (this.exited) return;
     this.buf += this.decoder.write(d);
+    this.drain();
+  }
+
+  private drain(): void {
     let i: number;
     while ((i = this.buf.indexOf("\n")) >= 0) {
       const line = this.buf.slice(0, i).trim();
@@ -289,6 +324,7 @@ export class ClaudeSession {
           description: typeof req.description === "string" ? req.description : undefined,
           blockedPath: typeof req.blocked_path === "string" ? req.blocked_path : undefined,
           decisionReason: typeof req.decision_reason === "string" ? req.decision_reason : undefined,
+          suggestions: Array.isArray(req.permission_suggestions) ? (req.permission_suggestions as unknown[]) : undefined,
           signal: ctl.signal,
         });
         result = { ...a, toolUseID: req.tool_use_id };

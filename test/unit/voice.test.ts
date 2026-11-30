@@ -45,7 +45,7 @@ test("the request: model, language from Obsidian, the vocabulary as prompt, the 
   assert.equal(r.url, "https://api.openai.com/v1/audio/transcriptions");
   assert.equal(r.headers.Authorization, "Bearer sk-test");
   const { fields, file } = parse(r.body, r.contentType);
-  assert.deepEqual(fields, { model: "gpt-transcribe", response_format: "json", language: "ja", prompt: "Obsidian, Claude Code" });
+  assert.deepEqual(fields, { model: "gpt-transcribe", response_format: "json", "languages[]": "ja", prompt: "Obsidian, Claude Code" });
   assert.equal(file!.name, "voice-1.webm");
   assert.equal(file!.type, "audio/webm");
   assert.deepEqual([...file!.data], [...audio]);

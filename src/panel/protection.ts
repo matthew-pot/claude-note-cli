@@ -6,10 +6,12 @@
  *     name them;
  *   - the bound note: the agent may edit it (spec 8th ed. draft 7.1), except the turns written into
  *     it — an edit that touches one asks (or is denied, or goes ahead, as the setting says).
- * Paths are compared after resolving "." and "..", case-sensitively (as on Linux; macOS's default
- * case-insensitive file system is a known gap, see the development log).
+ * Paths are compared both as written (after "~", "." and "..") and with symbolic links resolved, so a
+ * link into a protected folder, or a vault reached through a link, does not get around the check. On
+ * macOS and Windows, whose file systems usually ignore case, the comparison ignores case too.
  */
-import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
+import { realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { parseTurns } from "../note/turns";
 import type { HookDecision } from "./claudeSession";
@@ -39,8 +41,46 @@ export interface ProtectionContext {
 const FILE_KEYS = ["file_path", "notebook_path", "path"];
 const EDIT_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 
+const CASE_INSENSITIVE_FS = process.platform === "win32" || process.platform === "darwin";
+
+function normCase(p: string): string {
+  return CASE_INSENSITIVE_FS ? p.toLowerCase() : p;
+}
+
+function expandTilde(p: string): string {
+  if (p === "~") return homedir();
+  if (p.startsWith("~/") || p.startsWith("~\\")) return join(homedir(), p.slice(2));
+  return p;
+}
+
+/** The path as written, made absolute: "~", "." and ".." resolved, links not followed. */
+function resolveLexical(cwd: string, raw: string): string {
+  return normalize(resolve(cwd, expandTilde(raw)));
+}
+
+/**
+ * The path with symbolic links resolved. For a path that does not exist yet (a file about to be
+ * written), the deepest existing folder above it is resolved and the rest is appended.
+ */
+function resolveReal(cwd: string, raw: string): string {
+  const abs = resolveLexical(cwd, raw);
+  let head = abs;
+  const tail: string[] = [];
+  for (;;) {
+    try {
+      return join(realpathSync(head), ...tail);
+    } catch {
+      /* not there yet: go up */
+    }
+    const up = dirname(head);
+    if (up === head) return abs;
+    tail.unshift(basename(head));
+    head = up;
+  }
+}
+
 function inside(child: string, parent: string): boolean {
-  const r = relative(parent, child);
+  const r = relative(normCase(parent), normCase(child));
   return r === "" || (!r.startsWith("..") && !isAbsolute(r));
 }
 
@@ -52,13 +92,14 @@ export function parseFolderList(s: string): string[] {
     .filter((x) => x !== "" && !x.startsWith("#"));
 }
 
-export function protectedRoots(c: ProtectionContext): Array<{ path: string; what: string }> {
+/** `raw`: the place as configured; `path`: the same with links resolved. */
+export function protectedRoots(c: ProtectionContext): Array<{ path: string; raw: string; what: string }> {
   const claudeDir = c.claudeConfigDir ?? join(homedir(), ".claude");
   return [
     { path: join(c.vaultRoot, c.configDir), what: c.configDir },
     { path: join(claudeDir, ".credentials.json"), what: ".claude/.credentials.json" },
     ...c.blockedFolders.map((f) => ({ path: join(c.vaultRoot, f), what: f })),
-  ].map((x) => ({ ...x, path: normalize(x.path) }));
+  ].map((x) => ({ ...x, raw: normalize(x.path), path: resolveReal(c.vaultRoot || ".", x.path) }));
 }
 
 export function decidePreToolUse(c: ProtectionContext, toolName: string, input: Record<string, unknown>): HookDecision {
@@ -67,24 +108,28 @@ export function decidePreToolUse(c: ProtectionContext, toolName: string, input: 
   for (const k of FILE_KEYS) {
     const v = input[k];
     if (typeof v !== "string" || v === "") continue;
-    const abs = resolve(c.cwd, v);
-    const hit = roots.find((r) => inside(abs, r.path));
+    const real = resolveReal(c.cwd, v);
+    const lex = resolveLexical(c.cwd, v);
+    const hit = roots.find((r) => inside(real, r.path) || inside(lex, r.raw));
     if (hit) return { decision: "deny", reason: c.messages.blocked(hit.what) };
   }
   // shell commands and search patterns that name a protected place
   for (const k of ["command", "pattern", "glob"]) {
     const v = input[k];
     if (typeof v !== "string" || v === "") continue;
+    const hay = normCase(v);
     for (const r of roots) {
-      const relToVault = relative(c.vaultRoot, r.path);
-      const names = [r.path, relToVault && !relToVault.startsWith("..") ? relToVault : ""].filter((x) => x.length > 1);
-      if (names.some((n) => v.includes(n) || v.includes(n.split(sep).join("/")))) return { decision: "deny", reason: c.messages.blocked(r.what) };
+      const relToVault = relative(c.vaultRoot, r.raw);
+      const names = [...new Set([r.raw, r.path, relToVault && !relToVault.startsWith("..") ? relToVault : ""])].filter((x) => x.length > 1).map(normCase);
+      if (names.some((n) => hay.includes(n) || hay.includes(n.split(sep).join("/")))) return { decision: "deny", reason: c.messages.blocked(r.what) };
     }
   }
   // the bound note's written turns
   if (c.notePath && EDIT_TOOLS.has(toolName) && c.turnEdits !== "allow") {
-    const p = typeof input.file_path === "string" ? resolve(c.cwd, input.file_path) : "";
-    if (p && normalize(p) === normalize(join(c.vaultRoot, c.notePath))) {
+    const given = typeof input.file_path === "string" ? input.file_path : "";
+    const note = join(c.vaultRoot, c.notePath);
+    const same = given !== "" && (normCase(resolveReal(c.cwd, given)) === normCase(resolveReal(c.vaultRoot || ".", note)) || normCase(resolveLexical(c.cwd, given)) === normCase(normalize(note)));
+    if (same) {
       const text = c.noteText();
       if (text !== null && touchesTurns(text, toolName, input)) return { decision: c.turnEdits, reason: c.messages.turnEdit };
     }

@@ -12,8 +12,10 @@
  * registerEvent, registerDomEvent, registerInterval and register are Component's own: they are
  * undone when the engine is unloaded, which happens when the plugin is unloaded.
  */
-import { App, Command, Component, EditorSuggest, MarkdownPostProcessor, Plugin, PluginManifest, PluginSettingTab, TFile, ViewCreator } from "obsidian";
+import { App, Command, Component, EditorSuggest, editorInfoField, MarkdownPostProcessor, MarkdownView, Plugin, PluginManifest, PluginSettingTab, TFile, ViewCreator } from "obsidian";
 import type { Extension } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
+import { cmOf } from "../ui/internals";
 import type { ModeId } from "./modes";
 import { GATED_EVENTS } from "./keys";
 
@@ -28,8 +30,7 @@ export interface EngineHost {
   settingTab(mode: ModeId, tab: PluginSettingTab): void;
   commandId(mode: ModeId, id: string): string;
   commandName(mode: ModeId, name: string): string;
-  /** The mode a key event belongs to (host/keys.ts). */
-  /** The mode a key event belongs to; null when it belongs to the host's own views. */
+  /** The mode a key event belongs to (host/keys.ts); null when it belongs to the host's own views. */
   keyOwner(event: Event): ModeId | null;
 }
 
@@ -73,6 +74,20 @@ export class EngineBase extends Component {
   /** The real plugin, for APIs that need a Plugin (e.g. PluginSettingTab's constructor). */
   get hostPlugin(): Plugin {
     return this.host.plugin;
+  }
+
+  /**
+   * True when `view` shows a Markdown note of this mode. Editor extensions are registered for every
+   * editor, so each mode's handlers use this to stay out of the other mode's notes, of Canvas cards
+   * and of editors that show no note.
+   */
+  ownsView(view: EditorView | null | undefined): boolean {
+    if (!view?.state) return false;
+    const info = view.state.field(editorInfoField, false);
+    if (info && "file" in info) return info.file instanceof TFile && info.file.extension === "md" ? this.host.owns(this.mode, info.file) : false;
+    const mv = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (mv?.file && cmOf(mv.editor) === view) return this.host.owns(this.mode, mv.file);
+    return false;
   }
 
   loadData(): Promise<unknown> {
@@ -126,10 +141,10 @@ export class EngineBase extends Component {
   }
 }
 
-/** Makes an EditorSuggest stay silent in notes for which `owns` is false. Exported for the tests. */
+/** Makes an EditorSuggest stay silent in notes for which `owns` is false, and where there is no note. Exported for the tests. */
 export function gateSuggest(suggest: EditorSuggest<unknown>, owns: (file: TFile | null) => boolean): void {
   const original = suggest.onTrigger.bind(suggest);
-  suggest.onTrigger = (cursor, editor, file) => (owns(file) ? original(cursor, editor, file) : null);
+  suggest.onTrigger = (cursor, editor, file) => (file && owns(file) ? original(cursor, editor, file) : null);
 }
 
 /** window or document, of any window (Obsidian's pop-out windows have their own). */

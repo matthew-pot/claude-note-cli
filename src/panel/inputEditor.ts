@@ -8,11 +8,16 @@
  */
 import { EditorState, Prec, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { EditorView, keymap, ViewPlugin, type ViewUpdate } from "@codemirror/view";
-import { applyCandidate, findTrigger, rank, type Candidate, type Trigger, type TriggerKind } from "./complete";
+import { applyCandidate, findTrigger, rank, shortDetail, type Candidate, type Trigger, type TriggerKind } from "./complete";
 
 export interface InputOptions {
   /** Candidates for a trigger (before ranking). */
   candidates: (kind: TriggerKind, query: string) => readonly Candidate[];
+  /**
+   * Command-line completion ("--flag", "claude …", "codex …"): given the first line up to the cursor,
+   * where the completed word starts and what can stand there (already filtered), or null.
+   */
+  cli?: (before: string) => { from: number; query: string; items: Candidate[] } | null;
   /** The text is sent; return false to keep it in the box (e.g. refused while a turn runs). */
   onSubmit: (text: string) => boolean;
   /** "enter": Enter sends, Shift+Enter breaks the line. "mod-enter": Mod+Enter sends, Enter breaks the line. */
@@ -52,7 +57,15 @@ function refresher(opts: InputOptions) {
         const st = view.state;
         const cur = st.field(suggestField);
         const head = st.selection.main.head;
-        const t = st.selection.main.empty ? findTrigger(st.doc.toString(), head) : null;
+        const text = st.doc.toString();
+        // a command line on the first line comes first; its candidates are already filtered and ordered
+        const cli = opts.cli && st.selection.main.empty && !text.slice(0, head).includes("\n") ? opts.cli(text.slice(0, head)) : null;
+        if (cli && cli.items.length > 0 && cur.dismissedAt !== cli.from) {
+          const same = cur.trigger?.kind === "cli" && cur.trigger.from === cli.from && cur.trigger.query === cli.query && cur.items.length === cli.items.length;
+          if (!same) view.dispatch({ effects: setSuggest.of({ trigger: { kind: "cli", from: cli.from, to: head, query: cli.query }, items: cli.items, selected: 0, dismissedAt: null }) });
+          return;
+        }
+        const t = st.selection.main.empty ? findTrigger(text, head) : null;
         if (!t || (cur.dismissedAt !== null && cur.dismissedAt === t.from)) {
           if (cur.trigger !== null || cur.items.length > 0) view.dispatch({ effects: setSuggest.of({ ...EMPTY, dismissedAt: t ? cur.dismissedAt : null }) });
           return;
@@ -96,7 +109,8 @@ const listView = ViewPlugin.fromClass(
         if (c.detail) {
           const d = view.dom.ownerDocument.createElement("span");
           d.className = "notecli-input-suggest-detail";
-          d.textContent = c.detail;
+          d.textContent = shortDetail(c.detail);
+          d.title = c.detail;
           row.appendChild(d);
         }
         row.addEventListener("mousedown", (ev) => {
@@ -113,6 +127,7 @@ const listView = ViewPlugin.fromClass(
 );
 
 function accept(view: EditorView, index?: number): boolean {
+  if (view.composing) return false; // the IME has the key (Enter confirms the conversion)
   const s = view.state.field(suggestField);
   if (!s.trigger || s.items.length === 0) return false;
   const c = s.items[index ?? s.selected];
@@ -127,6 +142,7 @@ function accept(view: EditorView, index?: number): boolean {
 }
 
 function move(view: EditorView, by: number): boolean {
+  if (view.composing) return false; // the IME has the key (Enter confirms the conversion)
   const s = view.state.field(suggestField);
   if (!s.trigger || s.items.length === 0) return false;
   const n = s.items.length;
@@ -135,6 +151,7 @@ function move(view: EditorView, by: number): boolean {
 }
 
 function dismiss(view: EditorView): boolean {
+  if (view.composing) return false; // the IME has the key (Enter confirms the conversion)
   const s = view.state.field(suggestField);
   if (!s.trigger || s.items.length === 0) return false;
   view.dispatch({ effects: setSuggest.of({ ...EMPTY, dismissedAt: s.trigger.from }) });
@@ -142,11 +159,13 @@ function dismiss(view: EditorView): boolean {
 }
 
 function newline(view: EditorView): boolean {
+  if (view.composing) return false; // the IME has the key (Enter confirms the conversion)
   view.dispatch(view.state.replaceSelection("\n"));
   return true;
 }
 
 function submit(view: EditorView, opts: InputOptions): boolean {
+  if (view.composing) return false; // the IME has the key (Enter confirms the conversion)
   const text = view.state.doc.toString();
   if (text.trim() === "") return true;
   if (opts.onSubmit(text)) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "" }, effects: setSuggest.of(EMPTY) });

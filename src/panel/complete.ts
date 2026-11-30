@@ -5,7 +5,15 @@
  * a completion starts and ends, and orders what matches.
  */
 
-export type TriggerKind = "slash" | "at" | "link";
+export type TriggerKind = "slash" | "at" | "link" | "cli";
+
+/** First sentence of a description, at most `max` characters: the list shows one short line per item. */
+export function shortDetail(text: string, max = 60): string {
+  const s0 = text.replace(/\s+/g, " ").trim();
+  const m = /^(.+?[.!?。！？])(?:\s|$)/.exec(s0);
+  const s = m ? m[1] : s0;
+  return [...s].length > max ? [...s].slice(0, max - 1).join("") + "…" : s;
+}
 
 export interface Trigger {
   kind: TriggerKind;

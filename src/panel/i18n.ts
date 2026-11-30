@@ -380,6 +380,11 @@ export function setPanelLang(obsidianLang: unknown): Lang {
   return current;
 }
 
+/** The catalogue in use (for strings kept outside this file). */
+export function panelLang(): Lang {
+  return current;
+}
+
 export function pt(key: PanelKey, vars: Record<string, string | number> = {}): string {
   const s = CATALOGS[current]?.[key] ?? EN[key];
   return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));

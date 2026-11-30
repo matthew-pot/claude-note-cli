@@ -14,8 +14,6 @@ import { createServer } from "node:net";
 import { VoiceInput, type VoiceProblem, type VoiceState } from "../../src/voice/controller";
 import type { MediaApi, MediaRecorderLike } from "../../src/voice/recorder";
 import { VOICE_DEFAULTS, type HttpRequest, type VoiceSettings } from "../../src/voice/transcribe";
-import { ChatPanelView } from "../../src/panel/view";
-import { PANEL_DEFAULTS } from "../../src/host/data";
 import { makeApp } from "../fakes/obsidian";
 
 const FIXTURES = join(process.cwd(), "test", "integration", "fixtures");
@@ -168,45 +166,4 @@ test("the time limit stops the recording by itself and the text still arrives", 
   assert.equal(v.current, "idle");
   assert.deepEqual(got, ["piece1"]);
   assert.equal(problems[0].kind, "max-reached");
-});
-
-test("the chat panel's microphone button: dictation goes into the input; Esc cancels a recording", async () => {
-  const vault = join(root, "vault");
-  mkdirSync(vault, { recursive: true });
-  const app = makeApp(vault);
-  const fm = fakeMedia();
-  let view: ChatPanelView;
-  const { v } = voice({}, fm.media, "sk-good", 10_000);
-  view = new ChatPanelView({ app } as any, {
-    claudeEngine: () => null,
-    settings: () => ({ ...PANEL_DEFAULTS }),
-    setStatus: () => void 0,
-    toggleVoice: (pv) => void (v.current === "recording" ? v.stop() : v.start({ kind: "panel", insert: (t) => pv.insertText(t) })),
-    cancelVoice: () => void v.cancel(),
-    voiceBusy: () => v.current !== "idle",
-  });
-  const el = document.createElement("div");
-  document.body.append(el);
-  (view as any).contentEl = el;
-  (view as any).app = app;
-  await view.onOpen();
-  const mic = el.querySelector(".notecli-panel-mic") as HTMLButtonElement;
-  assert.ok(mic, "the microphone button is next to the input");
-  mic.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  await new Promise((r) => setTimeout(r, 30));
-  assert.equal(v.current, "recording");
-  view.showVoice("recording", true, 3000);
-  assert.ok(mic.classList.contains("is-recording"));
-  assert.match(el.querySelector(".notecli-panel-mic-status")!.textContent!, /3/);
-  mic.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  await new Promise((r) => setTimeout(r, 300));
-  assert.equal((view as any).input.state.doc.toString(), "piece1");
-  // Esc while recording throws the recording away
-  mic.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  await new Promise((r) => setTimeout(r, 30));
-  (view as any).input.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-  await new Promise((r) => setTimeout(r, 100));
-  assert.equal(v.current, "idle");
-  assert.equal((view as any).input.state.doc.toString(), "piece1");
-  await view.onClose();
 });

@@ -392,7 +392,8 @@ export class Controller {
       return;
     }
     const limit = this.settings().maxConcurrent;
-    if (this.starting.size + this.active.size >= limit) {
+    // a note that is running is in both sets: count it once
+    if (new Set([...this.starting, ...this.active.keys()]).size >= limit) {
       new Notice(t("tooManyRuns", { n: limit }));
       return;
     }

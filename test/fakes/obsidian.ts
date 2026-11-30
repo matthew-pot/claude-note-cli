@@ -90,7 +90,11 @@ export function normalizePath(p: string) {
 }
 export const editorInfoField = {};
 export const editorLivePreviewField = {};
-export class MarkdownView {}
+export class MarkdownView {
+  file: any = null;
+  contentEl: any = null;
+  editor: any = null;
+}
 export class MarkdownRenderChild {}
 /** An element stand-in with the HTMLElement helpers Obsidian adds (enough for status items and settings). */
 export function fakeEl(tag = "div"): any {
@@ -269,11 +273,13 @@ export class Menu {
       setTitle: (t: string) => ((it.title = t), api),
       setIcon: (i: string) => ((it.icon = i), api),
       onClick: (f: () => void) => ((it.onClick = f), api),
+      setChecked: (_c: boolean) => api,
     };
     fn(api);
     this.items.push(it);
     return this;
   }
+  addSeparator() { return this; }
   showAtMouseEvent(_ev: unknown) { Menu.last = this; }
   showAtPosition(_p: unknown) { Menu.last = this; }
 }

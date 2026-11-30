@@ -100,10 +100,11 @@ export function handleTriggerEnter(event: KeyboardEvent, view: EditorView, sugge
   launch(view, hit.rest);
   return true;
 }
-export function triggerEnterExtension(suggest: TriggerSuggest, getTrigger: () => string, launch: (view: EditorView, rest: string) => void) {
+/** `owns`: whether the editor belongs to this mode (other editors are left alone). */
+export function triggerEnterExtension(suggest: TriggerSuggest, getTrigger: () => string, launch: (view: EditorView, rest: string) => void, owns: (view: EditorView) => boolean = () => true) {
   return Prec.highest(
     EditorView.domEventHandlers({
-      keydown: (event, view) => handleTriggerEnter(event, view, suggest, getTrigger, launch)
+      keydown: (event, view) => owns(view) && handleTriggerEnter(event, view, suggest, getTrigger, launch)
     })
   );
 }

@@ -136,7 +136,8 @@ export function bodySafeReply(reply: string): string {
 export function renderTurn(marker: Omit<TurnMarker, "promptHash" | "replyHash" | "activityLines">, content: TurnContent, labels: TurnLabels = ENGLISH_LABELS): string[] {
   const reply = bodySafeReply(content.reply);
   const full: TurnMarker = { ...marker, promptHash: hashText(content.prompt), replyHash: hashText(reply), activityLines: content.activity.length };
-  const lines = [formatMarker(full), `> [!quote]- ${labels.prompt}`, ...quote(content.prompt)];
+  // the prompt is shown open: it may hold what the reader needs to follow the reply
+  const lines = [formatMarker(full), `> [!quote] ${labels.prompt}`, ...quote(content.prompt)];
   if (content.activity.length > 0) {
     const counts: Record<string, number> = {};
     for (const a of content.activity) counts[a.tool] = (counts[a.tool] ?? 0) + 1;

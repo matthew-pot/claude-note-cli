@@ -52,6 +52,8 @@ export class VoiceInput {
   private texts: string[] = [];
   private chain: Promise<void> = Promise.resolve();
   private failed: string | null = null;
+  /** Each recording's number: what an older recording reports after a cancel is ignored. */
+  private runId = 0;
 
   constructor(private readonly d: VoiceDeps) {}
 
@@ -95,6 +97,7 @@ export class VoiceInput {
       this.d.onProblem?.({ kind: "mic", mic: "unsupported", detail: "" });
       return;
     }
+    const id = ++this.runId;
     this.target = target;
     this.texts = [];
     this.failed = null;
@@ -105,17 +108,21 @@ export class VoiceInput {
       media,
       pieceMs: this.d.pieceMs ?? 5 * 60 * 1000,
       maxMs: s.maxMinutes * 60 * 1000,
-      onPiece: (blob, mime, index) => this.queue(blob, mime, index),
-      onTick: (ms) => this.d.onTick?.(ms),
+      onPiece: (blob, mime, index) => this.queue(id, blob, mime, index),
+      onTick: (ms) => {
+        if (this.runId === id) this.d.onTick?.(ms);
+      },
       onAutoStop: (why) => {
+        if (this.runId !== id) return;
         if (why === "max") this.d.onProblem?.({ kind: "max-reached" });
-        void this.finish();
+        void this.finish(id);
       },
     });
     this.rec = rec;
     try {
       await rec.start();
     } catch (e) {
+      if (this.runId !== id) return;
       this.rec = null;
       this.target = null;
       this.set("idle");
@@ -123,57 +130,63 @@ export class VoiceInput {
       this.d.onProblem?.({ kind: "mic", mic, detail: e instanceof Error ? e.message : String(e) });
       return;
     }
+    if (this.runId !== id) return; // cancelled while the microphone was being opened
     this.set("recording");
   }
 
   /** Stops and transcribes what was said. */
   async stop(): Promise<void> {
     if (this.state !== "recording" || !this.rec) return;
-    await this.finish();
+    await this.finish(this.runId);
   }
 
   /** Stops and throws the recording away. */
   async cancel(): Promise<void> {
+    this.runId++;
     const rec = this.rec;
-    if (!rec) return;
     this.rec = null;
     this.target = null;
-    await rec.cancel();
-    this.set("idle");
+    this.finishing = false;
+    if (rec) await rec.cancel();
+    if (this.state !== "idle") this.set("idle");
   }
 
-  private queue(blob: Blob, mime: string, index: number): void {
+  private queue(id: number, blob: Blob, mime: string, index: number): void {
     this.chain = this.chain.then(async () => {
-      if (this.failed !== null) return;
+      if (this.runId !== id || this.failed !== null) return;
       try {
         const audio = new Uint8Array(await blob.arrayBuffer());
         const text = await transcribe(this.d.settings(), { audio, mime, index }, { request: this.d.request, apiKey: this.d.apiKey(), obsidianLang: this.d.obsidianLang() });
-        this.texts[index] = text;
+        if (this.runId === id) this.texts[index] = text;
       } catch (e) {
-        this.failed = e instanceof Error ? e.message : String(e);
+        if (this.runId === id) this.failed = e instanceof Error ? e.message : String(e);
       }
     });
   }
 
   private finishing = false;
 
-  private async finish(): Promise<void> {
-    if (this.finishing || !this.rec) return;
+  private async finish(id: number): Promise<void> {
+    if (this.finishing || !this.rec || this.runId !== id) return;
     this.finishing = true;
+    const rec = this.rec;
     try {
       this.set("transcribing");
-      await this.rec.stop();
+      await rec.stop();
       await this.chain;
+      if (this.runId !== id) return; // cancelled while transcribing
       const target = this.target;
       const text = joinPieces(this.texts.filter((t) => typeof t === "string"), this.d.obsidianLang());
       if (this.failed !== null) this.d.onProblem?.({ kind: "service", detail: this.failed, partial: text !== "" });
       else if (text === "") this.d.onProblem?.({ kind: "nothing-heard" });
       if (target && text !== "") target.insert(text);
     } finally {
-      this.rec = null;
-      this.target = null;
-      this.finishing = false;
-      this.set("idle");
+      if (this.runId === id) {
+        this.rec = null;
+        this.target = null;
+        this.finishing = false;
+        this.set("idle");
+      }
     }
   }
 

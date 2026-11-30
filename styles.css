@@ -207,6 +207,119 @@
   display: none;
 }
 
+/* The input bar (src/bar): over the open note, above Obsidian's status bar. */
+.notecli-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 40px;
+  width: min(760px, calc(100% - 32px));
+  z-index: 20;
+  background: var(--background-primary);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-s);
+}
+.notecli-bar.is-minimized {
+  display: none;
+}
+.notecli-bar-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--size-2-2);
+  padding: var(--size-2-2) var(--size-4-2);
+}
+.notecli-bar-row .notecli-bar-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-top: none;
+  padding: 0;
+}
+.notecli-bar-input .cm-editor {
+  border: none;
+  background: transparent;
+  max-height: 12em;
+}
+.notecli-bar-input .cm-editor.cm-focused {
+  outline: none;
+}
+.notecli-bar-model {
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller);
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notecli-bar-stop {
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller);
+}
+.notecli-bar:not(.is-busy) .notecli-bar-stop {
+  display: none;
+}
+.notecli-bar-mic,
+.notecli-bar-min {
+  flex: 0 0 auto;
+}
+.notecli-bar-mic.is-recording {
+  color: var(--text-error);
+}
+.notecli-bar-mic.is-working {
+  opacity: 0.6;
+}
+.notecli-bar-status {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  padding: var(--size-2-2) var(--size-4-3) 0;
+  max-height: 8em;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.notecli-bar-status:empty {
+  display: none;
+}
+.notecli-bar-status.is-error {
+  color: var(--text-error);
+}
+.notecli-bar-cards {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.notecli-bar-cards:empty {
+  display: none;
+}
+.notecli-bar-cards > * {
+  margin: var(--size-4-2);
+}
+.notecli-input-suggest-item {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: baseline;
+}
+.notecli-input-suggest-label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.notecli-input-suggest-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notecli-status-bar {
+  cursor: pointer;
+  opacity: 0.6;
+}
+.notecli-status-bar.is-active {
+  opacity: 1;
+}
+.workspace-leaf-content[data-type="markdown"] > .view-content {
+  position: relative;
+}
+
 /*! Claude Note CLI - Copyright (c) 2026 Matthew. Released under the MIT License (see LICENSE). */
 /* Claude Note CLI — 実行中の表示と承認カード */
 .ncli-run {

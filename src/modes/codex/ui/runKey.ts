@@ -47,11 +47,12 @@ export function handleRunKey(layer: string, event: KeyboardEvent, view: EditorVi
   else h4.onRun(view);
   return true;
 }
-export function runKeyExtension(h4: RunKeyHandlers) {
+/** `owns`: whether the editor belongs to this mode (other editors are left alone). */
+export function runKeyExtension(h4: RunKeyHandlers, owns: (view: EditorView) => boolean = () => true) {
   return Prec.highest(
     EditorView.domEventHandlers({
       keydown(event, view) {
-        return handleRunKey("editor", event, view, h4);
+        return owns(view) && handleRunKey("editor", event, view, h4);
       }
     })
   );

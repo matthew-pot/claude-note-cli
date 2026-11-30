@@ -69,6 +69,8 @@ export class Conversation {
   /** Write each turn into the note. */
   reflect: boolean;
   private live: SessionLike | null = null;
+  /** The last process being ended; a new one waits for it. */
+  private ending: Promise<void> | null = null;
   /** Replies as Claude Code gave them, by "session:n" (for telling edits, 5.6.2). */
   private readonly originals = new Map<string, string>();
   /** Set after a fork: the next written turn goes above the fold. */
@@ -108,7 +110,10 @@ export class Conversation {
   async close(): Promise<void> {
     const s = this.live;
     this.live = null;
-    await s?.close();
+    if (!s) return;
+    const ending = s.close();
+    this.ending = ending;
+    await ending;
   }
 
   /** Starts a new conversation in the same panel (the next prompt begins a new session). */
@@ -131,7 +136,8 @@ export class Conversation {
     const startOpts: StartOptions | null = null;
     const note = await this.noteTurns();
     if (note && this.session && note.turns.length > 0) {
-      const promptEdited = note.turns.find((t) => turnState(t) === "prompt-edited" || turnState(t) === "both-edited");
+      const promptEditedTurns = note.turns.filter((t) => turnState(t) === "prompt-edited" || turnState(t) === "both-edited");
+      const promptEdited = promptEditedTurns[0];
       if (promptEdited) {
         const n = promptEdited.marker.n;
         const filesChanged = note.turns.filter((t) => t.marker.n >= n).reduce((a, t) => a + t.marker.filesChanged, 0);
@@ -164,8 +170,9 @@ export class Conversation {
           this.d.events?.onNotice?.("forked", String(n));
           if (first.isError) return first;
         } else {
-          // go on: the edited prompt is accepted as it stands
-          if (this.notePath) await this.d.io.process(this.notePath, (t) => rehashTurn(t, this.session ?? "", n, { prompt: true }));
+          // go on: every edited prompt is accepted as it stands (else the next send asks again for the next one)
+          const cur = this.session ?? "";
+          if (this.notePath) await this.d.io.process(this.notePath, (t) => promptEditedTurns.reduce((acc, x) => rehashTurn(acc, cur, x.marker.n, { prompt: true }), t));
         }
       }
       if (this.d.settings().tellEditedReplies) {
@@ -173,8 +180,11 @@ export class Conversation {
         const note2 = editedRepliesNote(fresh, (t) => this.originals.get(`${t.marker.session}:${t.marker.n}`) ?? null);
         if (note2) {
           prefix += note2 + "\n\n";
-          for (const t of fresh) if (turnState(t) === "reply-edited") tellAfter.push(t.marker.n);
-          this.d.events?.onNotice?.("told-edits", tellAfter.join(", "));
+          for (const t of fresh) {
+            const st = turnState(t);
+            if (st === "reply-edited" || st === "both-edited") tellAfter.push(t.marker.n);
+          }
+          if (tellAfter.length > 0) this.d.events?.onNotice?.("told-edits", tellAfter.join(", "));
         }
       }
     }
@@ -207,6 +217,8 @@ export class Conversation {
   private async run(prompt: string, opts: StartOptions | null): Promise<TurnResult | "missing"> {
     if (opts !== null || !this.live || !this.live.running) {
       await this.live?.close();
+      // a process being ended (the note was renamed) must be gone before the next one resumes the session
+      await this.ending;
       const spec = await this.d.launch();
       this.live = this.d.makeSession(spec, { onPermission: (q) => this.d.askPermission(q), onPreToolUse: (n, i) => this.d.preToolUse(n, i), onMessage: (m) => this.d.events?.onMessage?.(m) });
       const o = opts ?? (this.session ? { resume: this.session } : {});
