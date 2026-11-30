@@ -1,4 +1,5 @@
 // Bundles each test file with esbuild ("obsidian" is replaced by a small fake) and runs node --test.
+// test/dom uses the real CodeMirror 6 (on jsdom); the other groups use a stand-in for it.
 import esbuild from "esbuild";
 import { readdirSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -20,8 +21,8 @@ await esbuild.build({
   target: "node22",
   outdir: out,
   outExtension: { ".js": ".cjs" },
-  alias: { obsidian: "./test/fakes/obsidian.ts", "@codemirror/state": "./test/fakes/codemirror.ts", "@codemirror/view": "./test/fakes/codemirror.ts" },
-  external: [...builtinModules, ...builtinModules.map((m) => `node:${m}`)],
+  alias: which === "dom" ? { obsidian: "./test/fakes/obsidian.ts" } : { obsidian: "./test/fakes/obsidian.ts", "@codemirror/state": "./test/fakes/codemirror.ts", "@codemirror/view": "./test/fakes/codemirror.ts" },
+  external: [...builtinModules, ...builtinModules.map((m) => `node:${m}`), ...(which === "dom" ? ["jsdom"] : [])],
   logLevel: "warning",
 });
 const r = spawnSync(process.execPath, ["--test", "--test-reporter=spec", ...files.map((f) => join(out, f.replace(/\.ts$/, ".cjs")))], { stdio: "inherit" });
