@@ -5,11 +5,13 @@
  * A mode whose tab fails to draw shows the error in its section; the other sections are still drawn.
  * ("Providers" is stage 4.)
  */
-import { App, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { App, Plugin, PluginSettingTab, SecretComponent, Setting } from "obsidian";
 import { ht, type HostKey } from "./i18n";
 import type { ModeId } from "./modes";
 import type { PanelSettings } from "./data";
 import { pt } from "../panel/i18n";
+import { vt } from "../voice/i18n";
+import { PRESETS, type VoiceSettings } from "../voice/transcribe";
 
 export interface SettingsHost {
   newNoteMode(): ModeId;
@@ -20,6 +22,8 @@ export interface SettingsHost {
   modeOff(mode: ModeId): string | null;
   panel(): Readonly<PanelSettings>;
   setPanel(patch: Partial<PanelSettings>): Promise<void>;
+  voice(): Readonly<VoiceSettings>;
+  setVoice(patch: Partial<VoiceSettings>): Promise<void>;
 }
 
 /** Product names, the same in every language (the dropdown). */
@@ -57,6 +61,7 @@ export class HostSettingTab extends PluginSettingTab {
           }),
       );
     this.drawPanel(containerEl);
+    this.drawVoice(containerEl);
     for (const mode of ["claude", "codex"] as const) this.drawMode(containerEl, mode);
   }
 
@@ -99,6 +104,65 @@ export class HostSettingTab extends PluginSettingTab {
           if (v === "enter" || v === "mod-enter") void this.host.setPanel({ sendKey: v });
         }),
     );
+  }
+
+  private drawVoice(containerEl: HTMLElement): void {
+    const v = this.host.voice();
+    new Setting(containerEl).setName(vt("setVoiceHeading")).setHeading();
+    new Setting(containerEl)
+      .setName(vt("setVoiceProvider"))
+      .setDesc(vt("setVoiceProviderDesc"))
+      .addDropdown((d) =>
+        d
+          .addOption("off", vt("setVoiceOff"))
+          .addOption("openai", "OpenAI")
+          .addOption("groq", "Groq")
+          .addOption("custom", vt("setVoiceCustom"))
+          .setValue(v.provider)
+          .onChange(async (x) => {
+            if (x === "off" || x === "openai" || x === "groq" || x === "custom") {
+              await this.host.setVoice({ provider: x });
+              this.display();
+            }
+          }),
+      );
+    if (v.provider === "off") return;
+    if (v.provider === "custom") {
+      new Setting(containerEl)
+        .setName(vt("setVoiceUrl"))
+        .setDesc(vt("setVoiceUrlDesc"))
+        .addText((t) => t.setPlaceholder("http://127.0.0.1:8000/v1").setValue(v.baseUrl).onChange((x) => void this.host.setVoice({ baseUrl: x.trim() })));
+    }
+    const defModel = v.provider === "custom" ? "whisper-1" : PRESETS[v.provider].model;
+    new Setting(containerEl)
+      .setName(vt("setVoiceModel"))
+      .setDesc(vt("setVoiceModelDesc", { model: defModel }))
+      .addText((t) => t.setPlaceholder(defModel).setValue(v.model).onChange((x) => void this.host.setVoice({ model: x.trim() })));
+    new Setting(containerEl)
+      .setName(vt("setVoiceKey"))
+      .setDesc(vt("setVoiceKeyDesc"))
+      .addComponent((el) => new SecretComponent(this.app, el).setValue(v.secretName).onChange((x) => void this.host.setVoice({ secretName: x })));
+    new Setting(containerEl).setName(vt("setVoiceLang")).addDropdown((d) =>
+      d
+        .addOption("obsidian", vt("setVoiceLangObsidian"))
+        .addOption("auto", vt("setVoiceLangAuto"))
+        .setValue(v.language)
+        .onChange((x) => void this.host.setVoice({ language: x === "auto" ? "auto" : "obsidian" })),
+    );
+    new Setting(containerEl)
+      .setName(vt("setVoiceVocab"))
+      .setDesc(vt("setVoiceVocabDesc"))
+      .addTextArea((t) => t.setValue(v.vocabulary).onChange((x) => void this.host.setVoice({ vocabulary: x })));
+    new Setting(containerEl).setName(vt("setVoiceMax")).addText((t) =>
+      t.setValue(String(v.maxMinutes)).onChange((x) => {
+        const n = Number(x.trim());
+        if (Number.isFinite(n) && n >= 1) void this.host.setVoice({ maxMinutes: n });
+      }),
+    );
+    new Setting(containerEl)
+      .setName(vt("setVoiceSendAfter"))
+      .setDesc(vt("setVoiceSendAfterDesc"))
+      .addToggle((t) => t.setValue(v.sendAfter).onChange((x) => void this.host.setVoice({ sendAfter: x })));
   }
 
   private drawMode(containerEl: HTMLElement, mode: ModeId): void {

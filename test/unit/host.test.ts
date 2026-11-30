@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { decideMode, commandIdFor, commandNameFor, isModeId } from "../../src/host/modes";
+import { VOICE_DEFAULTS } from "../../src/voice/transcribe";
 import { DataStore, migrateData, toFile, stableJson, DATA_SCHEMA, PANEL_DEFAULTS, readPanel } from "../../src/host/data";
 import { gateSuggest } from "../../src/host/engine";
 import { hostCatalogProblems, setHostLang, ht } from "../../src/host/i18n";
@@ -57,7 +58,7 @@ test("data.json: 0.6.2's top-level settings become the Claude Code section uncha
   assert.deepEqual(m.data.claude, old);
   assert.equal(m.data.codex, null);
   assert.equal(m.data.schema, DATA_SCHEMA);
-  assert.deepEqual(m.data.common, { newNoteMode: "claude", panel: { ...PANEL_DEFAULTS } });
+  assert.deepEqual(m.data.common, { newNoteMode: "claude", panel: { ...PANEL_DEFAULTS }, voice: { ...VOICE_DEFAULTS } });
 });
 
 test("data.json: empty, invalid, current and newer files", () => {
@@ -79,7 +80,7 @@ test("data.json: empty, invalid, current and newer files", () => {
 });
 
 test("data.json: the Claude Code section is mirrored at the top level, so 0.6.2 still reads its settings", () => {
-  const file = toFile({ schema: 7, common: { newNoteMode: "claude", panel: { ...PANEL_DEFAULTS } }, claude: { trigger: "/zz", schema: "x", codex: "y" }, codex: { trigger: "/cx" } });
+  const file = toFile({ schema: 7, common: { newNoteMode: "claude", panel: { ...PANEL_DEFAULTS }, voice: { ...VOICE_DEFAULTS } }, claude: { trigger: "/zz", schema: "x", codex: "y" }, codex: { trigger: "/cx" } });
   assert.equal(file.trigger, "/zz");
   // reserved names are never overwritten by a mirrored key
   assert.equal(file.schema, 7);
@@ -91,7 +92,7 @@ test("data.json: the Claude Code section is mirrored at the top level, so 0.6.2 
 });
 
 test("data.json: settings changed by 0.6.2 in between (top level differs from the section) are taken", () => {
-  const written = toFile({ schema: 7, common: { newNoteMode: "codex", panel: { ...PANEL_DEFAULTS } }, claude: { trigger: "/a", model: "" }, codex: { k: 1 } });
+  const written = toFile({ schema: 7, common: { newNoteMode: "codex", panel: { ...PANEL_DEFAULTS }, voice: { ...VOICE_DEFAULTS } }, claude: { trigger: "/a", model: "" }, codex: { k: 1 } });
   // 0.6.2 loads the whole object, merges its defaults, changes a setting and saves everything back
   const after06 = { ...written, trigger: "/changed", toolsOpen: true };
   const m = migrateData(after06);

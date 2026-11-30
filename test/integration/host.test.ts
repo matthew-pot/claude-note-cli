@@ -200,10 +200,10 @@ test("both engines start inside the one plugin, without clashing registrations",
     assert.equal(sections[1].children[0], (plugin as any).tabs.get("codex").containerEl);
     assert.ok(settingLog.length > 20, "both engines drew their settings");
     // the chat panel's settings come after "Common", before the modes
-    assert.equal(headings[1], "Chat panel");
-    for (const id of ["open-chat-panel", "send-selection-to-chat-panel"]) assert.ok(ids.includes(`note-cli:${id}`), id);
-    // 0.6.2's three status items, 0.4.2's two and the chat panel's reflect switch
-    assert.equal(plugin.statusItems.length, 6);
+    assert.deepEqual(headings.slice(1, 3), ["Chat panel", "Voice input"]);
+    for (const id of ["open-chat-panel", "send-selection-to-chat-panel", "voice-input-panel", "voice-input-note", "voice-input-cancel"]) assert.ok(ids.includes(`note-cli:${id}`), id);
+    // 0.6.2's three status items, 0.4.2's two, the chat panel's reflect switch and voice input
+    assert.equal(plugin.statusItems.length, 7);
   } finally {
     plugin.unload();
   }

@@ -161,3 +161,42 @@
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
 }
+/* voice input: the microphone next to the input, and the line above it while dictating */
+.notecli-panel-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--size-2-2);
+  border-top: var(--border-width) solid var(--background-modifier-border);
+  padding-right: var(--size-4-2);
+}
+.notecli-panel-input-row .notecli-panel-input {
+  flex: 1 1 auto;
+  border-top: none;
+  min-width: 0;
+}
+.notecli-panel-mic {
+  margin-bottom: var(--size-4-2);
+}
+.notecli-panel-mic.is-recording {
+  color: var(--text-on-accent);
+  background-color: var(--color-red);
+  animation: notecli-panel-pulse 1.4s ease-in-out infinite;
+}
+.notecli-panel-mic.is-working {
+  opacity: 0.6;
+}
+.notecli-panel-mic-status:empty {
+  display: none;
+}
+.notecli-panel-mic-status {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  padding: var(--size-2-2) var(--size-4-3) 0;
+  font-variant-numeric: tabular-nums;
+}
+.notecli-status-voice.is-recording {
+  color: var(--color-red);
+}
+.notecli-status-voice.notecli-status-hidden {
+  display: none;
+}

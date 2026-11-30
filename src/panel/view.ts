@@ -24,6 +24,8 @@ import { renderCard } from "../modes/codex/ui/panel";
 import { answerFor, cardFor, commandFor, systemPromptFor } from "./launch";
 import type { PanelSettings } from "../host/data";
 import type { ClaudeEngine } from "../modes/claude";
+import type { VoiceState } from "../voice/controller";
+import { formatDuration, vt } from "../voice/i18n";
 
 export const PANEL_VIEW = "note-cli-panel";
 export const PANEL_ICON = "message-square";
@@ -35,6 +37,11 @@ export interface PanelHost {
   settings(): PanelSettings;
   /** The status bar line, or null to hide it. */
   setStatus(text: string | null): void;
+  /** Voice input into this panel's input: start, or stop when it is recording. */
+  toggleVoice?(view: ChatPanelView): void;
+  cancelVoice?(): void;
+  /** Recording or transcribing for this panel. */
+  voiceBusy?(): boolean;
 }
 
 /** What the 0.6.2 engine offers that the panel uses (its own names, not typed in its bundle). */
@@ -80,7 +87,7 @@ export class ChatPanelView extends ItemView {
   private input: EditorView | null = null;
   private slash: Candidate[] = [];
   private live: { root: HTMLElement; activity: HTMLElement; list: HTMLElement; counts: Record<string, number> } | null = null;
-  private els!: { root: HTMLElement; chip: HTMLButtonElement; reflectBtn: HTMLButtonElement; perm: HTMLSelectElement; stop: HTMLButtonElement; transcript: HTMLElement; cards: HTMLElement; inputHost: HTMLElement };
+  private els!: { root: HTMLElement; chip: HTMLButtonElement; reflectBtn: HTMLButtonElement; perm: HTMLSelectElement; stop: HTMLButtonElement; transcript: HTMLElement; cards: HTMLElement; inputHost: HTMLElement; mic: HTMLButtonElement; micStatus: HTMLElement };
 
   constructor(leaf: WorkspaceLeaf, private readonly host: PanelHost) {
     super(leaf);
@@ -148,6 +155,31 @@ export class ChatPanelView extends ItemView {
     this.input?.focus();
   }
 
+  /** Sends what is in the input, as Enter would (voice input with "send at once"). */
+  sendInput(): void {
+    const v = this.input;
+    if (!v) return;
+    const text = v.state.doc.toString();
+    if (this.submit(text)) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: "" } });
+  }
+
+  /** Voice input's state, as the plugin tells it (for this panel or another place). */
+  showVoice(state: VoiceState, mine: boolean, elapsedMs = 0): void {
+    if (!this.els) return;
+    const { mic, micStatus, root } = this.els;
+    const recording = mine && state === "recording";
+    const working = mine && (state === "transcribing" || state === "starting");
+    mic.classList.toggle("is-recording", recording);
+    mic.classList.toggle("is-working", working);
+    mic.disabled = !mine && state !== "idle";
+    const label = recording ? vt("micStop") : vt("micStart");
+    mic.setAttribute("aria-label", label);
+    mic.title = recording ? `${label}\n${vt("micHint")}` : label;
+    mic.setAttribute("aria-pressed", recording ? "true" : "false");
+    micStatus.textContent = recording ? vt("micRecording", { time: formatDuration(elapsedMs) }) : working ? vt("micTranscribing") : "";
+    root.classList.toggle("is-dictating", recording || working);
+  }
+
   // ---- building ----
 
   private build(): void {
@@ -178,8 +210,16 @@ export class ChatPanelView extends ItemView {
     const transcript = div("notecli-panel-transcript");
     const cards = div("notecli-panel-cards");
     const inputHost = div("notecli-panel-input");
-    root.append(head, transcript, cards, inputHost);
-    this.els = { root, chip, reflectBtn, perm, stop, transcript, cards, inputHost };
+    const inputRow = div("notecli-panel-input-row");
+    const micStatus = div("notecli-panel-mic-status");
+    micStatus.setAttribute("aria-live", "polite");
+    const mic = button("clickable-icon notecli-panel-mic", "", () => this.host.toggleVoice?.(this));
+    this.drawIcon(mic, "mic");
+    mic.setAttribute("aria-label", vt("micStart"));
+    mic.title = vt("micStart");
+    inputRow.append(inputHost, mic);
+    root.append(head, transcript, cards, micStatus, inputRow);
+    this.els = { root, chip, reflectBtn, perm, stop, transcript, cards, inputHost, mic, micStatus };
     const sendKey = this.host.settings().sendKey;
     this.input = createPanelInput(inputHost, { candidates: (k, q) => this.candidates(k, q), onSubmit: (t) => this.submit(t), sendKey });
     this.input.contentDOM.setAttribute("aria-label", pt(sendKey === "enter" ? "placeholderEnter" : "placeholderMod"));
@@ -188,7 +228,14 @@ export class ChatPanelView extends ItemView {
     root.addEventListener(
       "keydown",
       (ev: KeyboardEvent) => {
-        if (ev.key !== "Escape" || !this.conversation?.busy) return;
+        if (ev.key !== "Escape") return;
+        if (this.host.voiceBusy?.()) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          this.host.cancelVoice?.();
+          return;
+        }
+        if (!this.conversation?.busy) return;
         const open = this.input?.state.field(suggestField, false);
         if (open && open.trigger && open.items.length > 0) return;
         ev.preventDefault();

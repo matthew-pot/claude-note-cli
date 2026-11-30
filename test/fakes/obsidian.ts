@@ -395,3 +395,11 @@ export const MarkdownRenderer = {
   },
 };
 export class WorkspaceLeaf {}
+export class SecretComponent {
+  constructor(_app: unknown, _el: unknown) {}
+  setValue(_v: string) { return this; }
+  onChange(_f: unknown) { return this; }
+}
+export async function requestUrl(_r: unknown): Promise<never> {
+  throw new Error("requestUrl is not available in the tests");
+}

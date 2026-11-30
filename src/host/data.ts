@@ -8,6 +8,7 @@
  * included). The file is rewritten in the new form at the first save, not at load.
  */
 import { isModeId, type ModeId } from "./modes";
+import { readVoice, VOICE_DEFAULTS, type VoiceSettings } from "../voice/transcribe";
 
 export const DATA_SCHEMA = 7;
 
@@ -30,9 +31,11 @@ export interface CommonSettings {
   /** Spec 4.1 rule 4 and 8: the mode of a note that has no mode yet. */
   newNoteMode: ModeId;
   panel: PanelSettings;
+  /** Voice input (no API key here: the key stays in Obsidian's secret storage). */
+  voice: VoiceSettings;
 }
 
-export const COMMON_DEFAULTS: Readonly<CommonSettings> = Object.freeze({ newNoteMode: "claude", panel: PANEL_DEFAULTS });
+export const COMMON_DEFAULTS: Readonly<CommonSettings> = Object.freeze({ newNoteMode: "claude", panel: PANEL_DEFAULTS, voice: VOICE_DEFAULTS });
 
 export interface HostData {
   schema: number;
@@ -77,7 +80,7 @@ export function readPanel(v: unknown): PanelSettings {
 
 function readCommon(v: unknown): CommonSettings {
   const c = isRecord(v) ? v : {};
-  return { newNoteMode: isModeId(c.newNoteMode) ? c.newNoteMode : COMMON_DEFAULTS.newNoteMode, panel: readPanel(c.panel) };
+  return { newNoteMode: isModeId(c.newNoteMode) ? c.newNoteMode : COMMON_DEFAULTS.newNoteMode, panel: readPanel(c.panel), voice: readVoice(c.voice) };
 }
 
 /** Never throws; whatever was stored is kept somewhere rather than dropped. */
@@ -154,6 +157,10 @@ export class DataStore {
 
   setPanel(patch: Partial<PanelSettings>): Promise<void> {
     return this.setCommon({ panel: readPanel({ ...this.data.common.panel, ...patch }) });
+  }
+
+  setVoice(patch: Partial<VoiceSettings>): Promise<void> {
+    return this.setCommon({ voice: readVoice({ ...this.data.common.voice, ...patch }) });
   }
 
   setCommon(patch: Partial<CommonSettings>): Promise<void> {
