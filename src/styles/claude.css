@@ -170,3 +170,10 @@ a.ncli-input-link { cursor: var(--cursor-link); }
 .ncli-help-screen td { color: var(--text-muted); }
 .ncli-model-input { width: 100%; }
 
+
+/* 0.7.0: the approval card and the run panel's buttons as in the Codex mode (the deny reason comes after the buttons) */
+.ncli-run-abort { flex-shrink: 0; }
+.ncli-run-cards:empty { display: none; }
+.ncli-card-rows { display: flex; flex-direction: column; gap: var(--size-2-1); }
+.ncli-card-rows .ncli-card-val { direction: ltr; text-align: start; }
+.ncli-card-footer + .ncli-card-msg { margin-top: var(--size-4-2); }

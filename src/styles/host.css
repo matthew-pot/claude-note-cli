@@ -1,2 +1,5 @@
 /* Claude Note CLI: the host (spec 7th ed. 3.2) — a mode's status bar items while the active note is in another mode */
 .status-bar-item.notecli-status-hidden { display: none; }
+/* each mode's settings inside the plugin's one tab */
+.notecli-settings-section { margin-bottom: var(--size-4-6); }
+.notecli-settings-error { color: var(--text-error); }

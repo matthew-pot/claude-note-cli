@@ -9,14 +9,17 @@
  * one settings tab, and shows only the active mode's status bar items. Stage 1–2 add no features:
  * each mode does what its plugin did.
  */
-import { Notice, Plugin, PluginSettingTab, TFile, getLanguage } from "obsidian";
+import { Menu, Notice, Plugin, PluginSettingTab, TFile, getLanguage } from "obsidian";
 import { DataStore, migrateData, type MigrationKind } from "./host/data";
 import { EngineBase, constructEngine, type EngineHost } from "./host/engine";
 import { setHostLang, ht } from "./host/i18n";
 import { MODE_IDS, commandIdFor, commandNameFor, decideMode, type ModeId } from "./host/modes";
-import { HostSettingTab } from "./host/settings";
+import { HostSettingTab, MODE_NAMES } from "./host/settings";
 import { ClaudeEngineCtor } from "./modes/claude";
 import CodexEngine from "./modes/codex/engine";
+
+/** Lucide's terminal prompt, as for a new session (the ribbon icon and its menu). */
+export const RIBBON_ICON = "terminal";
 
 /** The standalone Codex plugin; running both would run the same cxcli notes twice. */
 export const CODEX_STANDALONE_ID = "codex-note-cli";
@@ -68,6 +71,8 @@ export default class NoteCliPlugin extends Plugin {
       await this.startEngine("codex", () => constructEngine(host, "codex", () => new CodexEngine(this.app, this.manifest)));
     }
 
+    this.addNewNoteIcon();
+
     const refresh = () => this.refreshStatus();
     this.registerEvent(this.app.workspace.on("active-leaf-change", refresh));
     this.registerEvent(this.app.workspace.on("file-open", refresh));
@@ -82,6 +87,39 @@ export default class NoteCliPlugin extends Plugin {
 
   onunload(): void {
     // The engines are children of this plugin: Obsidian unloads them (and runs their onunload) with it.
+  }
+
+  /**
+   * The ribbon icon: a new session note in the mode for new notes; right-click to choose the mode.
+   * (Each mode's "New session note" command is still there for hotkeys.)
+   */
+  private addNewNoteIcon(): void {
+    const icon = this.addRibbonIcon(RIBBON_ICON, ht("ribbonNewNote"), () => void this.newSessionNote(this.store.common.newNoteMode));
+    this.registerDomEvent(icon, "contextmenu", (ev: MouseEvent) => {
+      ev.preventDefault();
+      const menu = new Menu();
+      for (const mode of MODE_IDS) {
+        if (!this.isModeOn(mode)) continue;
+        menu.addItem((item) => item.setTitle(ht("menuNewNoteIn", { mode: MODE_NAMES[mode] })).setIcon(RIBBON_ICON).onClick(() => void this.newSessionNote(mode)));
+      }
+      menu.showAtMouseEvent(ev);
+    });
+  }
+
+  /** A new session note in `mode`, or in the other mode when that one is off. */
+  async newSessionNote(mode: ModeId): Promise<void> {
+    const order: ModeId[] = [mode, ...MODE_IDS.filter((m) => m !== mode)];
+    const use = order.find((m) => this.isModeOn(m));
+    if (!use) {
+      new Notice(ht("modeOff", { reason: this.off.get(mode) ?? "" }), 10000);
+      return;
+    }
+    const engine = this.engines.get(use) as unknown as { newSessionNote?: () => Promise<void> | void };
+    try {
+      await engine.newSessionNote?.();
+    } catch (e) {
+      new Notice(ht("engineFailed", { mode: use, error: e instanceof Error ? e.message : String(e) }), 10000);
+    }
   }
 
   /** The mode of a note (spec 4.1); null: no note. */

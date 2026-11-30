@@ -150,7 +150,7 @@ test("host strings: 14 catalogues, each complete with the same placeholders; reg
   setHostLang("en");
 });
 
-test("the Claude Code engine is the published 0.6.2 code: regenerating it gives the committed file, and only the listed lines differ", () => {
+test("the Claude Code engine is the published 0.6.2 code: regenerating it gives the committed file, and only the four listed edits differ", () => {
   const vendor = readFileSync("vendor/claude-note-cli-0.6.2/main.js");
   assert.equal(createHash("sha256").update(vendor).digest("hex"), "7185800aae5218772cd523ffa0f0adf74cbd946b29ccf5c2f8892822641ffbc7");
   const dir = mkdtempSync(join(tmpdir(), "engine-"));
@@ -178,6 +178,9 @@ test("the Claude Code engine is the published 0.6.2 code: regenerating it gives 
     assert.deepEqual(missing.map((l) => l.trim()), [
       "import_xterm = __toESM(require_xterm(), 1);",
       "import_addon_fit = __toESM(require_addon_fit(), 1);",
+      // the approval card: the deny-reason field moved below the buttons
+      "root.append(msg);",
+      "root.append(footer);",
       "var NoteCliPlugin = class extends import_obsidian9.Plugin {",
     ]);
   } finally {

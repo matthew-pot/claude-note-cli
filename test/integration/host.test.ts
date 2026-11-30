@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { createServer } from "node:net";
-import { makeApp, notices, TFile, Plugin as FakePlugin, settingLog } from "../fakes/obsidian";
+import { makeApp, notices, TFile, Plugin as FakePlugin, settingLog, Menu } from "../fakes/obsidian";
 
 const onPath = (name: string) => (process.env.PATH ?? "").split(delimiter).map((d) => join(d, name)).find((p) => existsSync(p));
 const CLAUDE = process.env.CLAUDE_BIN ?? onPath("claude") ?? "claude";
@@ -187,7 +187,17 @@ test("both engines start inside the one plugin, without clashing registrations",
     plugin.settingTabs[0].display();
     const headings = settingLog.filter((s) => s.heading).map((s) => s.name);
     assert.deepEqual(headings.slice(0, 1), ["Common"]);
-    assert.ok(headings.includes("Claude Code") && headings.includes("Codex"), headings.join(","));
+    // each mode's section heading once; "Claude Code" alone is the Claude Code mode's own sub-heading
+    assert.equal(headings.filter((h) => h === "Claude Code mode").length, 1, headings.join(","));
+    assert.equal(headings.filter((h) => h === "Codex mode").length, 1, headings.join(","));
+    assert.equal(headings.filter((h) => h === "Claude Code").length, 1, headings.join(","));
+    assert.ok(headings.indexOf("Codex mode") > headings.indexOf("Claude Code mode"));
+    // each mode's tab draws into its own element, placed in its section
+    const top = plugin.settingTabs[0].containerEl;
+    const sections = top.children.filter((c: any) => c.hasClass?.("notecli-settings-section"));
+    assert.equal(sections.length, 2);
+    assert.equal(sections[0].children[0], (plugin as any).tabs.get("claude").containerEl);
+    assert.equal(sections[1].children[0], (plugin as any).tabs.get("codex").containerEl);
     assert.ok(settingLog.length > 20, "both engines drew their settings");
     // 0.6.2's three status items and 0.4.2's two
     assert.equal(plugin.statusItems.length, 5);
@@ -280,7 +290,7 @@ test("with Codex Note CLI enabled in the vault, the Codex mode stays off and say
     assert.ok(!plugin.commands.some((c: any) => c.id.startsWith("note-cli:codex-")));
     settingLog.length = 0;
     plugin.settingTabs[0].display();
-    assert.ok(settingLog.some((s) => s.heading && s.name === "Codex"));
+    assert.ok(settingLog.some((s) => s.heading && s.name === "Codex mode"));
   } finally {
     plugin.unload();
   }
@@ -341,5 +351,63 @@ test("a mode whose engine fails to start is switched off and unloaded; the other
   } finally {
     proto.onload = original;
     plugin?.unload();
+  }
+});
+
+
+test("a mode's settings that fail to draw show the error; the next mode's section is still drawn", { skip }, async () => {
+  const { plugin } = await loadPlugin({ settingsVersion: 3, claudePath: CLAUDE });
+  try {
+    const claudeTab = (plugin as any).tabs.get("claude");
+    const original = claudeTab.display.bind(claudeTab);
+    claudeTab.display = () => {
+      throw new Error("simulated draw failure");
+    };
+    settingLog.length = 0;
+    plugin.settingTabs[0].display();
+    const headings = settingLog.filter((s) => s.heading).map((s) => s.name);
+    assert.ok(headings.includes("Codex mode"), headings.join(","));
+    const top = plugin.settingTabs[0].containerEl;
+    assert.match(top.allText(), /These settings could not be shown: simulated draw failure/);
+    // redrawing after a fix works, and the tab redraws in place (its element is in the section)
+    claudeTab.display = original;
+    settingLog.length = 0;
+    plugin.settingTabs[0].display();
+    const sections = top.children.filter((c: any) => c.hasClass?.("notecli-settings-section"));
+    assert.equal(sections[0].children[0], claudeTab.containerEl);
+    assert.equal(sections[1].children[0], (plugin as any).tabs.get("codex").containerEl);
+    // (the fake Setting draws no rows; the intro paragraph and the sub-heading show the tab was drawn)
+    assert.ok(claudeTab.containerEl.children.length >= 1, "the Claude Code settings were drawn into their section");
+    assert.ok(settingLog.some((x) => x.heading && x.name === "Claude Code"));
+  } finally {
+    plugin.unload();
+  }
+});
+
+test("the ribbon icon makes a session note in the mode for new notes; its menu offers each running mode", { skip }, async () => {
+  const { plugin } = await loadPlugin({ schema: 7, common: { newNoteMode: "codex" }, claude: { settingsVersion: 3, claudePath: CLAUDE }, codex: { codexPath: CODEX } });
+  try {
+    assert.equal(plugin.ribbons.length, 1);
+    const r = plugin.ribbons[0];
+    assert.equal(r.icon, "terminal");
+    assert.equal(r.title, "New session note");
+    const made: string[] = [];
+    for (const m of ["claude", "codex"]) plugin.engines.get(m).newSessionNote = async () => void made.push(m);
+    r.cb({});
+    await new Promise((res) => setTimeout(res, 20));
+    assert.deepEqual(made, ["codex"]);
+    // right-click: a menu with both modes
+    for (const fn of r.el.handlers.contextmenu ?? []) fn({ preventDefault: () => void 0 });
+    assert.deepEqual(Menu.last!.items.map((i) => i.title), ["New session note (Claude Code)", "New session note (Codex)"]);
+    Menu.last!.items[0].onClick();
+    await new Promise((res) => setTimeout(res, 20));
+    assert.deepEqual(made, ["codex", "claude"]);
+    // a mode that is off falls back to the other one
+    (plugin as any).off.set("codex", "test");
+    r.cb({});
+    await new Promise((res) => setTimeout(res, 20));
+    assert.deepEqual(made, ["codex", "claude", "claude"]);
+  } finally {
+    plugin.unload();
   }
 });

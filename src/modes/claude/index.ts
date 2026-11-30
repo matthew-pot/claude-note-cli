@@ -1,6 +1,6 @@
 /**
  * The Claude Code mode (spec 7th ed. 3.3). Its engine is Claude Note CLI 0.6.2's plugin, taken out
- * of the published main.js unchanged apart from three listed edits (scripts/extract-claude-0.6.2.mjs),
+ * of the published main.js unchanged apart from four listed edits (scripts/extract-claude-0.6.2.mjs),
  * so the mode behaves exactly as 0.6.2 did. Rewriting it in TypeScript is the next step of stage 2.
  */
 import type { App, PluginManifest } from "obsidian";

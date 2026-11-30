@@ -218,7 +218,12 @@ export class Plugin extends Component {
   registerEditorSuggest(s: unknown) { this.suggests.push(s); }
   registerMarkdownPostProcessor(p: unknown) { this.postProcessors.push(p); return p; }
   registerObsidianProtocolHandler() {}
-  addRibbonIcon() { return fakeEl(); }
+  ribbons: Array<{ icon: string; title: string; cb: (ev: unknown) => unknown; el: any }> = [];
+  addRibbonIcon(icon: string, title: string, cb: (ev: unknown) => unknown) {
+    const el = fakeEl();
+    this.ribbons.push({ icon, title, cb, el });
+    return el;
+  }
   async loadData() { return this.data === null ? null : JSON.parse(JSON.stringify(this.data)); }
   async saveData(d: unknown) { this.data = JSON.parse(JSON.stringify(d)); this.saved.push(this.data); }
 }
@@ -253,6 +258,23 @@ export class Setting {
     settingLog.push(record);
     return chainable(record);
   }
+}
+/** Obsidian's Menu; the last one shown is kept for the tests. */
+export class Menu {
+  static last: Menu | null = null;
+  items: Array<{ title: string; icon: string; onClick: () => void }> = [];
+  addItem(fn: (item: any) => void) {
+    const it: { title: string; icon: string; onClick: () => void } = { title: "", icon: "", onClick: () => undefined };
+    const api: any = {
+      setTitle: (t: string) => ((it.title = t), api),
+      setIcon: (i: string) => ((it.icon = i), api),
+      onClick: (f: () => void) => ((it.onClick = f), api),
+    };
+    fn(api);
+    this.items.push(it);
+    return this;
+  }
+  showAtMouseEvent(_ev: unknown) { Menu.last = this; }
 }
 export class Scope {
   constructor(_parent?: unknown) {}
