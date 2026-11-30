@@ -8,19 +8,19 @@ Please [open an issue](https://github.com/matthew-pot/claude-note-cli/issues) an
 
 - What you did, what you expected, and what happened instead.
 - The plugin version, your Obsidian version and your operating system.
-- Your Claude Code version. The plugin's settings show it next to **Claude Code executable path** after you select **Detect**, or run `claude --version` in a terminal.
-- Whether you use a Claude subscription login or an API key, if the problem is about starting a run or signing in.
-- The input block you ran and the output block or error message you got, if you can share them.
+- The provider you used (Claude Code, Codex or OpenRouter) and, for Claude Code or Codex, its version (`claude --version` or `codex --version` in a terminal).
+- Whether you use a subscription sign-in or an API key, if the problem is about starting a conversation or signing in.
+- The message you sent and the answer or error message you got, if you can share them.
 
 Please don't share notes, command output or file paths that contain private information, and never paste an API key or anything from Claude Code's credential files into an issue.
 
 ## Reporting a security issue
 
-If you find a way around the plugin's protections (for example, a way for Claude Code to write to the session note or the vault's configuration folder, read Claude Code's credential files, or skip an approval card), please don't describe it in a public issue. Open an issue that only says you have a security report and how to reach you, and the details can be shared privately.
+If you find a way around the plugin's protections (for example, a way for Claude Code or Codex to skip an approval, have a remembered approval apply to a different request, or read the API keys the plugin stores), please don't describe it in a public issue. Open an issue that only says you have a security report and how to reach you, and the details can be shared privately.
 
 ## Suggesting a feature
 
-Open an issue describing the problem you want to solve and how you use session notes. Suggestions that keep the plugin's approach (the note is the session, every tool use goes through an approval card unless you allowed it, and output cannot run code in your vault) are the easiest to accept.
+Open an issue describing the problem you want to solve and how you use the plugin. Suggestions that keep the plugin's approach (every tool use goes through an approval unless you allowed it, and answers written to notes cannot run code in your vault) are the easiest to accept.
 
 ## Code
 

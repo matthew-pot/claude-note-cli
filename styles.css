@@ -1,460 +1,186 @@
-/*! Claude Note CLI - Copyright (c) 2026 Matthew. Released under the MIT License (see LICENSE). */
-/* Claude Note CLI — 実行中の表示と承認カード */
-.ncli-run {
-  border: 1px solid var(--background-modifier-border);
-  border-inline-start: 3px solid var(--interactive-accent);
-  border-radius: var(--radius-s);
-  padding: var(--size-4-2) var(--size-4-3);
-  margin: var(--size-4-1) 0 var(--size-4-2);
-  background: var(--background-secondary);
-}
-.ncli-run-head { display: flex; justify-content: space-between; align-items: center; gap: var(--size-4-2); }
-.ncli-run-phase { font-size: var(--font-ui-small); color: var(--text-muted); }
-.ncli-run-stream, .ncli-run-tools {
-  white-space: pre-wrap;
-  font-family: var(--font-monospace);
+/* Claude Note CLI
+   One accent per provider: it marks who you are talking to (top edge, focus ring, send button).
+   Everything else follows the active Obsidian theme. */
+.cnc-dock {
+  --cnc-hue: var(--color-orange);
+  --cnc-frame: #FFA07A;
+  --cnc-gap: 10px;
+  position: fixed; z-index: 16; left: var(--ribbon-width, 44px); right: 0;
+  bottom: max(var(--status-bar-height, 24px), 26px);
+  height: clamp(260px, 36vh, 540px); max-height: 75vh;
+  display: flex; flex-direction: column;
+  background: var(--background-primary); color: var(--text-normal);
+  border-top: 2px solid var(--cnc-frame);
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, .08);
   font-size: var(--font-ui-small);
-  margin: var(--size-4-1) 0 0;
-  max-height: 40vh;
-  overflow-y: auto;
-  /* 応答・コマンド・差分は、段落ごとに文字の向きを決める（右から左の UI の中の英語やコード、その逆） */
-  unicode-bidi: plaintext;
-  text-align: start;
 }
-.ncli-run-tools { color: var(--text-muted); }
-.ncli-card {
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  padding: var(--size-4-2);
-  margin-top: var(--size-4-2);
-  background: var(--background-primary);
-}
-.ncli-card-title { font-weight: var(--font-semibold); margin-bottom: var(--size-4-1); }
-.ncli-card-row { display: flex; gap: var(--size-4-2); font-size: var(--font-ui-small); }
-.ncli-card-key { color: var(--text-muted); min-width: 6em; }
-.ncli-card-val { word-break: break-all; white-space: pre-wrap; unicode-bidi: plaintext; }
-.ncli-card-reason { font-size: var(--font-ui-small); color: var(--text-muted); margin-top: var(--size-4-1); }
-.ncli-card-warning { font-size: var(--font-ui-small); color: var(--text-warning); margin-top: var(--size-4-1); }
-.ncli-card-body {
-  white-space: pre-wrap;
-  font-size: var(--font-ui-smaller);
-  max-height: 30vh;
-  overflow: auto;
-  margin: var(--size-4-1) 0;
-  unicode-bidi: plaintext;
-  text-align: start;
-}
-.ncli-card-msg { width: 100%; margin-top: var(--size-4-1); }
-.ncli-card-buttons { display: flex; flex-wrap: wrap; gap: var(--size-4-2); margin-top: var(--size-4-2); }
-.ncli-card-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--size-4-2);
-  margin-top: var(--size-4-3);
-  padding-top: var(--size-4-2);
-  border-top: 1px solid var(--background-modifier-border);
-}
-.ncli-card-footer .ncli-card-buttons { margin-top: 0; justify-content: flex-end; }
-.ncli-card-always {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 var(--size-4-2);
-  align-items: center;
-}
-.ncli-card-always-box { grid-column: 1; grid-row: 1; margin: 0; }
-.ncli-card-always-label { grid-column: 2; grid-row: 1; cursor: pointer; }
-.ncli-card-always-note { grid-column: 2; grid-row: 2; font-size: var(--font-ui-smaller); color: var(--text-muted); }
-.ncli-card-opt { display: block; font-size: var(--font-ui-small); }
-.ncli-card-desc { color: var(--text-muted); }
-.ncli-card-q { margin-bottom: var(--size-4-2); }
-.ncli-modal-pre { white-space: pre-wrap; max-height: 40vh; overflow: auto; background: var(--background-secondary); padding: var(--size-4-2); unicode-bidi: plaintext; text-align: start; }
+/* Frame colours (top edge, input outline) are light; --cnc-hue stays strong for the send button and names. */
+.cnc-dock[data-provider="codex"], [data-provider="codex"] { --cnc-hue: var(--color-blue); --cnc-frame: #9CCBFF; }
+.cnc-dock[data-provider="openrouter"], [data-provider="openrouter"] { --cnc-hue: var(--color-purple); --cnc-frame: #C9B3F5; }
+[data-provider="claude"] { --cnc-hue: var(--color-orange); --cnc-frame: #FFA07A; }
+.cnc-dock[hidden] { display: none; }
+.cnc-glyph { display: inline-flex; align-items: center; }
+.cnc-glyph svg { width: 14px; height: 14px; }
 
-.ncli-suggest-desc {
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
+/* Header */
+.cnc-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px var(--cnc-gap);
+  padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--background-modifier-border);
 }
-.ncli-suggest-tag {
-  margin-inline-start: var(--size-4-2);
-  font-size: var(--font-ui-smaller);
-  color: var(--text-faint);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  padding: 0 var(--size-2-1);
+.cnc-providers {
+  display: inline-flex; padding: 2px; gap: 2px;
+  background: var(--background-secondary); border-radius: var(--radius-m);
 }
+.cnc-providers button {
+  height: 24px; padding: 0 10px; gap: 6px; border-radius: var(--radius-s);
+  background: transparent; box-shadow: none; color: var(--text-muted);
+  font-size: var(--font-ui-small); font-weight: var(--font-normal);
+}
+.cnc-providers button::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--cnc-hue); opacity: .45;
+}
+.cnc-providers button:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.cnc-providers button[aria-pressed="true"] {
+  background: var(--background-primary); color: var(--text-normal);
+  box-shadow: 0 0 0 1px var(--background-modifier-border), 0 1px 2px rgba(0, 0, 0, .06);
+  font-weight: var(--font-medium);
+}
+.cnc-providers button[aria-pressed="true"]::before { opacity: 1; }
+.cnc-providers button:disabled { cursor: default; }
+.cnc-tune { display: inline-flex; align-items: center; gap: 6px; }
+.cnc-tune .cnc-model { width: clamp(8em, 13vw, 15em); height: 26px; font-size: var(--font-ui-small); }
+.cnc-tune .dropdown { height: 26px; font-size: var(--font-ui-small); padding-block: 0; }
+.cnc-note { display: inline-flex; align-items: center; gap: var(--cnc-gap); margin-inline-start: auto; min-width: 0; }
+.cnc-note .cnc-note-pick {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 20em; height: 26px;
+  padding: 0 8px; background: transparent; box-shadow: none; color: var(--text-normal);
+}
+.cnc-note .cnc-note-pick:hover { background: var(--background-modifier-hover); }
+.cnc-note-pick .cnc-glyph { color: var(--text-muted); }
+.cnc-note-pick.is-empty { color: var(--text-faint); }
+.cnc-note-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cnc-switch { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); white-space: nowrap; }
+.cnc-switch > span { cursor: pointer; }
+.cnc-tools { display: inline-flex; gap: 2px; }
 
-/* 指示バー：コマンドパレットのように画面の上の方に出す */
-.modal.ncli-bar {
-  align-self: flex-start;
-  margin-top: 12vh;
-  width: min(720px, 92vw);
-  padding: var(--size-4-3);
+/* Conversation */
+.cnc-log { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px 6px; overscroll-behavior: contain; }
+.cnc-empty { height: 100%; display: grid; place-items: center; text-align: center; color: var(--text-faint); }
+.cnc-empty p { margin: 0; max-width: 46ch; line-height: 1.5; }
+.cnc-turn { max-width: 82ch; margin: 0 0 16px; }
+.cnc-turn-head {
+  display: flex; align-items: baseline; gap: 8px; min-height: 22px;
+  font-size: var(--font-ui-smaller); color: var(--text-faint);
 }
-.ncli-bar .modal-close-button { display: none; }
-.ncli-bar-input {
-  width: 100%;
-  resize: none;
-  font-size: var(--font-ui-medium);
-  font-family: var(--font-text);
+.cnc-who { font-weight: var(--font-semibold); color: var(--text-muted); }
+.is-reply .cnc-who { color: var(--cnc-hue); }
+.cnc-turn-tools { margin-inline-start: auto; opacity: 0; transition: opacity .12s; }
+.cnc-turn:hover .cnc-turn-tools, .cnc-turn:focus-within .cnc-turn-tools { opacity: 1; }
+.cnc-turn-tools .cnc-icon { width: 24px; height: 22px; padding: 0; }
+.cnc-body { user-select: text; overflow-wrap: anywhere; }
+.is-user .cnc-body {
+  display: inline-block; max-width: 100%; padding: 6px 11px; white-space: pre-wrap;
+  background: var(--background-secondary); border-radius: var(--radius-m);
+  font-size: var(--font-ui-medium); line-height: 1.5;
 }
-.ncli-bar-hint {
-  margin-top: var(--size-4-1);
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
+.is-reply .cnc-body {
+  font-family: var(--font-text); font-size: calc(var(--font-text-size, 16px) * .94);
+  line-height: var(--line-height-normal, 1.6); white-space: pre-wrap;
 }
-/* 過去出力ブロックの編集検知バッジ（4.4） */
-.ncli-tampered-badge {
-  display: inline-block;
-  margin-inline-start: var(--size-4-2);
-  padding: 1px var(--size-4-2);
-  font-size: var(--font-ui-smaller);
-  font-weight: var(--font-normal);
-  color: var(--text-warning);
-  border: 1px solid var(--text-warning);
-  border-radius: var(--radius-s);
-  vertical-align: middle;
+.is-reply .cnc-body.markdown-rendered { white-space: normal; }
+.is-reply .cnc-body > :first-child { margin-top: 0; }
+.is-reply .cnc-body > :last-child { margin-bottom: 0; }
+.is-system .cnc-body {
+  white-space: pre-wrap; font-family: var(--font-monospace); font-size: var(--font-ui-smaller);
+  color: var(--text-muted); padding-inline-start: 10px; border-inline-start: 2px solid var(--background-modifier-border);
 }
+.is-error .cnc-body { color: var(--text-error); font-family: var(--font-interface); font-size: var(--font-ui-small); }
+.cnc-body.is-pending { display: inline-flex; gap: 4px; padding: 6px 0; }
+.cnc-body.is-pending::before, .cnc-body.is-pending::after { content: ""; }
+.cnc-body.is-pending::before, .cnc-body.is-pending::after {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--cnc-hue);
+  animation: cnc-breathe 1.2s ease-in-out infinite;
+}
+.cnc-body.is-pending::after { animation-delay: .3s; }
+@keyframes cnc-breathe { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.cnc-retry { margin-top: 6px; }
 
-/* 閲覧表示（Reading View）内の実行中ウィジェット */
-.markdown-preview-view .callout[data-callout="ncli-out"] .ncli-run {
-  margin-top: var(--size-4-2);
-  background: var(--background-primary);
+/* Attachments */
+.cnc-files { display: flex; flex-wrap: wrap; gap: 6px; }
+.cnc-turn .cnc-files { margin-top: 6px; }
+.cnc-chip {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 22em; height: 24px;
+  padding: 0 4px 0 8px; border-radius: var(--radius-s);
+  background: var(--background-secondary); color: var(--text-muted); font-size: var(--font-ui-smaller);
 }
+.cnc-turn .cnc-chip { padding-inline-end: 8px; }
+.cnc-chip-name { color: var(--text-normal); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cnc-chip-size { color: var(--text-faint); }
+.cnc-chip .cnc-chip-remove { width: 18px; height: 18px; padding: 0; }
+.cnc-chip .cnc-chip-remove svg { width: 12px; height: 12px; }
 
-/* 入力ブロックの中の [[ ]]（コードブロックの中なので、Obsidian はリンクとして扱わない） */
-.ncli-input-link {
-  color: var(--link-color);
-  text-decoration: underline;
+/* Composer */
+.cnc-composer { position: relative; padding: 6px 12px 10px; }
+.cnc-box {
+  display: flex; flex-direction: column; gap: 6px; padding: 4px;
+  background: var(--background-primary); border: 1px solid var(--background-modifier-border);
+  border-radius: 20px; transition: border-color .12s, box-shadow .12s;
 }
-.ncli-input-link.is-unresolved {
-  color: var(--link-unresolved-color);
-  opacity: var(--link-unresolved-opacity);
-  text-decoration-style: dotted;
+.cnc-box:has(.cnc-files) { padding-top: 8px; }
+.cnc-box > .cnc-files { padding: 0 8px; }
+.cnc-box:focus-within {
+  border-color: var(--cnc-frame);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cnc-frame) 22%, transparent);
 }
-a.ncli-input-link { cursor: var(--cursor-link); }
-
-/* 対話画面（Claude Code 自身の画面を xterm.js で描く） */
-.ncli-term {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-  height: 100%;
+.cnc-dock.is-dropping .cnc-box { border-style: dashed; border-color: var(--cnc-frame); background: color-mix(in srgb, var(--cnc-frame) 8%, var(--background-primary)); }
+.cnc-line { display: flex; align-items: flex-end; gap: 2px; }
+.cnc-line textarea {
+  flex: 1; min-width: 0; min-height: 30px; resize: none; padding: 6px 6px;
+  border: 0; background: transparent; box-shadow: none;
+  font-family: var(--font-interface); font-size: var(--font-ui-medium); line-height: 1.4;
 }
-.ncli-term-host {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: var(--size-4-1) var(--size-4-2);
-  background: var(--background-primary);
+.cnc-line textarea:focus, .cnc-line textarea:focus-visible { box-shadow: none; border: 0; }
+.cnc-icon { width: 30px; height: 30px; flex: none; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.cnc-icon svg { width: 17px; height: 17px; }
+.cnc-line .cnc-send { background: var(--cnc-hue); color: #fff; }
+.cnc-line .cnc-send:hover { background: var(--cnc-hue); filter: brightness(1.08); color: #fff; }
+.cnc-line .cnc-send:disabled { opacity: .4; }
+.cnc-mic[data-phase="recording"] { color: var(--text-error); background: color-mix(in srgb, var(--text-error) 12%, transparent); animation: cnc-breathe 1.6s ease-in-out infinite; }
+.cnc-mic[data-phase="waiting"] svg, .cnc-mic[data-phase="processing"] svg { animation: cnc-spin 1s linear infinite; }
+@keyframes cnc-spin { to { transform: rotate(360deg); } }
+
+/* Command menu */
+.cnc-menu {
+  position: absolute; left: 12px; right: 12px; bottom: calc(100% - 2px); z-index: 2;
+  max-height: min(36vh, 260px); overflow: auto; padding: 4px;
+  background: var(--background-primary); border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m); box-shadow: var(--shadow-l);
 }
-.ncli-term-host .xterm { height: 100%; }
-.ncli-term-host .xterm .xterm-viewport { background-color: transparent; }
-.ncli-term-bar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--size-4-2);
-  padding: var(--size-4-1) var(--size-4-3);
-  border-top: 1px solid var(--background-modifier-border);
-  font-size: var(--font-ui-small);
-  color: var(--text-muted);
+.cnc-menu:empty { display: none; }
+.cnc-menu .cnc-option {
+  display: flex; align-items: baseline; gap: 14px; width: 100%; height: auto; padding: 5px 8px;
+  justify-content: flex-start; text-align: start; white-space: normal;
+  background: transparent; box-shadow: none; border-radius: var(--radius-s); font-size: var(--font-ui-small);
 }
-.ncli-term-msg { white-space: pre-wrap; unicode-bidi: plaintext; }
+.cnc-menu .cnc-option:hover, .cnc-menu .cnc-option:focus-visible { background: var(--background-modifier-hover); box-shadow: none; outline: none; }
+.cnc-menu .cnc-option:focus-visible { box-shadow: inset 2px 0 0 var(--cnc-hue); }
+.cnc-option code { flex: none; min-width: 13em; font-family: var(--font-monospace); color: var(--text-normal); background: none; padding: 0; }
+.cnc-option span { color: var(--text-muted); }
 
-/* ショートカットの一覧 */
-.ncli-help-table { width: 100%; border-collapse: collapse; font-size: var(--font-ui-small); }
-.ncli-help-table td { padding: var(--size-2-2) var(--size-4-2); vertical-align: top; border-top: 1px solid var(--background-modifier-border); }
-.ncli-help-keys { font-family: var(--font-monospace); white-space: nowrap; }
-.ncli-help-screen td { color: var(--text-muted); }
-.ncli-model-input { width: 100%; }
+/* Status bar and approval dialog */
+.cnc-tab { display: inline-flex; align-items: center; gap: 5px; }
+.cnc-tab.is-active { color: var(--text-normal); }
+.cnc-details { max-height: 48vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-family: var(--font-monospace); font-size: var(--font-ui-smaller); }
+/* Approval dialog: the checkbox and the two buttons form one group, buttons directly below. */
+.cnc-remember { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+.cnc-actions { display: flex; justify-content: flex-start; gap: 8px; margin-top: 8px; }
 
-/* ---- xterm.js (MIT License, see NOTICE): css/xterm.css ---- */
-/**
- * Copyright (c) 2014 The xterm.js authors. All rights reserved.
- * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)
- * https://github.com/chjj/term.js
- * @license MIT
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
- *
- * Originally forked from (with the author's permission):
- *   Fabrice Bellard's javascript vt100 for jslinux:
- *   http://bellard.org/jslinux/
- *   Copyright (c) 2011 Fabrice Bellard
- *   The original design remains. The terminal itself
- *   has been extended to include xterm CSI codes, among
- *   other features.
- */
-
-/**
- *  Default styles for xterm.js
- */
-
-.xterm {
-    cursor: text;
-    position: relative;
-    user-select: none;
-    -ms-user-select: none;
-    -webkit-user-select: none;
+@media (max-width: 760px) {
+  .cnc-note { margin-inline-start: 0; }
+  .cnc-menu .cnc-option { flex-direction: column; gap: 2px; }
+  .cnc-option code { min-width: 0; }
 }
-
-.xterm.focus,
-.xterm:focus {
-    outline: none;
-}
-
-.xterm .xterm-helpers {
-    position: absolute;
-    top: 0;
-    /**
-     * The z-index of the helpers must be higher than the canvases in order for
-     * IMEs to appear on top.
-     */
-    z-index: 5;
-}
-
-.xterm .xterm-helper-textarea {
-    padding: 0;
-    border: 0;
-    margin: 0;
-    /* Move textarea out of the screen to the far left, so that the cursor is not visible */
-    position: absolute;
-    opacity: 0;
-    left: -9999em;
-    top: 0;
-    width: 0;
-    height: 0;
-    z-index: -5;
-    /** Prevent wrapping so the IME appears against the textarea at the correct position */
-    white-space: nowrap;
-    overflow: hidden;
-    resize: none;
-}
-
-.xterm .composition-view {
-    /* TODO: Composition position got messed up somewhere */
-    background: #000;
-    color: #FFF;
-    display: none;
-    position: absolute;
-    white-space: nowrap;
-    z-index: 1;
-}
-
-.xterm .composition-view.active {
-    display: block;
-}
-
-.xterm .xterm-viewport {
-    /* On OS X this is required in order for the scroll bar to appear fully opaque */
-    background-color: #000;
-    overflow-y: scroll;
-    cursor: default;
-    position: absolute;
-    right: 0;
-    left: 0;
-    top: 0;
-    bottom: 0;
-}
-
-.xterm .xterm-screen {
-    position: relative;
-}
-
-.xterm .xterm-screen canvas {
-    position: absolute;
-    left: 0;
-    top: 0;
-}
-
-.xterm-char-measure-element {
-    display: inline-block;
-    visibility: hidden;
-    position: absolute;
-    top: 0;
-    left: -9999em;
-    line-height: normal;
-}
-
-.xterm.enable-mouse-events {
-    /* When mouse events are enabled (eg. tmux), revert to the standard pointer cursor */
-    cursor: default;
-}
-
-.xterm.xterm-cursor-pointer,
-.xterm .xterm-cursor-pointer {
-    cursor: pointer;
-}
-
-.xterm.column-select.focus {
-    /* Column selection mode */
-    cursor: crosshair;
-}
-
-.xterm .xterm-accessibility:not(.debug),
-.xterm .xterm-message {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    right: 0;
-    z-index: 10;
-    color: transparent;
-    pointer-events: none;
-}
-
-.xterm .xterm-accessibility-tree:not(.debug) *::selection {
-  color: transparent;
-}
-
-.xterm .xterm-accessibility-tree {
-  font-family: monospace;
-  user-select: text;
-  white-space: pre;
-}
-
-.xterm .xterm-accessibility-tree > div {
-  transform-origin: left;
-  width: fit-content;
-}
-
-.xterm .live-region {
-    position: absolute;
-    left: -9999px;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-}
-
-/* Claude Note CLI: "!important" removed, the selector made more specific instead (xterm.js dims with a
- * colour in the generated class, not with opacity, so this only guards against an opacity from elsewhere) */
-.xterm .xterm-dim {
-    /* Dim should not apply to background, so the opacity of the foreground color is applied
-     * explicitly in the generated class and reset to 1 here */
-    opacity: 1;
-}
-
-.xterm-underline-1 { text-decoration: underline; }
-.xterm-underline-2 { text-decoration: double underline; }
-.xterm-underline-3 { text-decoration: wavy underline; }
-.xterm-underline-4 { text-decoration: dotted underline; }
-.xterm-underline-5 { text-decoration: dashed underline; }
-
-.xterm-overline {
-    text-decoration: overline;
-}
-
-.xterm-overline.xterm-underline-1 { text-decoration: overline underline; }
-.xterm-overline.xterm-underline-2 { text-decoration: overline double underline; }
-.xterm-overline.xterm-underline-3 { text-decoration: overline wavy underline; }
-.xterm-overline.xterm-underline-4 { text-decoration: overline dotted underline; }
-.xterm-overline.xterm-underline-5 { text-decoration: overline dashed underline; }
-
-.xterm-strikethrough {
-    text-decoration: line-through;
-}
-
-.xterm-screen .xterm-decoration-container .xterm-decoration {
-	z-index: 6;
-	position: absolute;
-}
-
-.xterm-screen .xterm-decoration-container .xterm-decoration.xterm-decoration-top-layer {
-	z-index: 7;
-}
-
-.xterm-decoration-overview-ruler {
-    z-index: 8;
-    position: absolute;
-    top: 0;
-    right: 0;
-    pointer-events: none;
-}
-
-.xterm-decoration-top {
-    z-index: 2;
-    position: relative;
-}
-
-
-
-/* Derived from vs/base/browser/ui/scrollbar/media/scrollbar.css */
-
-/* xterm.js customization: Override xterm's cursor style */
-.xterm .xterm-scrollable-element > .scrollbar {
-    cursor: default;
-}
-
-/* Arrows */
-.xterm .xterm-scrollable-element > .scrollbar > .scra {
-	cursor: pointer;
-	font-size: 11px;
-}
-
-.xterm .xterm-scrollable-element > .visible {
-	opacity: 1;
-
-	/* Background rule added for IE9 - to allow clicks on dom node */
-	background:rgba(0,0,0,0);
-
-	transition: opacity 100ms linear;
-	/* In front of peek view */
-	z-index: 11;
-}
-.xterm .xterm-scrollable-element > .invisible {
-	opacity: 0;
-	pointer-events: none;
-}
-.xterm .xterm-scrollable-element > .invisible.fade {
-	transition: opacity 800ms linear;
-}
-
-/* Scrollable Content Inset Shadow */
-.xterm .xterm-scrollable-element > .shadow {
-	position: absolute;
-	display: none;
-}
-.xterm .xterm-scrollable-element > .shadow.top {
-	display: block;
-	top: 0;
-	left: 3px;
-	height: 3px;
-	width: 100%;
-	box-shadow: var(--vscode-scrollbar-shadow, #000) 0 6px 6px -6px inset;
-}
-.xterm .xterm-scrollable-element > .shadow.left {
-	display: block;
-	top: 3px;
-	left: 0;
-	height: 100%;
-	width: 3px;
-	box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;
-}
-.xterm .xterm-scrollable-element > .shadow.top-left-corner {
-	display: block;
-	top: 0;
-	left: 0;
-	height: 3px;
-	width: 3px;
-}
-.xterm .xterm-scrollable-element > .shadow.top.left {
-	box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;
+@media (prefers-reduced-motion: reduce) {
+  .cnc-body.is-pending::before, .cnc-body.is-pending::after, .cnc-mic[data-phase] , .cnc-mic svg { animation: none !important; }
 }
