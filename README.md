@@ -1,4 +1,4 @@
-# Claude Note CLI 1.2.0
+# Claude Note CLI 1.2.1
 
 Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the Obsidian window, attach files, and write the conversation into your Markdown notes.
 
@@ -11,7 +11,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Claude-Note-CLI-1.2.0.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.2.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Claude-Note-CLI-1.2.1.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.2.1), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Claude Note CLI under **Community plugins**.
 4. Open a Markdown note, click the tab at the bottom, and choose a provider.
 
@@ -50,13 +50,13 @@ Use the **+** on the left of the input field to attach one or more files. You ca
 
 `/` and `--` show all suggestions for the current provider; `claude` and `codex` show them for the named provider. Typing just the first two or more letters, such as `cl` or `co`, shows commands that start with `claude` or `codex`. If you type a provider name followed by a slash command, such as `claude /compact`, the panel switches to that provider and sends it. The suggestion list scrolls; use the Down arrow to choose a suggestion and Enter to confirm.
 
-The panel's own commands are `/new`, `/help`, `/note`, `/model`, `/effort`, `/history on|off` and `/timestamps on|off`. `/new` resets the current panel conversation. The **New chat** button (a speech bubble with a plus sign) at the top right of the panel does the same. The slash commands Claude Code exposes are fetched from the CLI. Codex's `/review` and `/compact` call their dedicated APIs. Launch options and subcommands of both CLIs, and items that need Codex's own screens, are also shown as reference suggestions. Each suggestion has a short description. Choosing a launch option or a reference item for Codex's own screens shows its details in the panel.
+The panel's own commands are `/new`, `/help`, `/note`, `/model`, `/effort`, `/history on|off`, `/timestamps on|off` and `/voice`. `/new` resets the current panel conversation. The **New chat** button (a speech bubble with a plus sign) at the top right of the panel does the same. The slash commands Claude Code exposes are fetched from the CLI. Codex's `/review` and `/compact` call their dedicated APIs. Launch options and subcommands of both CLIs, and items that need Codex's own screens, are also shown as reference suggestions. Each suggestion has a short description. Choosing a launch option or a reference item for Codex's own screens shows its details in the panel.
 
 When a CLI asks for confirmation, the panel shows the operation, **Allow**, **Deny** and **Always allow matching requests**. Remembered approvals are limited to this vault and provider, and are matched on the request as well as the tool name. If the CLI does not provide the details needed to identify a request, you are asked each time. **Forget approvals** in the settings clears all remembered approvals.
 
 ## Voice input
 
-**On a Mac, the default is "macOS · Apple Speech".** Press the microphone icon on the right of the input field, allow microphone access, and speak. While recording, the icon becomes a red stop button; press it to start transcription, and the result is placed in the input field. Check it and send. Recordings are up to 60 seconds. Setting **Speech language** to, for example, `ja-JP` recognizes Japanese regardless of Obsidian's display language.
+**On a Mac, the default is "macOS · Apple Speech".** Press the microphone icon on the right of the input field, allow microphone access, and speak. While recording, the icon becomes a red stop button; press it to start transcription, and the result is placed in the input field. Check it and send. Recordings are up to 60 seconds. Typing `/voice` in the input field and sending it also starts recording, like the microphone icon. Send `/voice` again, or press the stop button, to stop and transcribe. Setting **Speech language** to, for example, `ja-JP` recognizes Japanese regardless of Obsidian's display language.
 
 - **On Apple silicon with macOS 26 or later**, SpeechAnalyzer and SpeechTranscriber are used, and the required language model is downloaded from Apple the first time. The first transcription may take a while. Audio is processed on the device.
 - **On other supported Macs**, and for languages the method above can't handle, Apple's earlier on-device speech recognition is tried. Allow speech recognition for "Claude Note CLI Speech". The Mac needs dictation data for the language; some languages are not supported on the device.

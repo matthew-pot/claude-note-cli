@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.2.0';
+const VERSION='1.2.1';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 function fileList(files){return files.length?'\n\nAttached files (saved in the vault):\n'+files.map(f=>'- '+f.path).join('\n'):'';}
@@ -993,7 +993,7 @@ const APP='Claude Note CLI';
 const names={claude:'Claude Code',codex:'Codex',openrouter:'OpenRouter'};
 const defaults={provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login'};
 const efforts={claude:['low','medium','high','xhigh','max'],codex:['minimal','low','medium','high','xhigh'],openrouter:['minimal','low','medium','high','xhigh']};
-const options={claude:['sonnet','opus','haiku'],codex:[],openrouter:['openrouter/auto','openrouter/free']};
+const options={claude:['fable','opus','sonnet','haiku'],codex:[],openrouter:['openrouter/auto','openrouter/free']};
 const MAX_FILE=20000000;
 
 // Strings added in 1.1. Settings-only entries fall back to English.
@@ -1121,7 +1121,7 @@ class Preferences extends PluginSettingTab{
   }
 }
 const specs=[
-  ['/help','help'],['/new','fresh'],['/model','model'],['--model','model'],['/effort','effort'],['--effort','effort'],['/note','note'],['/history','history'],['/timestamps','time'],['/provider','provider']
+  ['/help','help'],['/new','fresh'],['/model','model'],['--model','model'],['/effort','effort'],['--effort','effort'],['/note','note'],['/history','history'],['/timestamps','time'],['/provider','provider'],['/voice','voice']
 ];
 class ClaudeNoteCli extends Plugin{
   async onload(){
@@ -1199,7 +1199,10 @@ class ClaudeNoteCli extends Plugin{
     const list=el(tune,'datalist');list.id='cnc-model-list';
     for(const value of new Set([...(this.modelChoices?.[p]||options[p]),s.models[p]].filter(Boolean)))el(list,'option').value=value;
     model.onchange=()=>{s.models[p]=model.value.trim();this.save();};
-    model.onfocus=()=>this.discover(p,list);
+    // A datalist only offers entries matching the box's text, so "opus" in the box hid every other model.
+    // Empty the box while it has focus (the current value stays visible as the placeholder) to list them all.
+    model.onfocus=()=>{model.placeholder=s.models[p]||t('model')+': '+t('auto');model.value='';this.discover(p,list);};
+    model.onblur=()=>{model.value=s.models[p]||'';model.placeholder=t('model')+': '+t('auto');};
     this.effortBox=select(tune,t('effort'),[['',t('effort')+': '+t('auto')],...efforts[p].map(x=>[x,x])],s.efforts[p]||'',v=>{s.efforts[p]=v;this.save();});
 
     const note=el(bar,'div',null,'cnc-note');
@@ -1314,7 +1317,7 @@ class ClaudeNoteCli extends Plugin{
       b.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();(e.key==='ArrowDown'?b.nextElementSibling:b.previousElementSibling||this.input)?.focus();}if(e.key==='Escape'){this.menu.replaceChildren();this.input.focus();}};
     }
   }
-  description(k){return ['help','fresh'].includes(k)?this.t(k):this.labels[k];}
+  description(k){return k==='voice'?this.t('mic'):['help','fresh'].includes(k)?this.t(k):this.labels[k];}
   refreshCatalog(provider){
     if(!names[provider]||provider==='openrouter')return;
     this.checkedCatalog??=new Set();
@@ -1332,16 +1335,23 @@ class ClaudeNoteCli extends Plugin{
       wire({provider,binary:this.s.claude,env:launch,cwd:this.app.vault.adapter.getBasePath(),signal:ctrl.signal,t:this.t},['-p','--verbose','--input-format','stream-json','--output-format','stream-json'],(m,api)=>{
         if(m.type==='control_response' && m.response.request_id==='commands'){
           const data=m.response.response;
-          api.ok((data?.commands||[]).map(x=>({name:x.name,description:x.description})));
+          api.ok({commands:(data?.commands||[]).map(x=>({name:x.name,description:x.description})),models:(data?.models||[]).map(x=>x.value).filter(v=>v && v!=='default')});
         }
-      },api=>api.write({type:'control_request',request_id:'commands',request:{subtype:'initialize'}})).then(values=>{
-        if(values.length)this.claudeSlash=values;
+      },api=>api.write({type:'control_request',request_id:'commands',request:{subtype:'initialize'}})).then(({commands,models})=>{
+        if(commands.length)this.claudeSlash=commands;
+        // The models this Claude Code account can use (e.g. fable, opus, sonnet, haiku and dated versions).
+        if(models.length){
+          this.modelChoices={...this.modelChoices,claude:models};
+          const list=this.modelBox?.list;
+          if(list && this.s.provider==='claude'){list.replaceChildren();for(const value of new Set([...models,this.s.models.claude].filter(Boolean)))el(list,'option').value=value;}
+        }
         if(!this.dead && this.visible)this.showMenu();
       }).catch(()=>{}).finally(()=>clearTimeout(timer));
     }
   }
   async discover(p,list){
-    if(this.modelChoices?.[p] || p==='claude'||this.discovering)return;
+    if(p==='claude'){this.refreshCatalog('claude');return;}
+    if(this.modelChoices?.[p]||this.discovering)return;
     this.discovering=true;const ctrl=new AbortController();this.discovery=ctrl;const timeout=setTimeout(()=>ctrl.abort(),7000);
     try{
       let choices;
@@ -1378,6 +1388,8 @@ class ClaudeNoteCli extends Plugin{
     this.save();this.paint();
     if(key==='note')new NotePicker(this).open();
     if(!arg)({model:this.modelBox,effort:this.effortBox,provider:this.providerBox})[key]?.focus();
+    // /voice works like the microphone button: start, then /voice again (or the button) to stop and transcribe.
+    if(key==='voice')this.voice();
     return true;
   }
   queueApproval(...args){
@@ -1436,7 +1448,7 @@ class ClaudeNoteCli extends Plugin{
   }
   async submit(){
     let text=this.input.value.trim();
-    if((!text && !this.files.length)||this.controller||this.voiceAbort)return;
+    if((!text && !this.files.length)||this.controller||(this.voiceAbort && !/^\/voice$/i.test(text)))return;
     if(text && !this.files.length){
       if(this.command(text))return;
       const split=splitProvider(text);
