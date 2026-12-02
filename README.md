@@ -1,4 +1,4 @@
-# Claude Note CLI 1.3.1
+# Claude Note CLI 1.4.0
 
 Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the Obsidian window, attach files, and write the conversation into your Markdown notes.
 
@@ -11,7 +11,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Claude-Note-CLI-1.3.1.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.3.1), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Claude-Note-CLI-1.4.0.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.4.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Claude Note CLI under **Community plugins**.
 4. Open a Markdown note, click the tab at the bottom, and choose a provider.
 
@@ -34,7 +34,7 @@ Press Enter to send and Shift+Enter for a new line. Confirming a Japanese (or ot
 
 **Write to note** is on by default. Click the note name at the top of the panel to search for and choose any Markdown note in the vault. If you open another note while waiting for an answer, the plugin still writes to the note chosen when you sent. The question is added to the end of the note when you send, and the answer is added right after that question when it is complete. In a note that is open in the editor, text is inserted through the editor and saved. So that the insertion point is not lost while you edit during a wait, a hidden marker comment is added to the Markdown. If you stop or a connection error occurs, the question already sent stays in the note. If writing fails, use **Retry saving** in the panel.
 
-`-----` is placed before each question, and `=====` before and after each answer. The time shown is the local time on your computer when the answer finished. By default each answer shows its date and time, both in the panel and in the note; turn this off with **Answer timestamps** in the settings. With English (GB), dates are day/month/year and times use the 24-hour clock.
+`-----` is placed before each question, and `=====` before and after each answer. The time shown is the local time on your computer when the answer finished, followed by its time zone, for example (JST). By default each answer shows its date and time, both in the panel and in the note; turn this off with **Answer timestamps** in the settings. With English (GB), dates are day/month/year and times use the 24-hour clock.
 
 The conversation in the panel is kept per note and per provider, and is cleared when the plugin restarts. With **Write to note** off, nothing is written to the Markdown. Claude Code and Codex save their sessions according to each CLI's own settings.
 
@@ -52,7 +52,7 @@ Use the **+** on the left of the input field to attach one or more files. You ca
 
 The panel's own commands are `/new`, `/help`, `/note`, `/model`, `/effort`, `/history on|off`, `/timestamps on|off` and `/voice`. `/new` resets the current panel conversation. The **New chat** button (a speech bubble with a plus sign) at the top right of the panel does the same. The slash commands Claude Code exposes are fetched from the CLI. Codex's `/review` and `/compact` call their dedicated APIs. Launch options and subcommands of both CLIs, and items that need Codex's own screens, are also shown as reference suggestions. Each suggestion has a short description. Choosing a launch option or a reference item for Codex's own screens shows its details in the panel.
 
-When a CLI asks for confirmation, the panel shows the operation, **Allow**, **Deny** and **Always allow matching requests**. Remembered approvals are limited to this vault and provider, and are matched on the request as well as the tool name. If the CLI does not provide the details needed to identify a request, you are asked each time. **Forget approvals** in the settings clears all remembered approvals.
+When a CLI asks for confirmation, the panel shows the operation and three buttons: **Deny**, **Always allow** and **Allow**. **Always allow** is coloured as a warning, because matching requests then run without asking. Remembered approvals are limited to this vault and provider, and are matched on the request as well as the tool name. If the CLI does not provide the details needed to identify a request, you are asked each time. **Forget approvals** in the settings clears all remembered approvals.
 
 ## Folders AI cannot access
 
@@ -60,7 +60,7 @@ Under **Folders AI cannot access** in the settings, add the vault folders that C
 
 - **Claude Code** gets deny rules for reading and editing files in those folders. On macOS and Linux, its commands run in Claude Code's sandbox, which cannot read or write those folders, and commands cannot ask to leave the sandbox. If the sandbox cannot start (on Linux it needs `bubblewrap`), Claude Code reports an error instead of running commands unprotected. On Windows, where that sandbox is not available, Claude Code's command tools (Bash and PowerShell) are turned off while folders are listed.
 - **Codex** runs with a permission profile like `workspace-write` in which those folders have no access. This needs a Codex version with permission profiles (tested with 0.172).
-- In both, a request for approval that names one of the folders is refused without asking, even if you chose **Always allow matching requests** for it before, and a notice says which folder caused it.
+- In both, a request for approval that names one of the folders is refused without asking, even if you chose **Always allow** for it before, and a notice says which folder caused it.
 - **OpenRouter** cannot open files in the vault; it receives only what you type and the files you attach.
 
 The folders are hidden from the AI, not encrypted: a note you write the conversation to, or a file you attach yourself, is still sent.

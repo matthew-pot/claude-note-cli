@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.3.1';
+const VERSION='1.4.0';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -384,20 +384,20 @@ async function router(ctx){
 
 const ids='panel provider model effort auto history time note none send stop mic submit user allow deny always reset done stopped empty key cli voiceModel settings help fresh choose on off retry'.split(' ');
 const words={
-en:'Terminal|Provider|Model|Thinking effort|Automatic|Write to note|Answer timestamps|Note|No note|Send|Stop|Dictate|Type a message…|You|Allow|Deny|Always allow matching requests|Forget approvals|Done|Stopped|No answer received|OpenRouter API key|CLI executable|Whisper model (.bin)|Settings|Show commands.|Start a new conversation.|Choose a value.|On|Off|Retry saving',
-ja:'ターミナル|接続先|モデル|思考量|自動|ノートに書く|回答の日時|ノート|ノート未選択|送信|停止|音声入力|メッセージを入力…|あなた|許可|拒否|同種の操作は常に許可する|記憶した許可を消去|完了|停止しました|回答を受信できませんでした|OpenRouter APIキー|CLI実行ファイル|Whisperモデル（.bin）|設定|コマンド一覧を表示します。|新しい会話を始めます。|値を選択します。|オン|オフ|保存を再試行',
-de:'Terminal|Anbieter|Modell|Denkaufwand|Automatisch|In Notiz schreiben|Zeitstempel|Notiz|Keine Notiz|Senden|Stoppen|Diktieren|Nachricht eingeben…|Sie|Erlauben|Ablehnen|Gleiche Anfragen immer erlauben|Freigaben löschen|Fertig|Gestoppt|Keine Antwort erhalten|OpenRouter-API-Schlüssel|CLI-Programm|Whisper-Modell (.bin)|Einstellungen|Befehle anzeigen.|Neues Gespräch beginnen.|Wert auswählen.|Ein|Aus|Speichern wiederholen',
-es:'Terminal|Proveedor|Modelo|Esfuerzo de razonamiento|Automático|Escribir en la nota|Fecha y hora|Nota|Sin nota|Enviar|Detener|Dictar|Escribe un mensaje…|Tú|Permitir|Denegar|Permitir siempre solicitudes iguales|Borrar permisos|Listo|Detenido|Sin respuesta|Clave API de OpenRouter|Ejecutable CLI|Modelo Whisper (.bin)|Ajustes|Muestra los comandos.|Inicia una conversación.|Elige un valor.|Sí|No|Reintentar guardado',
-fr:'Terminal|Fournisseur|Modèle|Effort de réflexion|Automatique|Écrire dans la note|Horodatage|Note|Aucune note|Envoyer|Arrêter|Dicter|Saisir un message…|Vous|Autoriser|Refuser|Toujours autoriser les demandes similaires|Effacer les autorisations|Terminé|Arrêté|Aucune réponse reçue|Clé API OpenRouter|Exécutable CLI|Modèle Whisper (.bin)|Paramètres|Afficher les commandes.|Commencer une conversation.|Choisir une valeur.|Activé|Désactivé|Réessayer la sauvegarde',
-id:'Terminal|Penyedia|Model|Upaya penalaran|Otomatis|Tulis ke catatan|Waktu jawaban|Catatan|Tanpa catatan|Kirim|Hentikan|Dikte|Ketik pesan…|Anda|Izinkan|Tolak|Selalu izinkan permintaan serupa|Hapus izin|Selesai|Dihentikan|Tidak ada jawaban|Kunci API OpenRouter|Program CLI|Model Whisper (.bin)|Pengaturan|Tampilkan perintah.|Mulai percakapan baru.|Pilih nilai.|Aktif|Nonaktif|Coba simpan lagi',
-it:'Terminale|Fornitore|Modello|Sforzo di ragionamento|Automatico|Scrivi nella nota|Data e ora|Nota|Nessuna nota|Invia|Ferma|Detta|Scrivi un messaggio…|Tu|Consenti|Nega|Consenti sempre richieste analoghe|Cancella autorizzazioni|Fatto|Interrotto|Nessuna risposta|Chiave API OpenRouter|Eseguibile CLI|Modello Whisper (.bin)|Impostazioni|Mostra i comandi.|Avvia una conversazione.|Scegli un valore.|Sì|No|Riprova a salvare',
-ko:'터미널|제공자|모델|추론 강도|자동|노트에 쓰기|응답 날짜 및 시간|노트|노트 없음|전송|중지|음성 입력|메시지 입력…|사용자|허용|거부|같은 유형의 요청 항상 허용|저장된 권한 지우기|완료|중지됨|응답이 없습니다|OpenRouter API 키|CLI 실행 파일|Whisper 모델 (.bin)|설정|명령 목록을 표시합니다.|새 대화를 시작합니다.|값을 선택합니다.|켜기|끄기|저장 다시 시도',
-'pt-BR':'Terminal|Provedor|Modelo|Esforço de raciocínio|Automático|Escrever na nota|Data e hora da resposta|Nota|Sem nota|Enviar|Parar|Ditar|Digite uma mensagem…|Você|Permitir|Negar|Sempre permitir pedidos equivalentes|Limpar permissões|Concluído|Interrompido|Nenhuma resposta|Chave de API do OpenRouter|Executável da CLI|Modelo Whisper (.bin)|Configurações|Mostra os comandos.|Inicia uma conversa.|Escolha um valor.|Ligado|Desligado|Tentar salvar novamente',
-tr:'Terminal|Sağlayıcı|Model|Akıl yürütme düzeyi|Otomatik|Nota yaz|Yanıt zamanı|Not|Not yok|Gönder|Durdur|Dikte|İleti yazın…|Siz|İzin ver|Reddet|Benzer isteklere her zaman izin ver|İzinleri temizle|Tamam|Durduruldu|Yanıt alınamadı|OpenRouter API anahtarı|CLI yürütülebilir dosyası|Whisper modeli (.bin)|Ayarlar|Komutları gösterir.|Yeni konuşma başlatır.|Bir değer seçin.|Açık|Kapalı|Kaydetmeyi yeniden dene',
-uk:'Термінал|Постачальник|Модель|Глибина міркування|Автоматично|Писати в нотатку|Час відповіді|Нотатка|Нотатку не вибрано|Надіслати|Зупинити|Диктувати|Введіть повідомлення…|Ви|Дозволити|Відхилити|Завжди дозволяти подібні запити|Очистити дозволи|Готово|Зупинено|Відповідь не отримано|Ключ API OpenRouter|Виконуваний файл CLI|Модель Whisper (.bin)|Налаштування|Показати команди.|Почати нову розмову.|Вибрати значення.|Увімк.|Вимк.|Повторити збереження',
-vi:'Thiết bị đầu cuối|Nhà cung cấp|Mô hình|Mức suy luận|Tự động|Viết vào ghi chú|Thời gian trả lời|Ghi chú|Chưa chọn ghi chú|Gửi|Dừng|Nhập bằng giọng nói|Nhập tin nhắn…|Bạn|Cho phép|Từ chối|Luôn cho phép yêu cầu tương tự|Xóa quyền đã lưu|Xong|Đã dừng|Không nhận được câu trả lời|Khóa API OpenRouter|Tệp thực thi CLI|Mô hình Whisper (.bin)|Cài đặt|Hiển thị lệnh.|Bắt đầu hội thoại mới.|Chọn một giá trị.|Bật|Tắt|Thử lưu lại',
-'zh-CN':'终端|服务商|模型|推理强度|自动|写入笔记|回答时间|笔记|未选择笔记|发送|停止|语音输入|输入消息…|你|允许|拒绝|总是允许同类请求|清除已存许可|完成|已停止|未收到回答|OpenRouter API 密钥|CLI 可执行文件|Whisper 模型 (.bin)|设置|显示命令。|开始新对话。|选择一个值。|开|关|重试保存',
-'zh-TW':'終端機|服務商|模型|推理強度|自動|寫入筆記|回答時間|筆記|未選擇筆記|傳送|停止|語音輸入|輸入訊息…|你|允許|拒絕|一律允許同類請求|清除已存許可|完成|已停止|未收到回答|OpenRouter API 金鑰|CLI 執行檔|Whisper 模型 (.bin)|設定|顯示指令。|開始新對話。|選擇一個值。|開|關|重試儲存'
+en:'Terminal|Provider|Model|Thinking effort|Automatic|Write to note|Answer timestamps|Note|No note|Send|Stop|Dictate|Type a message…|You|Allow|Deny|Always allow|Forget approvals|Done|Stopped|No answer received|OpenRouter API key|CLI executable|Whisper model (.bin)|Settings|Show commands.|Start a new conversation.|Choose a value.|On|Off|Retry saving',
+ja:'ターミナル|接続先|モデル|思考量|自動|ノートに書く|回答の日時|ノート|ノート未選択|送信|停止|音声入力|メッセージを入力…|あなた|許可|拒否|常に許可|記憶した許可を消去|完了|停止しました|回答を受信できませんでした|OpenRouter APIキー|CLI実行ファイル|Whisperモデル（.bin）|設定|コマンド一覧を表示します。|新しい会話を始めます。|値を選択します。|オン|オフ|保存を再試行',
+de:'Terminal|Anbieter|Modell|Denkaufwand|Automatisch|In Notiz schreiben|Zeitstempel|Notiz|Keine Notiz|Senden|Stoppen|Diktieren|Nachricht eingeben…|Sie|Erlauben|Ablehnen|Immer erlauben|Freigaben löschen|Fertig|Gestoppt|Keine Antwort erhalten|OpenRouter-API-Schlüssel|CLI-Programm|Whisper-Modell (.bin)|Einstellungen|Befehle anzeigen.|Neues Gespräch beginnen.|Wert auswählen.|Ein|Aus|Speichern wiederholen',
+es:'Terminal|Proveedor|Modelo|Esfuerzo de razonamiento|Automático|Escribir en la nota|Fecha y hora|Nota|Sin nota|Enviar|Detener|Dictar|Escribe un mensaje…|Tú|Permitir|Denegar|Permitir siempre|Borrar permisos|Listo|Detenido|Sin respuesta|Clave API de OpenRouter|Ejecutable CLI|Modelo Whisper (.bin)|Ajustes|Muestra los comandos.|Inicia una conversación.|Elige un valor.|Sí|No|Reintentar guardado',
+fr:'Terminal|Fournisseur|Modèle|Effort de réflexion|Automatique|Écrire dans la note|Horodatage|Note|Aucune note|Envoyer|Arrêter|Dicter|Saisir un message…|Vous|Autoriser|Refuser|Toujours autoriser|Effacer les autorisations|Terminé|Arrêté|Aucune réponse reçue|Clé API OpenRouter|Exécutable CLI|Modèle Whisper (.bin)|Paramètres|Afficher les commandes.|Commencer une conversation.|Choisir une valeur.|Activé|Désactivé|Réessayer la sauvegarde',
+id:'Terminal|Penyedia|Model|Upaya penalaran|Otomatis|Tulis ke catatan|Waktu jawaban|Catatan|Tanpa catatan|Kirim|Hentikan|Dikte|Ketik pesan…|Anda|Izinkan|Tolak|Selalu izinkan|Hapus izin|Selesai|Dihentikan|Tidak ada jawaban|Kunci API OpenRouter|Program CLI|Model Whisper (.bin)|Pengaturan|Tampilkan perintah.|Mulai percakapan baru.|Pilih nilai.|Aktif|Nonaktif|Coba simpan lagi',
+it:'Terminale|Fornitore|Modello|Sforzo di ragionamento|Automatico|Scrivi nella nota|Data e ora|Nota|Nessuna nota|Invia|Ferma|Detta|Scrivi un messaggio…|Tu|Consenti|Nega|Consenti sempre|Cancella autorizzazioni|Fatto|Interrotto|Nessuna risposta|Chiave API OpenRouter|Eseguibile CLI|Modello Whisper (.bin)|Impostazioni|Mostra i comandi.|Avvia una conversazione.|Scegli un valore.|Sì|No|Riprova a salvare',
+ko:'터미널|제공자|모델|추론 강도|자동|노트에 쓰기|응답 날짜 및 시간|노트|노트 없음|전송|중지|음성 입력|메시지 입력…|사용자|허용|거부|항상 허용|저장된 권한 지우기|완료|중지됨|응답이 없습니다|OpenRouter API 키|CLI 실행 파일|Whisper 모델 (.bin)|설정|명령 목록을 표시합니다.|새 대화를 시작합니다.|값을 선택합니다.|켜기|끄기|저장 다시 시도',
+'pt-BR':'Terminal|Provedor|Modelo|Esforço de raciocínio|Automático|Escrever na nota|Data e hora da resposta|Nota|Sem nota|Enviar|Parar|Ditar|Digite uma mensagem…|Você|Permitir|Negar|Sempre permitir|Limpar permissões|Concluído|Interrompido|Nenhuma resposta|Chave de API do OpenRouter|Executável da CLI|Modelo Whisper (.bin)|Configurações|Mostra os comandos.|Inicia uma conversa.|Escolha um valor.|Ligado|Desligado|Tentar salvar novamente',
+tr:'Terminal|Sağlayıcı|Model|Akıl yürütme düzeyi|Otomatik|Nota yaz|Yanıt zamanı|Not|Not yok|Gönder|Durdur|Dikte|İleti yazın…|Siz|İzin ver|Reddet|Her zaman izin ver|İzinleri temizle|Tamam|Durduruldu|Yanıt alınamadı|OpenRouter API anahtarı|CLI yürütülebilir dosyası|Whisper modeli (.bin)|Ayarlar|Komutları gösterir.|Yeni konuşma başlatır.|Bir değer seçin.|Açık|Kapalı|Kaydetmeyi yeniden dene',
+uk:'Термінал|Постачальник|Модель|Глибина міркування|Автоматично|Писати в нотатку|Час відповіді|Нотатка|Нотатку не вибрано|Надіслати|Зупинити|Диктувати|Введіть повідомлення…|Ви|Дозволити|Відхилити|Завжди дозволяти|Очистити дозволи|Готово|Зупинено|Відповідь не отримано|Ключ API OpenRouter|Виконуваний файл CLI|Модель Whisper (.bin)|Налаштування|Показати команди.|Почати нову розмову.|Вибрати значення.|Увімк.|Вимк.|Повторити збереження',
+vi:'Thiết bị đầu cuối|Nhà cung cấp|Mô hình|Mức suy luận|Tự động|Viết vào ghi chú|Thời gian trả lời|Ghi chú|Chưa chọn ghi chú|Gửi|Dừng|Nhập bằng giọng nói|Nhập tin nhắn…|Bạn|Cho phép|Từ chối|Luôn cho phép|Xóa quyền đã lưu|Xong|Đã dừng|Không nhận được câu trả lời|Khóa API OpenRouter|Tệp thực thi CLI|Mô hình Whisper (.bin)|Cài đặt|Hiển thị lệnh.|Bắt đầu hội thoại mới.|Chọn một giá trị.|Bật|Tắt|Thử lưu lại',
+'zh-CN':'终端|服务商|模型|推理强度|自动|写入笔记|回答时间|笔记|未选择笔记|发送|停止|语音输入|输入消息…|你|允许|拒绝|总是允许|清除已存许可|完成|已停止|未收到回答|OpenRouter API 密钥|CLI 可执行文件|Whisper 模型 (.bin)|设置|显示命令。|开始新对话。|选择一个值。|开|关|重试保存',
+'zh-TW':'終端機|服務商|模型|推理強度|自動|寫入筆記|回答時間|筆記|未選擇筆記|傳送|停止|語音輸入|輸入訊息…|你|允許|拒絕|一律允許|清除已存許可|完成|已停止|未收到回答|OpenRouter API 金鑰|CLI 執行檔|Whisper 模型 (.bin)|設定|顯示指令。|開始新對話。|選擇一個值。|開|關|重試儲存'
 };
 function language(raw){
   const s=String(raw||'en').replace(/_/g,'-').toLowerCase();
@@ -1090,13 +1090,21 @@ function select(parent,label,items,val,change){
   for(const [key,text] of items){const o=el(s,'option',text);o.value=key;}
   s.value=val;s.onchange=()=>change(s.value);return s;
 }
-function check(parent,label,value,change){
-  const l=el(parent,'label'),c=el(l,'input');c.type='checkbox';c.checked=value;
-  l.append(' '+label);c.onchange=()=>change(c.checked);return c;
-}
 function sizeLabel(n){return n<1e6?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB';}
+// The time zone is written after the time, for example (JST), so a note read elsewhere stays unambiguous.
+const zoneNames={'Asia/Tokyo':'JST','Asia/Seoul':'KST','Asia/Kolkata':'IST','Asia/Calcutta':'IST'};
+function zoneLabel(date,locale){
+  const name=l=>{try{return new Intl.DateTimeFormat(l,{timeZoneName:'short'}).formatToParts(date).find(x=>x.type==='timeZoneName')?.value||'';}catch{return '';}};
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if(zoneNames[zone])return zoneNames[zone];
+  const offset=v=>!v||/^(GMT|UTC)([+\-−]|$)/.test(v);
+  for(const l of [locale,'en-US']){const v=name(l);if(!offset(v))return v;}
+  const v=name('en-US');
+  return v?v.replace(/^GMT/,'UTC'):'UTC';
+}
 function dateLabel(date,locale){
-  return new Intl.DateTimeFormat(locale,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',...(locale==='en-GB'?{hourCycle:'h23'}:{})}).format(date);
+  const text=new Intl.DateTimeFormat(locale,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',...(locale==='en-GB'?{hourCycle:'h23'}:{})}).format(date);
+  return text+' ('+zoneLabel(date,locale)+')';
 }
 function patchTurn(old,entry){
   const pending='<!-- claude-note-cli:'+entry.id+':pending -->';
@@ -1136,11 +1144,13 @@ class Approval extends Modal {
   onOpen(){
     const h=this.contentEl;el(h,'h3',this.title);
     el(h,'pre',JSON.stringify(this.details,null,2),'cnc-details');
-    const c=check(h,this.p.t('always'),false,()=>{});c.disabled=!this.canRemember;
-    c.parentElement.className='cnc-remember';
+    // Deny, Always allow, Allow: Always allow sits between the two and is coloured as a warning,
+    // because it lets matching requests run later without asking.
     const row=el(h,'div',null,'cnc-actions');
     button(row,this.p.t('deny'),()=>this.close());
-    const yes=button(row,this.p.t('allow'),()=>{this.answer={yes:true,remember:c.checked};this.close();});yes.className='mod-cta';
+    const always=button(row,this.p.t('always'),()=>{this.answer={yes:true,remember:true};this.close();});
+    always.className='mod-warning';always.disabled=!this.canRemember;
+    const yes=button(row,this.p.t('allow'),()=>{this.answer={yes:true,remember:false};this.close();});yes.className='mod-cta';
   }
   onClose(){this.resolve(this.answer || {yes:false});}
 }

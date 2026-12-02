@@ -169,9 +169,8 @@
 .cnc-tab { display: inline-flex; align-items: center; gap: 5px; }
 .cnc-tab.is-active { color: var(--text-normal); }
 .cnc-details { max-height: 48vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-family: var(--font-monospace); font-size: var(--font-ui-smaller); }
-/* Approval dialog: the checkbox and the two buttons form one group, buttons directly below. */
-.cnc-remember { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
-.cnc-actions { display: flex; justify-content: flex-start; gap: 8px; margin-top: 8px; }
+/* Approval dialog: Deny, Always allow (warning colour) and Allow in one row. */
+.cnc-actions { display: flex; justify-content: flex-start; gap: 8px; margin-top: 14px; }
 
 @media (max-width: 760px) {
   .cnc-note { margin-inline-start: 0; }
