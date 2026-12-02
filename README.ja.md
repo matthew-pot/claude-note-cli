@@ -1,4 +1,4 @@
-# Claude Note CLI 1.3.0
+# Claude Note CLI 1.3.1
 
 Obsidian デスクトップ版 1.11.4 以降用です。画面下端の「ターミナル」で開閉します。コマンドパレットの「Claude Note CLI: ターミナル」からも開けます。
 

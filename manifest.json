@@ -1,7 +1,7 @@
 {
   "id": "note-cli",
   "name": "Claude Note CLI",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "minAppVersion": "1.11.4",
   "description": "Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the window, attach files, and write the conversation into Markdown notes.",
   "author": "Matthew",

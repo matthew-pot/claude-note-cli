@@ -1,4 +1,4 @@
-# Claude Note CLI 1.3.0
+# Claude Note CLI 1.3.1
 
 Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the Obsidian window, attach files, and write the conversation into your Markdown notes.
 
@@ -11,7 +11,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Claude-Note-CLI-1.3.0.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.3.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Claude-Note-CLI-1.3.1.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.3.1), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Claude Note CLI under **Community plugins**.
 4. Open a Markdown note, click the tab at the bottom, and choose a provider.
 

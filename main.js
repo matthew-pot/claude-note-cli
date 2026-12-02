@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.3.0';
+const VERSION='1.3.1';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -1305,7 +1305,7 @@ class ClaudeNoteCli extends Plugin{
 
     const composer=el(root,'div',null,'cnc-composer');
     this.menu=el(composer,'div',null,'cnc-menu');
-    const box=el(composer,'div',null,'cnc-box');
+    const box=el(composer,'div',null,this.files.length?'cnc-box has-files':'cnc-box');
     if(this.files.length){
       const chips=el(box,'div',null,'cnc-files');
       this.files.forEach((f,i)=>{

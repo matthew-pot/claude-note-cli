@@ -100,9 +100,7 @@
 .cnc-body.is-pending::before, .cnc-body.is-pending::after { content: ""; }
 .cnc-body.is-pending::before, .cnc-body.is-pending::after {
   width: 6px; height: 6px; border-radius: 50%; background: var(--cnc-hue);
-  animation: cnc-breathe 1.2s ease-in-out infinite;
 }
-.cnc-body.is-pending::after { animation-delay: .3s; }
 @keyframes cnc-breathe { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 .cnc-retry { margin-top: 6px; }
 
@@ -127,7 +125,7 @@
   background: var(--background-primary); border: 1px solid var(--background-modifier-border);
   border-radius: 20px; transition: border-color .12s, box-shadow .12s;
 }
-.cnc-box:has(.cnc-files) { padding-top: 8px; }
+.cnc-box.has-files { padding-top: 8px; }
 .cnc-box > .cnc-files { padding: 0 8px; }
 .cnc-box:focus-within {
   border-color: var(--cnc-frame);
@@ -146,8 +144,7 @@
 .cnc-line .cnc-send { background: var(--cnc-hue); color: #fff; }
 .cnc-line .cnc-send:hover { background: var(--cnc-hue); filter: brightness(1.08); color: #fff; }
 .cnc-line .cnc-send:disabled { opacity: .4; }
-.cnc-mic[data-phase="recording"] { color: var(--text-error); background: color-mix(in srgb, var(--text-error) 12%, transparent); animation: cnc-breathe 1.6s ease-in-out infinite; }
-.cnc-mic[data-phase="waiting"] svg, .cnc-mic[data-phase="processing"] svg { animation: cnc-spin 1s linear infinite; }
+.cnc-mic[data-phase="recording"] { color: var(--text-error); background: color-mix(in srgb, var(--text-error) 12%, transparent); }
 @keyframes cnc-spin { to { transform: rotate(360deg); } }
 
 /* Command menu */
@@ -181,6 +178,10 @@
   .cnc-menu .cnc-option { flex-direction: column; gap: 2px; }
   .cnc-option code { min-width: 0; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .cnc-body.is-pending::before, .cnc-body.is-pending::after, .cnc-mic[data-phase] , .cnc-mic svg { animation: none !important; }
+/* Animations run only when the system does not ask for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .cnc-body.is-pending::before, .cnc-body.is-pending::after { animation: cnc-breathe 1.2s ease-in-out infinite; }
+  .cnc-body.is-pending::after { animation-delay: .3s; }
+  .cnc-mic[data-phase="recording"] { animation: cnc-breathe 1.6s ease-in-out infinite; }
+  .cnc-mic[data-phase="waiting"] svg, .cnc-mic[data-phase="processing"] svg { animation: cnc-spin 1s linear infinite; }
 }
