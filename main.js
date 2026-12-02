@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.5.1';
+const VERSION='1.6.0';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -170,6 +170,9 @@ function claudeGuard(cwd,folders){
   if(!sandboxed)deny.push('Bash','PowerShell');
   const settings={permissions:{deny}};
   if(sandboxed)settings.sandbox={enabled:true,failIfUnavailable:true,autoAllowBashIfSandboxed:false,allowUnsandboxedCommands:false,network:{allowedDomains:['*'],allowLocalBinding:true,allowAllUnixSockets:true},filesystem:{denyRead:abs,denyWrite:abs}};
+  // macOS: without the system's certificate trust service, gh and other Go programs fail every HTTPS request
+  // ("x509: OSStatus -26276"), so GitHub looks signed out. The network is open to all domains already.
+  if(process.platform==='darwin')settings.sandbox.enableWeakerNetworkIsolation=true;
   return JSON.stringify(settings);
 }
 // Codex: a permission profile like workspace-write in which the folders have no access at all.
@@ -226,6 +229,31 @@ function blockedHit(details,folders,cwd){
     }
     return false;
   })||null;
+}
+// The shell command of a Claude Code Bash request or a Codex command approval, or null.
+function shellCommand(tool,details){
+  if(!['Bash','item/commandExecution/requestApproval'].includes(tool))return null;
+  let c=details?.command;
+  if(Array.isArray(c))c=c.length===3 && /(^|\/)(ba|z)?sh$/.test(c[0]) && /^-l?c$/.test(c[1])?c[2]:c.join(' ');
+  return typeof c==='string' && c.trim()?c.trim():null;
+}
+// Commands that wait for a person at a terminal (sign-ins, passwords). The panel has no terminal, so these are
+// offered to run in the Terminal app even while Allow all requests is on.
+const interactiveCommand=/(^|[\s;&|(])(gh\s+auth\s+(login|refresh)|npm\s+(login|adduser)|docker\s+login|gcloud\s+auth\s+(login|application-default\s+login)|az\s+login|firebase\s+login|vercel\s+login|netlify\s+login|ssh-keygen|ssh-copy-id|sudo|passwd)(?=$|[\s;&|)])/;
+const terminalApp=process.platform==='darwin';
+const terminalSent='The user chose to run this command in the macOS Terminal app, because it needs an interactive terminal. Do not run it again. Wait for the user to tell you the result.';
+// Opens a new window of the macOS Terminal app in the vault, with the user's login shell, and runs the command
+// there when one is given. The window stays open at a prompt afterwards. Never invokes a shell from Obsidian.
+function openTerminal(cwd,command){
+  if(!terminalApp)return Promise.reject(Error('macOS only'));
+  const q=x=>"'"+String(x).replace(/'/g,"'\\''")+"'";
+  let target=cwd;
+  if(command){
+    const shell='"${SHELL:-/bin/zsh}"';
+    target=path.join(os.tmpdir(),'claude-note-cli-'+crypto.randomUUID()+'.command');
+    fs.writeFileSync(target,'#!/bin/sh\nrm -f "$0"\ncd '+q(cwd)+' || exit 1\nexec '+shell+' -l -i -c '+q(command+'\nexec '+shell+' -l -i')+'\n',{mode:0o700});
+  }
+  return new Promise((ok,fail)=>require('child_process').execFile('open',['-a','Terminal',target],{windowsHide:true},e=>e?fail(e):ok()));
 }
 function fileList(files){return files.length?'\n\nAttached files (saved in the vault):\n'+files.map(f=>'- '+f.path).join('\n'):'';}
 // Secrets live in Obsidian's secret storage; keys saved by version 1.0 (prefix "note-cli-") are still read.
@@ -475,8 +503,8 @@ function claude(ctx){
     }
     if(m.type==='control_request'){
       const r=m.request;
-      const allowed=r.subtype==='can_use_tool' && await ctx.approve(r.tool_name,r.input,r.input,r.permission_suggestions);
-      const response=allowed?{behavior:'allow',updatedInput:r.input}:{behavior:'deny',message:ctx.t('deny')};
+      const verdict=r.subtype==='can_use_tool' && await ctx.approve(r.tool_name,r.input,r.input,r.permission_suggestions);
+      const response=verdict===true?{behavior:'allow',updatedInput:r.input}:{behavior:'deny',message:typeof verdict==='string'?verdict:ctx.t('deny')};
       api.write({type:'control_response',response:{subtype:'success',request_id:m.request_id,response}});
     }
     if(m.type==='result'){
@@ -503,7 +531,7 @@ function codex(ctx){
       if(perm) scope={cwd:p.cwd,permissions:p.permissions};
       if(cmd && p.command) scope={cwd:p.cwd,command:p.command,network:p.networkApprovalContext,environment:p.environmentId};
       if(edit && changes.get(p.itemId)?.length) scope={grantRoot:p.grantRoot,changes:changes.get(p.itemId)};
-      const allowed=await ctx.approve(m.method,{...p,...scope},scope);
+      const allowed=(await ctx.approve(m.method,{...p,...scope},scope))===true;
       api.write({id:m.id,result:perm?{permissions:allowed?p.permissions:{},scope:'turn'}:{decision:allowed?'accept':'decline'}});
     } else if(m.method==='item/started' && p.item.type==='fileChange') changes.set(p.item.id,p.item.changes);
     else if(m.method==='item/agentMessage/delta'){
@@ -1255,6 +1283,24 @@ vi:'Thêm tệp|Đóng|Nhập tin nhắn rồi nhấn Enter. / để xem lệnh,
 'zh-TW':'新增檔案|關閉|輸入訊息後按 Enter 傳送。輸入 / 查看指令，按 + 新增檔案。|複製|已複製|無法新增超過 20 MB 的檔案|無法將此類檔案傳送到 OpenRouter|移除|新對話'
 };
 
+// Strings added in 1.6: running a command in the macOS Terminal app.
+const termIds='terminal terminalDesc terminalOnlyMac'.split(' ');
+const termText={
+en:'Run in Terminal|Open the Terminal app in the vault, or run a command there: /terminal gh auth login|The Terminal app is only available on macOS',
+ja:'ターミナルで実行|保管庫でターミナルを開くか、そこでコマンドを実行します: /terminal gh auth login|ターミナルで実行できるのは macOS だけです',
+de:'Im Terminal ausführen|Terminal im Tresor öffnen oder dort einen Befehl ausführen: /terminal gh auth login|Das Terminal ist nur unter macOS verfügbar',
+es:'Ejecutar en Terminal|Abre Terminal en la bóveda o ejecuta allí un comando: /terminal gh auth login|Terminal solo está disponible en macOS',
+fr:'Exécuter dans Terminal|Ouvrir Terminal dans le coffre ou y exécuter une commande : /terminal gh auth login|Terminal n’est disponible que sur macOS',
+id:'Jalankan di Terminal|Buka Terminal di vault atau jalankan perintah di sana: /terminal gh auth login|Terminal hanya tersedia di macOS',
+it:'Esegui nel Terminale|Apri il Terminale nella cartella o esegui lì un comando: /terminal gh auth login|Il Terminale è disponibile solo su macOS',
+ko:'터미널에서 실행|보관소에서 터미널을 열거나 명령을 실행합니다: /terminal gh auth login|터미널 실행은 macOS에서만 가능합니다',
+'pt-BR':'Executar no Terminal|Abre o Terminal no cofre ou executa um comando nele: /terminal gh auth login|O Terminal só está disponível no macOS',
+tr:'Terminal’de çalıştır|Kasada Terminal’i açar veya orada komut çalıştırır: /terminal gh auth login|Terminal yalnızca macOS’ta kullanılabilir',
+uk:'Виконати в Терміналі|Відкрити Термінал у сховищі або виконати там команду: /terminal gh auth login|Термінал доступний лише в macOS',
+vi:'Chạy trong Terminal|Mở Terminal trong kho hoặc chạy lệnh ở đó: /terminal gh auth login|Chỉ chạy được Terminal trên macOS',
+'zh-CN':'在终端中运行|在仓库中打开终端，或在其中运行命令：/terminal gh auth login|仅 macOS 可在终端中运行',
+'zh-TW':'在終端機中執行|在儲存庫中開啟終端機，或在其中執行指令：/terminal gh auth login|僅 macOS 可在終端機中執行'
+};
 // Strings added in 1.3 for folders AI cannot access, translated into every language.
 const blockedIds='blocked blockedDesc blockedAdd blockedDenied'.split(' ');
 const blockedText={
@@ -1341,7 +1387,7 @@ class NotePicker extends FuzzySuggestModal{
   onChooseItem(f){this.p.target=f;this.p.paint();this.after?.();}
 }
 class Approval extends Modal {
-  constructor(p,title,details,resolve){super(p.app);Object.assign(this,{p,title,details,resolve});}
+  constructor(p,title,details,resolve,command){super(p.app);Object.assign(this,{p,title,details,resolve,command});}
   onOpen(){
     const h=this.contentEl;el(h,'h3',this.title);
     el(h,'pre',JSON.stringify(this.details,null,2),'cnc-details');
@@ -1351,6 +1397,8 @@ class Approval extends Modal {
     button(row,this.p.t('deny'),()=>this.close());
     const all=button(row,this.p.t('allowAll'),()=>{this.answer={yes:true,all:true};this.close();});
     all.className='mod-warning';
+    // A command can instead run in the Terminal app, where it can ask for input; the CLI is told so.
+    if(this.command && terminalApp)button(row,this.p.t('terminal'),()=>{this.answer={yes:false,terminal:true};this.close();});
     const yes=button(row,this.p.t('allow'),()=>{this.answer={yes:true,remember:false};this.close();});yes.className='mod-cta';
   }
   onClose(){this.resolve(this.answer || {yes:false});}
@@ -1411,7 +1459,7 @@ class Preferences extends PluginSettingTab{
   }
 }
 const specs=[
-  ['/help','help'],['/new','fresh'],['/model','model'],['--model','model'],['/effort','effort'],['--effort','effort'],['/note','note'],['/history','history'],['/timestamps','time'],['/provider','provider'],['/voice','voice']
+  ['/help','help'],['/new','fresh'],['/model','model'],['--model','model'],['/effort','effort'],['--effort','effort'],['/note','note'],['/history','history'],['/timestamps','time'],['/provider','provider'],['/voice','voice'],['/terminal','terminal']
 ];
 class ClaudeNoteCli extends Plugin{
   async onload(){
@@ -1423,7 +1471,7 @@ class ClaudeNoteCli extends Plugin{
     if(migrate){this.s.time=true;this.s.timeDefault12=true;}
     const [lang,locale]=language(getLanguage());this.locale=locale;this.lang=lang;this.labels=Object.fromEntries('model effort note history time provider native'.split(' ').map((k,i)=>[k,tips[lang].split('|')[i]]));
     const strings=words[lang].split('|'),more=(extra[lang]||'').split('|'),fallback=extra.en.split('|');
-    this.t=id=>{const i=ids.indexOf(id);if(i>=0)return strings[i]||id;const j=extraIds.indexOf(id);if(j>=0)return more[j]||fallback[j]||id;const g=grantIds.indexOf(id);if(g>=0)return (grantText[lang]||grantText.en).split('|')[g];const k=blockedIds.indexOf(id);return (blockedText[lang]||blockedText.en).split('|')[k]||blockedText.en.split('|')[k]||id;};
+    this.t=id=>{const i=ids.indexOf(id);if(i>=0)return strings[i]||id;const j=extraIds.indexOf(id);if(j>=0)return more[j]||fallback[j]||id;const g=grantIds.indexOf(id);if(g>=0)return (grantText[lang]||grantText.en).split('|')[g];const m=termIds.indexOf(id);if(m>=0)return (termText[lang]||termText.en).split('|')[m]||termText.en.split('|')[m];const k=blockedIds.indexOf(id);return (blockedText[lang]||blockedText.en).split('|')[k]||blockedText.en.split('|')[k]||id;};
     this.tail=Promise.resolve();this.chats=new Map();this.draft='';this.visible=false;this.files=[];
     if(migrate)this.save();
     this.addSettingTab(new Preferences(this));
@@ -1607,7 +1655,7 @@ class ClaudeNoteCli extends Plugin{
       b.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();(e.key==='ArrowDown'?b.nextElementSibling:b.previousElementSibling||this.input)?.focus();}if(e.key==='Escape'){this.menu.replaceChildren();this.input.focus();}};
     }
   }
-  description(k){return k==='voice'?this.t('mic'):['help','fresh'].includes(k)?this.t(k):this.labels[k];}
+  description(k){return k==='terminal'?this.t('terminalDesc'):k==='voice'?this.t('mic'):['help','fresh'].includes(k)?this.t(k):this.labels[k];}
   refreshCatalog(provider){
     if(!names[provider]||provider==='openrouter')return;
     this.checkedCatalog??=new Set();
@@ -1665,6 +1713,13 @@ class ClaudeNoteCli extends Plugin{
     const m=text.match(/^(?:(claude|codex)\s+)?(\/[-\w]+|--[-\w]+)(?:\s+([\s\S]+))?$/);
     if(!m || !specs.some(([c])=>c===m[2]))return false;
     const [,provider,cmd,arg]=m;
+    // /terminal [command]: the user's own command in the Terminal app; nothing is sent to the AI.
+    if(cmd==='/terminal'){
+      this.draft='';this.paint();
+      if(!terminalApp)new Notice(this.t('terminalOnlyMac'));
+      else openTerminal(this.app.vault.adapter.getBasePath(),arg?.trim()).catch(e=>new Notice(this.t('terminal')+': '+e.message,8000));
+      return true;
+    }
     if(provider)this.s.provider=provider;
     const p=this.s.provider,c=this.conversation();
     const key=Object.fromEntries(specs)[cmd];
@@ -1695,21 +1750,28 @@ class ClaudeNoteCli extends Plugin{
     const hit=blockedHit(details,blockedFolders(this.s.blocked),this.app.vault.adapter.getBasePath());
     if(hit){new Notice(this.t('blockedDenied')+': '+hit,8000);return false;}
     // Allow all requests (turned on from the dialog, off in the settings) answers every request without asking.
-    if(this.s.allowAll)return true;
     const cwd=this.app.vault.adapter.getBasePath();
+    const command=shellCommand(tool,details);
+    // A command that waits for a person is still offered to run in the Terminal app.
+    const interactive=terminalApp && !!command && interactiveCommand.test(command);
+    if(this.s.allowAll && !interactive)return true;
     const needs=grantNeeds(provider,tool,scope||details,cwd,suggestions);
     // Approvals saved by 1.4.0 and earlier matched one exact request by its hash; they still work.
     const key=scope?crypto.createHash('sha256').update(JSON.stringify([provider,tool,scope])).digest('hex'):null;
     if(key && this.s.grants.includes(key))return true;
-    if(needs.every(n=>this.s.grants.some(g=>grantMatches(g,n))))return true;
+    if(!interactive && needs.every(n=>this.s.grants.some(g=>grantMatches(g,n))))return true;
     const signal=this.controller.signal;
     const answer=await new Promise(resolve=>{
-      const dialog=new Approval(this,tool,details,resolve);
+      const dialog=new Approval(this,tool,details,resolve,command);
       this.dialog=dialog;const close=()=>dialog.close();signal.addEventListener('abort',close,{once:true});
       dialog.resolve=value=>{signal.removeEventListener('abort',close);resolve(value);};
       dialog.open();
     });
     if(this.dead||signal.aborted)return false;
+    if(answer.terminal){
+      try{await openTerminal(cwd,command);return terminalSent;}
+      catch(e){new Notice(this.t('terminal')+': '+e.message,8000);return false;}
+    }
     if(answer.all){this.s.allowAll=true;await this.save();new Notice(this.t('allowAllOn'),8000);}
     return answer.yes;
   }

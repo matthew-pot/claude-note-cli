@@ -50,15 +50,26 @@ Use the **+** on the left of the input field to attach one or more files. You ca
 
 `/` and `--` show all suggestions for the current provider; `claude` and `codex` show them for the named provider. Typing just the first two or more letters, such as `cl` or `co`, shows commands that start with `claude` or `codex`. If you type a provider name followed by a slash command, such as `claude /compact`, the panel switches to that provider and sends it. The suggestion list scrolls; use the Down arrow to choose a suggestion and Enter to confirm.
 
-The panel's own commands are `/new`, `/help`, `/note`, `/model`, `/effort`, `/history on|off`, `/timestamps on|off` and `/voice`. `/new` resets the current panel conversation. The **New chat** button (a speech bubble with a plus sign) at the top right of the panel does the same. The slash commands Claude Code exposes are fetched from the CLI. Codex's `/review` and `/compact` call their dedicated APIs. Launch options and subcommands of both CLIs, and items that need Codex's own screens, are also shown as reference suggestions. Each suggestion has a short description. Choosing a launch option or a reference item for Codex's own screens shows its details in the panel.
+The panel's own commands are `/new`, `/help`, `/note`, `/model`, `/effort`, `/history on|off`, `/timestamps on|off`, `/voice` and `/terminal`. `/new` resets the current panel conversation. The **New chat** button (a speech bubble with a plus sign) at the top right of the panel does the same. The slash commands Claude Code exposes are fetched from the CLI. Codex's `/review` and `/compact` call their dedicated APIs. Launch options and subcommands of both CLIs, and items that need Codex's own screens, are also shown as reference suggestions. Each suggestion has a short description. Choosing a launch option or a reference item for Codex's own screens shows its details in the panel.
 
 When a CLI asks for confirmation, the panel shows the operation and three buttons: **Deny**, **Allow all requests** and **Allow**. **Allow all requests** is coloured as a warning: from then on every request from Claude Code and Codex is allowed without asking, until you turn off **Allow all requests** in the settings. Approvals remembered by versions 1.4.0 to 1.4.2 still apply, and **Forget approvals** in the settings clears them.
+
+## Run in Terminal (macOS)
+
+The panel is not a real terminal, so commands that wait for input, such as `gh auth login`, cannot run in it. On macOS they can go to the Terminal app instead:
+
+- In a command's confirmation dialog, **Run in Terminal** runs the command in a new Terminal window opened in the vault folder. The CLI is told that you ran it there, and the panel does not run it.
+- Commands that sign in or ask for a password, such as `gh auth login`, `sudo`, `ssh-keygen` and `npm login`, still show the dialog while **Allow all requests** is on.
+- Typing `/terminal` in the panel opens Terminal in the vault folder; `/terminal gh auth login` also runs that command. Nothing is sent to the AI.
+
+The command runs in your login shell (reading `.zprofile` and `.zshrc`), and the window stays open afterwards.
 
 ## Folders AI cannot access
 
 Under **Folders AI cannot access** in the settings, add the vault folders that Claude Code and Codex must not use. Type a folder path (suggestions appear as you type) and choose **Add folder**; the trash button removes a folder. The setting covers each folder and all of its subfolders, and applies from the next message you send.
 
 - **Claude Code** gets deny rules for reading and editing files in those folders. On macOS and Linux, its commands run in Claude Code's sandbox, which cannot read or write those folders, and commands cannot ask to leave the sandbox. If the sandbox cannot start (on Linux it needs `bubblewrap`), Claude Code reports an error instead of running commands unprotected. On Windows, where that sandbox is not available, Claude Code's command tools (Bash and PowerShell) are turned off while folders are listed.
+- On macOS, the sandbox may use the system's certificate trust service, so that `gh` and `git` can connect to GitHub inside it (without it, `gh` fails with a certificate error and reports an invalid token although you are signed in). The listed folders stay unreadable and unwritable for `gh` and `git` too. For commands that sign in or write outside the vault, use **Run in Terminal**.
 - **Codex** runs with a permission profile like `workspace-write` in which those folders have no access. This needs a Codex version with permission profiles (tested with 0.172).
 - In both, a request for approval that names a path inside one of the folders (its full path, or a path relative to the vault such as `Private/a.md`) is refused without asking, even when **Allow all requests** is on, and a notice says which folder caused it. A word that is only spelled like the folder, such as `/private/tmp` on macOS or `private` in the text of an edit, does not count.
 - **OpenRouter** cannot open files in the vault; it receives only what you type and the files you attach.
