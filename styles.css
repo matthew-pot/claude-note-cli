@@ -169,8 +169,8 @@
 .cnc-tab { display: inline-flex; align-items: center; gap: 5px; }
 .cnc-tab.is-active { color: var(--text-normal); }
 .cnc-details { max-height: 48vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-family: var(--font-monospace); font-size: var(--font-ui-smaller); }
-/* Approval dialog: Deny, Always allow (warning colour) and Allow in one row. */
-.cnc-actions { display: flex; justify-content: flex-start; gap: 8px; margin-top: 8px; }
+/* Approval dialog: Deny, Allow all requests (warning colour) and Allow in one row. */
+.cnc-actions { display: flex; justify-content: flex-start; gap: 8px; margin-top: 14px; }
 
 @media (max-width: 760px) {
   .cnc-note { margin-inline-start: 0; }
@@ -184,7 +184,3 @@
   .cnc-mic[data-phase="recording"] { animation: cnc-breathe 1.6s ease-in-out infinite; }
   .cnc-mic[data-phase="waiting"] svg, .cnc-mic[data-phase="processing"] svg { animation: cnc-spin 1s linear infinite; }
 }
-/* What "Always allow" would cover, shown above the buttons. */
-.cnc-grant { margin: 14px 0 0; color: var(--text-muted); font-size: var(--font-ui-small); overflow-wrap: anywhere; }
-.cnc-grant code { color: var(--text-warning); }
-.cnc-grant ul { margin: 4px 0 0; padding-inline-start: 1.4em; max-height: 20vh; overflow: auto; }

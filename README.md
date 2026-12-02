@@ -1,4 +1,4 @@
-# Claude Note CLI 1.4.2
+# Claude Note CLI 1.5.0
 
 Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the Obsidian window, attach files, and write the conversation into your Markdown notes.
 
@@ -11,7 +11,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Claude-Note-CLI-1.4.2.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.4.2), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Claude-Note-CLI-1.5.0.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.5.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Claude Note CLI under **Community plugins**.
 4. Open a Markdown note, click the tab at the bottom, and choose a provider.
 
@@ -52,17 +52,7 @@ Use the **+** on the left of the input field to attach one or more files. You ca
 
 The panel's own commands are `/new`, `/help`, `/note`, `/model`, `/effort`, `/history on|off`, `/timestamps on|off` and `/voice`. `/new` resets the current panel conversation. The **New chat** button (a speech bubble with a plus sign) at the top right of the panel does the same. The slash commands Claude Code exposes are fetched from the CLI. Codex's `/review` and `/compact` call their dedicated APIs. Launch options and subcommands of both CLIs, and items that need Codex's own screens, are also shown as reference suggestions. Each suggestion has a short description. Choosing a launch option or a reference item for Codex's own screens shows its details in the panel.
 
-When a CLI asks for confirmation, the panel shows the operation and three buttons: **Deny**, **Always allow** and **Allow**. **Always allow** is coloured as a warning, because matching requests then run without asking. The dialog shows what **Always allow** covers before you choose it. Remembered approvals are limited to this vault and provider and cover a category of requests, as in Claude Code:
-
-| Request | Always allow covers |
-|---|---|
-| Shell command (Claude Code Bash, Codex) | Each part of the command (split at `&&`, `\|\|`, `;`, `\|`) by how it starts, for example `git status …`, `npm run …`, `rm …`, `sudo rm …` or `python3 build.py …` (Claude Code's own suggestion is used when it has one). A command runs without asking when every part is covered. For Codex, also the same working folder. |
-| Edit, Write (Claude Code), file changes (Codex) | Edits to files directly in the same folder |
-| Read, Grep, Glob | Reads in the same folder and its subfolders |
-| WebFetch | The same domain |
-| Other tools, such as MCP tools | The same tool |
-
-Every request can be remembered. A part that cannot be split up safely (with `$(…)`, backticks, loops or subshells, `VAR=value` in front, inline code such as `python3 -c`, or `find` with `-exec` or `-delete`), and a request with no category, is remembered as that exact text and shown with `=` in the dialog.
+When a CLI asks for confirmation, the panel shows the operation and three buttons: **Deny**, **Allow all requests** and **Allow**. **Allow all requests** is coloured as a warning: from then on every request from Claude Code and Codex is allowed without asking, until you turn off **Allow all requests** in the settings. Approvals remembered by versions 1.4.0 to 1.4.2 still apply, and **Forget approvals** in the settings clears them.
 
 ## Folders AI cannot access
 
@@ -70,7 +60,7 @@ Under **Folders AI cannot access** in the settings, add the vault folders that C
 
 - **Claude Code** gets deny rules for reading and editing files in those folders. On macOS and Linux, its commands run in Claude Code's sandbox, which cannot read or write those folders, and commands cannot ask to leave the sandbox. If the sandbox cannot start (on Linux it needs `bubblewrap`), Claude Code reports an error instead of running commands unprotected. On Windows, where that sandbox is not available, Claude Code's command tools (Bash and PowerShell) are turned off while folders are listed.
 - **Codex** runs with a permission profile like `workspace-write` in which those folders have no access. This needs a Codex version with permission profiles (tested with 0.172).
-- In both, a request for approval that names one of the folders is refused without asking, even if you chose **Always allow** for it before, and a notice says which folder caused it.
+- In both, a request for approval that names one of the folders is refused without asking, even when **Allow all requests** is on, and a notice says which folder caused it.
 - **OpenRouter** cannot open files in the vault; it receives only what you type and the files you attach.
 
 The folders are hidden from the AI, not encrypted: a note you write the conversation to, or a file you attach yourself, is still sent.

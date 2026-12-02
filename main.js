@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.4.2';
+const VERSION='1.5.0';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -418,17 +418,6 @@ function grantMatches(rule,req){
   if(rule.kind==='tool')return rule.tool===req.tool;
   if(rule.kind==='exact')return rule.tool===req.tool && rule.hash===req.hash;
   return false;
-}
-function grantLabel(rule,cwd){
-  const show=f=>{const r=path.relative(cwd,f);return inside(f,cwd)?(r||'.')+path.sep:f+path.sep;};
-  const where=rule.cwd?'  ('+show(rule.cwd)+')':'';
-  if(rule.kind==='command')return rule.prefix.join(' ')+' …'+where;
-  if(rule.kind==='commandExact')return '= '+rule.words.join(' ')+where;
-  if(rule.kind==='editFolder')return 'Edit: '+show(rule.folder)+'*';
-  if(rule.kind==='readTree')return 'Read: '+show(rule.folder)+'**';
-  if(rule.kind==='domain')return 'WebFetch: '+rule.host;
-  if(rule.kind==='exact')return '= '+rule.tool+' '+(rule.label||'');
-  return rule.tool;
 }
 function claude(ctx){
   const args=['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--permission-mode','default','--permission-prompt-tool','stdio'];
@@ -1189,28 +1178,28 @@ const {Plugin,PluginSettingTab,Setting,Modal,FuzzySuggestModal,AbstractInputSugg
 const crypto=require('crypto');
 const APP='Claude Note CLI';
 const names={claude:'Claude Code',codex:'Codex',openrouter:'OpenRouter'};
-const defaults={provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login',blocked:[]};
+const defaults={provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],allowAll:false,claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login',blocked:[]};
 const efforts={claude:['low','medium','high','xhigh','max'],codex:['minimal','low','medium','high','xhigh'],openrouter:['minimal','low','medium','high','xhigh']};
 const options={claude:['fable','opus','sonnet','haiku'],codex:[],openrouter:['openrouter/auto','openrouter/free']};
 const MAX_FILE=20000000;
 
 // Strings added in 1.1. Settings-only entries fall back to English.
-const grantIds=['covers'];
+const grantIds=['allowAll','allowAllDesc','allowAllOn'];
 const grantText={
-en:'Always allow covers:',
-ja:'「常に許可」の対象:',
-de:'„Immer erlauben“ gilt für:',
-es:'«Permitir siempre» se aplica a:',
-fr:'« Toujours autoriser » s’applique à :',
-id:'"Selalu izinkan" berlaku untuk:',
-it:'«Consenti sempre» vale per:',
-ko:'"항상 허용" 적용 범위:',
-'pt-BR':'"Sempre permitir" vale para:',
-tr:'"Her zaman izin ver" kapsamı:',
-uk:'«Завжди дозволяти» стосується:',
-vi:'"Luôn cho phép" áp dụng cho:',
-'zh-CN':'“总是允许”的范围：',
-'zh-TW':'「一律允許」的範圍：'
+en:'Allow all requests|While this is on, every request from Claude Code and Codex is allowed without asking. Requests that name a folder AI cannot access are still refused.|All requests are now allowed without asking. Turn this off in the settings: Allow all requests.',
+ja:'全ての要求を許可|オンの間は、Claude Code と Codex からの要求をすべて確認なしで許可します。AIがアクセスできないフォルダを含む要求は引き続き拒否します。|以後、全ての要求を確認なしで許可します。設定の「全ての要求を許可」でオフにできます。',
+de:'Alle Anfragen erlauben|Solange dies aktiv ist, werden alle Anfragen von Claude Code und Codex ohne Rückfrage erlaubt. Anfragen zu Ordnern ohne KI-Zugriff werden weiterhin abgelehnt.|Alle Anfragen werden jetzt ohne Rückfrage erlaubt. Ausschalten in den Einstellungen: Alle Anfragen erlauben.',
+es:'Permitir todas las solicitudes|Mientras esté activado, todas las solicitudes de Claude Code y Codex se permiten sin preguntar. Las que nombran una carpeta sin acceso para la IA se siguen denegando.|Ahora se permiten todas las solicitudes sin preguntar. Desactívalo en Ajustes: Permitir todas las solicitudes.',
+fr:'Autoriser toutes les demandes|Tant que cette option est activée, toutes les demandes de Claude Code et Codex sont autorisées sans confirmation. Celles qui visent un dossier interdit à l’IA restent refusées.|Toutes les demandes sont désormais autorisées sans confirmation. Désactivez-le dans les paramètres : Autoriser toutes les demandes.',
+id:'Izinkan semua permintaan|Selama aktif, semua permintaan dari Claude Code dan Codex diizinkan tanpa bertanya. Permintaan yang menyebut folder yang tidak boleh diakses AI tetap ditolak.|Semua permintaan kini diizinkan tanpa bertanya. Matikan di pengaturan: Izinkan semua permintaan.',
+it:'Consenti tutte le richieste|Finché è attivo, tutte le richieste di Claude Code e Codex sono consentite senza chiedere. Quelle che citano una cartella vietata all’IA restano negate.|Ora tutte le richieste sono consentite senza chiedere. Disattivalo nelle impostazioni: Consenti tutte le richieste.',
+ko:'모든 요청 허용|켜져 있는 동안 Claude Code와 Codex의 모든 요청을 묻지 않고 허용합니다. AI가 접근할 수 없는 폴더를 포함한 요청은 계속 거부합니다.|이제 모든 요청을 묻지 않고 허용합니다. 설정의 "모든 요청 허용"에서 끌 수 있습니다.',
+'pt-BR':'Permitir todos os pedidos|Enquanto estiver ligado, todos os pedidos do Claude Code e do Codex são permitidos sem perguntar. Pedidos que citam uma pasta sem acesso para a IA continuam negados.|Agora todos os pedidos são permitidos sem perguntar. Desligue nas configurações: Permitir todos os pedidos.',
+tr:'Tüm isteklere izin ver|Açıkken Claude Code ve Codex’in tüm isteklerine sormadan izin verilir. Yapay zekânın erişemeyeceği bir klasörü içeren istekler yine reddedilir.|Artık tüm isteklere sormadan izin veriliyor. Ayarlardan kapatın: Tüm isteklere izin ver.',
+uk:'Дозволити всі запити|Поки це ввімкнено, усі запити Claude Code і Codex дозволяються без запитання. Запити до папок, недоступних для ШІ, і далі відхиляються.|Тепер усі запити дозволяються без запитання. Вимкніть у налаштуваннях: Дозволити всі запити.',
+vi:'Cho phép mọi yêu cầu|Khi bật, mọi yêu cầu từ Claude Code và Codex được cho phép mà không hỏi. Yêu cầu chứa thư mục AI không được truy cập vẫn bị từ chối.|Giờ mọi yêu cầu được cho phép mà không hỏi. Tắt trong cài đặt: Cho phép mọi yêu cầu.',
+'zh-CN':'允许所有请求|开启期间，Claude Code 和 Codex 的所有请求都会直接允许，不再询问。涉及 AI 不可访问文件夹的请求仍会被拒绝。|此后所有请求都会直接允许。可在设置的“允许所有请求”中关闭。',
+'zh-TW':'允許所有請求|開啟期間，Claude Code 和 Codex 的所有請求都會直接允許，不再詢問。涉及 AI 無法存取資料夾的請求仍會被拒絕。|此後所有請求都會直接允許。可在設定的「允許所有請求」中關閉。'
 };
 const extraIds='attach close hint copy copied tooBig unsupported removeFile newChat claudeAuth codexAuth authAuto authSub authKey authLogin anthropicKey openaiKey envKey connection notes'.split(' ');
 const extra={
@@ -1316,21 +1305,16 @@ class NotePicker extends FuzzySuggestModal{
   onChooseItem(f){this.p.target=f;this.p.paint();this.after?.();}
 }
 class Approval extends Modal {
-  constructor(p,title,details,grant,resolve){super(p.app);Object.assign(this,{p,title,details,grant,resolve});}
+  constructor(p,title,details,resolve){super(p.app);Object.assign(this,{p,title,details,resolve});}
   onOpen(){
     const h=this.contentEl;el(h,'h3',this.title);
     el(h,'pre',JSON.stringify(this.details,null,2),'cnc-details');
-    // Deny, Always allow, Allow: Always allow sits between the two and is coloured as a warning,
-    // because it lets matching requests run later without asking.
+    // Deny, Allow all requests, Allow: Allow all requests sits between the two and is coloured as a warning,
+    // because every later request then runs without asking until it is turned off in the settings.
     const row=el(h,'div',null,'cnc-actions');
     button(row,this.p.t('deny'),()=>this.close());
-    // The dialog says what Always allow would cover, so the category is visible before it is saved.
-    const scope=el(h,'div',null,'cnc-grant');
-    scope.append(this.p.t('covers'));
-    const list=el(scope,'ul');for(const g of this.grant)el(el(list,'li'),'code',g);
-    h.insertBefore(scope,row);
-    const always=button(row,this.p.t('always'),()=>{this.answer={yes:true,remember:true};this.close();});
-    always.className='mod-warning';
+    const all=button(row,this.p.t('allowAll'),()=>{this.answer={yes:true,all:true};this.close();});
+    all.className='mod-warning';
     const yes=button(row,this.p.t('allow'),()=>{this.answer={yes:true,remember:false};this.close();});yes.className='mod-cta';
   }
   onClose(){this.resolve(this.answer || {yes:false});}
@@ -1359,6 +1343,7 @@ class Preferences extends PluginSettingTab{
       new Setting(h).setName(title).addText(x=>x.setPlaceholder(k).setValue(s[k]||'').onChange(v=>{s[k]=v.trim();p.save();}));
     new Setting(h).setName(t('notes')).setHeading();
     for(const k of ['history','time']) new Setting(h).setName(t(k)).addToggle(x=>x.setValue(s[k]).onChange(async v=>{s[k]=v;await p.save();p.paint();}));
+    new Setting(h).setName(t('allowAll')).setDesc(t('allowAllDesc')).addToggle(x=>x.setValue(!!s.allowAll).onChange(async v=>{s.allowAll=v;await p.save();}));
     new Setting(h).setName(t('reset')).addButton(x=>x.setButtonText(t('reset')).onClick(async()=>{s.grants=[];await p.save();new Notice(t('done'));}));
     new Setting(h).setName(t('blocked')).setHeading();
     let field;
@@ -1673,6 +1658,8 @@ class ClaudeNoteCli extends Plugin{
     // A request that names a folder AI cannot access is refused, even when a matching request was always allowed.
     const hit=blockedHit(details,blockedFolders(this.s.blocked));
     if(hit){new Notice(this.t('blockedDenied')+': '+hit,8000);return false;}
+    // Allow all requests (turned on from the dialog, off in the settings) answers every request without asking.
+    if(this.s.allowAll)return true;
     const cwd=this.app.vault.adapter.getBasePath();
     const needs=grantNeeds(provider,tool,scope||details,cwd,suggestions);
     // Approvals saved by 1.4.0 and earlier matched one exact request by its hash; they still work.
@@ -1681,16 +1668,13 @@ class ClaudeNoteCli extends Plugin{
     if(needs.every(n=>this.s.grants.some(g=>grantMatches(g,n))))return true;
     const signal=this.controller.signal;
     const answer=await new Promise(resolve=>{
-      const dialog=new Approval(this,tool,details,needs.map(n=>grantLabel(n,cwd)),resolve);
+      const dialog=new Approval(this,tool,details,resolve);
       this.dialog=dialog;const close=()=>dialog.close();signal.addEventListener('abort',close,{once:true});
       dialog.resolve=value=>{signal.removeEventListener('abort',close);resolve(value);};
       dialog.open();
     });
     if(this.dead||signal.aborted)return false;
-    if(answer.remember && answer.yes){
-      for(const n of needs)if(!this.s.grants.some(g=>grantMatches(g,n)&&JSON.stringify(g)===JSON.stringify(n)))this.s.grants.push(n);
-      await this.save();
-    }
+    if(answer.all){this.s.allowAll=true;await this.save();new Notice(this.t('allowAllOn'),8000);}
     return answer.yes;
   }
   voiceEngine(){
