@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.4.0';
+const VERSION='1.4.1';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -271,6 +271,107 @@ function wire(ctx, args, handle, init) {
     Promise.resolve().then(()=>init(api)).catch(e=>finish(e));
   });
 }
+// "Always allow" remembers a category of requests, not one exact request:
+// a command prefix, a folder for edits, a folder tree for reads, a web domain, or a tool name.
+// Compound commands, redirections and commands that can run arbitrary code are never remembered.
+const shellMeta=/[;&|<>`$(){}\n\r\\*?!]/;
+const riskyCommands=new Set('tee truncate rm rmdir sudo su doas dd mkfs shred chmod chown chgrp mv cp ln curl wget ssh scp sftp rsync nc ncat telnet eval exec source . sh bash zsh fish dash ksh csh tcsh node nodejs deno bun python python3 python2 perl ruby php lua osascript open xargs env nohup kill killall pkill launchctl shutdown reboot halt crontab security defaults diskutil powershell pwsh cmd find awk sed git-shell'.split(' '));
+// Commands whose second word chooses what they do, so the prefix keeps two words (git status, npm run).
+const subcommandTools=new Set('git npm pnpm yarn npx cargo go docker kubectl brew pip pip3 uv poetry gh make dotnet mvn gradle swift xcodebuild terraform helm rustup composer bundle rails flutter dart conda'.split(' '));
+function cmdWords(command){
+  const t=String(command||'').trim();
+  if(!t || shellMeta.test(t) || /['"]/.test(t)) return null;
+  const w=t.split(/\s+/);
+  if(/=/.test(w[0])) return null;
+  return w;
+}
+function commandPrefix(command,suggested){
+  const w=cmdWords(command);
+  if(!w) return null;
+  const head=path.basename(w[0]);
+  if(riskyCommands.has(head) || head!==w[0] && riskyCommands.has(w[0])) return null;
+  // Claude Code's own suggestion (for example "npm run *") is used when it is a plain prefix of this command.
+  const sug=typeof suggested==='string' && /^[^*?]+(:\*| \*)$/.test(suggested) ? suggested.replace(/(:\*| \*)$/,'').trim().split(/\s+/) : null;
+  if(sug && sug.length && sug.every((x,i)=>w[i]===x) && !sug.some(x=>shellMeta.test(x))) return sug;
+  // git -C dir push and the like: an option before the subcommand hides what runs, so nothing is remembered.
+  if(subcommandTools.has(head)) return w[1] && !w[1].startsWith('-') ? w.slice(0,2) : null;
+  return w.slice(0,1);
+}
+function matchesPrefix(command,prefix){
+  const w=cmdWords(command);
+  return !!w && w.length>=prefix.length && prefix.every((x,i)=>w[i]===x);
+}
+function inside(child,folder){
+  const rel=path.relative(folder,child);
+  return rel==='' || !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+function shellScript(command){
+  // Codex sends either a string or an argv list such as ["bash","-lc","git status"].
+  if(Array.isArray(command)){
+    if(command.length===3 && /^(ba|z|)sh$/.test(path.basename(command[0])) && /^-l?c$/.test(command[1])) return command[2];
+    return command.some(x=>/\s/.test(x))?null:command.join(' ');
+  }
+  return command;
+}
+const editTools=new Set(['Edit','Write','MultiEdit','NotebookEdit']);
+const readTools=new Set(['Read','Grep','Glob','LS']);
+// Returns the rule that "Always allow" would save for this request, or null when it cannot be remembered.
+function grantRule(provider,tool,input,cwd,suggestions){
+  input=input||{};
+  if(provider==='claude'){
+    if(tool==='Bash'){
+      const sug=(suggestions||[]).flatMap(x=>x?.type==='addRules'?x.rules||[]:[]).find(r=>r.toolName==='Bash')?.ruleContent;
+      const prefix=commandPrefix(input.command,sug);
+      return prefix?{provider,kind:'command',tool,prefix}:null;
+    }
+    if(editTools.has(tool)){
+      const file=input.file_path||input.notebook_path;
+      return typeof file==='string'?{provider,kind:'editFolder',tool:'edit',folder:path.dirname(path.resolve(cwd,file))}:null;
+    }
+    if(readTools.has(tool)){
+      const target=input.file_path||input.path||cwd;
+      if(typeof target!=='string')return null;
+      const abs=path.resolve(cwd,target);
+      return {provider,kind:'readTree',tool:'read',folder:tool==='Read'?path.dirname(abs):abs};
+    }
+    if(tool==='WebFetch'){
+      try{const host=new URL(input.url).hostname;return host?{provider,kind:'domain',tool,host}:null;}catch{return null;}
+    }
+    if(tool==='PowerShell') return null;
+    return {provider,kind:'tool',tool};
+  }
+  if(provider==='codex'){
+    if(tool==='item/commandExecution/requestApproval'){
+      const prefix=commandPrefix(shellScript(input.command));
+      return prefix && input.cwd?{provider,kind:'command',tool,prefix,cwd:path.resolve(input.cwd)}:null;
+    }
+    if(tool==='item/fileChange/requestApproval'){
+      const files=(input.changes||[]).map(c=>c?.path).filter(x=>typeof x==='string');
+      if(!files.length)return null;
+      const base=input.grantRoot||cwd;
+      const folders=[...new Set(files.map(f=>path.dirname(path.resolve(base,f))))];
+      return folders.length===1?{provider,kind:'editFolder',tool:'edit',folder:folders[0]}:null;
+    }
+  }
+  return null;
+}
+function grantMatches(rule,req){
+  if(!rule || typeof rule!=='object' || !req || rule.provider!==req.provider || rule.kind!==req.kind)return false;
+  if(rule.kind==='command')return rule.tool===req.tool && (rule.cwd||'')===(req.cwd||'') && req.prefix.length>=rule.prefix.length && rule.prefix.every((x,i)=>req.prefix[i]===x);
+  if(rule.kind==='editFolder')return rule.folder===req.folder;
+  if(rule.kind==='readTree')return inside(req.folder,rule.folder);
+  if(rule.kind==='domain')return rule.host===req.host;
+  if(rule.kind==='tool')return rule.tool===req.tool;
+  return false;
+}
+function grantLabel(rule,cwd){
+  const show=f=>{const r=path.relative(cwd,f);return inside(f,cwd)?(r||'.')+path.sep:f+path.sep;};
+  if(rule.kind==='command')return rule.prefix.join(' ')+' …'+(rule.cwd?'  ('+show(rule.cwd)+')':'');
+  if(rule.kind==='editFolder')return 'Edit: '+show(rule.folder)+'*';
+  if(rule.kind==='readTree')return 'Read: '+show(rule.folder)+'**';
+  if(rule.kind==='domain')return 'WebFetch: '+rule.host;
+  return rule.tool;
+}
 function claude(ctx){
   const args=['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--permission-mode','default','--permission-prompt-tool','stdio'];
   if(ctx.model) args.push('--model',ctx.model);
@@ -291,7 +392,7 @@ function claude(ctx){
     }
     if(m.type==='control_request'){
       const r=m.request;
-      const allowed=r.subtype==='can_use_tool' && await ctx.approve(r.tool_name,r.input,r.input);
+      const allowed=r.subtype==='can_use_tool' && await ctx.approve(r.tool_name,r.input,r.input,r.permission_suggestions);
       const response=allowed?{behavior:'allow',updatedInput:r.input}:{behavior:'deny',message:ctx.t('deny')};
       api.write({type:'control_response',response:{subtype:'success',request_id:m.request_id,response}});
     }
@@ -1036,6 +1137,23 @@ const options={claude:['fable','opus','sonnet','haiku'],codex:[],openrouter:['op
 const MAX_FILE=20000000;
 
 // Strings added in 1.1. Settings-only entries fall back to English.
+const grantIds=['covers','noRemember'];
+const grantText={
+en:'Always allow covers:|This request cannot be remembered (compound or risky command, or no category). Always allow is unavailable.',
+ja:'「常に許可」の対象:|この要求は記憶できません（複合コマンド・危険なコマンド、または分類できない要求）。「常に許可」は使えません。',
+de:'„Immer erlauben“ gilt für:|Diese Anfrage kann nicht gespeichert werden (zusammengesetzter oder riskanter Befehl oder keine Kategorie). „Immer erlauben“ ist nicht verfügbar.',
+es:'«Permitir siempre» se aplica a:|Esta solicitud no se puede recordar (comando compuesto o arriesgado, o sin categoría). «Permitir siempre» no está disponible.',
+fr:'« Toujours autoriser » s’applique à :|Cette demande ne peut pas être mémorisée (commande composée ou risquée, ou sans catégorie). « Toujours autoriser » n’est pas disponible.',
+id:'"Selalu izinkan" berlaku untuk:|Permintaan ini tidak dapat diingat (perintah gabungan atau berisiko, atau tanpa kategori). "Selalu izinkan" tidak tersedia.',
+it:'«Consenti sempre» vale per:|Questa richiesta non può essere ricordata (comando composto o rischioso, o senza categoria). «Consenti sempre» non è disponibile.',
+ko:'"항상 허용" 적용 범위:|이 요청은 기억할 수 없습니다(복합 명령, 위험한 명령 또는 분류할 수 없는 요청). "항상 허용"을 사용할 수 없습니다.',
+'pt-BR':'"Sempre permitir" vale para:|Este pedido não pode ser lembrado (comando composto ou arriscado, ou sem categoria). "Sempre permitir" não está disponível.',
+tr:'"Her zaman izin ver" kapsamı:|Bu istek hatırlanamaz (birleşik veya riskli komut ya da kategorisiz istek). "Her zaman izin ver" kullanılamaz.',
+uk:'«Завжди дозволяти» стосується:|Цей запит не можна запам’ятати (складена чи ризикована команда або запит без категорії). «Завжди дозволяти» недоступне.',
+vi:'"Luôn cho phép" áp dụng cho:|Không thể ghi nhớ yêu cầu này (lệnh ghép, lệnh rủi ro hoặc không phân loại được). Không dùng được "Luôn cho phép".',
+'zh-CN':'“总是允许”的范围：|无法记住此请求（复合命令、危险命令或无法分类的请求）。“总是允许”不可用。',
+'zh-TW':'「一律允許」的範圍：|無法記住此請求（複合指令、危險指令或無法分類的請求）。「一律允許」無法使用。'
+};
 const extraIds='attach close hint copy copied tooBig unsupported removeFile newChat claudeAuth codexAuth authAuto authSub authKey authLogin anthropicKey openaiKey envKey connection notes'.split(' ');
 const extra={
 en:'Add files|Close|Type a message and press Enter. Type / for commands, or add files with +.|Copy|Copied|Files over 20 MB cannot be added|This file type cannot be sent to OpenRouter|Remove|New chat|Claude Code sign-in|Codex sign-in|Automatic|Claude subscription|API key|ChatGPT sign-in|Anthropic API key|OpenAI API key|ANTHROPIC_API_KEY is set for apps on this Mac. In Automatic mode Claude Code uses this key and API usage is billed.|Connection|Notes',
@@ -1140,7 +1258,7 @@ class NotePicker extends FuzzySuggestModal{
   onChooseItem(f){this.p.target=f;this.p.paint();this.after?.();}
 }
 class Approval extends Modal {
-  constructor(p,title,details,canRemember,resolve){super(p.app);Object.assign(this,{p,title,details,canRemember,resolve});}
+  constructor(p,title,details,grant,resolve){super(p.app);Object.assign(this,{p,title,details,grant,resolve});}
   onOpen(){
     const h=this.contentEl;el(h,'h3',this.title);
     el(h,'pre',JSON.stringify(this.details,null,2),'cnc-details');
@@ -1148,8 +1266,13 @@ class Approval extends Modal {
     // because it lets matching requests run later without asking.
     const row=el(h,'div',null,'cnc-actions');
     button(row,this.p.t('deny'),()=>this.close());
+    // The dialog says what Always allow would cover, so the category is visible before it is saved.
+    const scope=el(h,'p',null,'cnc-grant');
+    if(this.grant){scope.append(this.p.t('covers')+' ');el(scope,'code',this.grant);}
+    else scope.setText(this.p.t('noRemember'));
+    h.insertBefore(scope,row);
     const always=button(row,this.p.t('always'),()=>{this.answer={yes:true,remember:true};this.close();});
-    always.className='mod-warning';always.disabled=!this.canRemember;
+    always.className='mod-warning';always.disabled=!this.grant;
     const yes=button(row,this.p.t('allow'),()=>{this.answer={yes:true,remember:false};this.close();});yes.className='mod-cta';
   }
   onClose(){this.resolve(this.answer || {yes:false});}
@@ -1221,7 +1344,7 @@ class ClaudeNoteCli extends Plugin{
     if(migrate){this.s.time=true;this.s.timeDefault12=true;}
     const [lang,locale]=language(getLanguage());this.locale=locale;this.lang=lang;this.labels=Object.fromEntries('model effort note history time provider native'.split(' ').map((k,i)=>[k,tips[lang].split('|')[i]]));
     const strings=words[lang].split('|'),more=(extra[lang]||'').split('|'),fallback=extra.en.split('|');
-    this.t=id=>{const i=ids.indexOf(id);if(i>=0)return strings[i]||id;const j=extraIds.indexOf(id);if(j>=0)return more[j]||fallback[j]||id;const k=blockedIds.indexOf(id);return (blockedText[lang]||blockedText.en).split('|')[k]||blockedText.en.split('|')[k]||id;};
+    this.t=id=>{const i=ids.indexOf(id);if(i>=0)return strings[i]||id;const j=extraIds.indexOf(id);if(j>=0)return more[j]||fallback[j]||id;const g=grantIds.indexOf(id);if(g>=0)return (grantText[lang]||grantText.en).split('|')[g];const k=blockedIds.indexOf(id);return (blockedText[lang]||blockedText.en).split('|')[k]||blockedText.en.split('|')[k]||id;};
     this.tail=Promise.resolve();this.chats=new Map();this.draft='';this.visible=false;this.files=[];
     if(migrate)this.save();
     this.addSettingTab(new Preferences(this));
@@ -1487,22 +1610,26 @@ class ClaudeNoteCli extends Plugin{
     this.approvalTail=result;
     return result;
   }
-  async approve(provider,tool,details,scope){
+  async approve(provider,tool,details,scope,suggestions){
     if(this.controller?.signal.aborted||this.dead)return false;
     // A request that names a folder AI cannot access is refused, even when a matching request was always allowed.
     const hit=blockedHit(details,blockedFolders(this.s.blocked));
     if(hit){new Notice(this.t('blockedDenied')+': '+hit,8000);return false;}
+    const cwd=this.app.vault.adapter.getBasePath();
+    const rule=scope?grantRule(provider,tool,scope,cwd,suggestions):null;
+    // Approvals saved by 1.4.0 and earlier matched one exact request by its hash; they still work.
     const key=scope?crypto.createHash('sha256').update(JSON.stringify([provider,tool,scope])).digest('hex'):null;
     if(key && this.s.grants.includes(key))return true;
+    if(rule && this.s.grants.some(g=>grantMatches(g,rule)))return true;
     const signal=this.controller.signal;
     const answer=await new Promise(resolve=>{
-      const dialog=new Approval(this,tool,details,!!key,resolve);
+      const dialog=new Approval(this,tool,details,rule?grantLabel(rule,cwd):null,resolve);
       this.dialog=dialog;const close=()=>dialog.close();signal.addEventListener('abort',close,{once:true});
       dialog.resolve=value=>{signal.removeEventListener('abort',close);resolve(value);};
       dialog.open();
     });
     if(this.dead||signal.aborted)return false;
-    if(answer.remember && answer.yes && key){this.s.grants.push(key);await this.save();}
+    if(answer.remember && answer.yes && rule){this.s.grants.push(rule);await this.save();}
     return answer.yes;
   }
   voiceEngine(){
@@ -1583,7 +1710,7 @@ class ClaudeNoteCli extends Plugin{
       if(files.length)entry.question=[text,...files.map(f=>'!'+this.app.fileManager.generateMarkdownLink(f.file,target?.path||''))].filter(Boolean).join('\n\n');
       await write();
       const launch=provider==='claude'?{env:claudeEnv(this)}:provider==='codex'?codexLaunch(this):{};
-      const ctx={provider,binary:s[provider],env:launch.env,apiKey:launch.apiKey,home:launch.home,files,cwd:this.app.vault.adapter.getBasePath(),model:s.models[provider],effort:s.efforts[provider],key:provider==='openrouter'?secret(this.app,'openrouter'):null,session:c,blocked:blockedFolders(s.blocked),signal:ctrl.signal,t:this.t,preview,prompt:text,approve:(tool,details,scope)=>this.queueApproval(provider,tool,details,scope)};
+      const ctx={provider,binary:s[provider],env:launch.env,apiKey:launch.apiKey,home:launch.home,files,cwd:this.app.vault.adapter.getBasePath(),model:s.models[provider],effort:s.efforts[provider],key:provider==='openrouter'?secret(this.app,'openrouter'):null,session:c,blocked:blockedFolders(s.blocked),signal:ctrl.signal,t:this.t,preview,prompt:text,approve:(tool,details,scope,suggestions)=>this.queueApproval(provider,tool,details,scope,suggestions)};
       const answer=await ({claude,codex,openrouter:router})[provider](ctx);
       if(!answer?.trim())throw Error(this.t('empty'));
       row.text=answer;row.md=true;row.source=target?.path||'';row.date=stamp?dateLabel(new Date(),this.locale):'';

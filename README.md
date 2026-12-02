@@ -1,4 +1,4 @@
-# Claude Note CLI 1.4.0
+# Claude Note CLI 1.4.1
 
 Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the Obsidian window, attach files, and write the conversation into your Markdown notes.
 
@@ -11,7 +11,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Claude-Note-CLI-1.4.0.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.4.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Claude-Note-CLI-1.4.1.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.4.1), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Claude Note CLI under **Community plugins**.
 4. Open a Markdown note, click the tab at the bottom, and choose a provider.
 
@@ -52,7 +52,17 @@ Use the **+** on the left of the input field to attach one or more files. You ca
 
 The panel's own commands are `/new`, `/help`, `/note`, `/model`, `/effort`, `/history on|off`, `/timestamps on|off` and `/voice`. `/new` resets the current panel conversation. The **New chat** button (a speech bubble with a plus sign) at the top right of the panel does the same. The slash commands Claude Code exposes are fetched from the CLI. Codex's `/review` and `/compact` call their dedicated APIs. Launch options and subcommands of both CLIs, and items that need Codex's own screens, are also shown as reference suggestions. Each suggestion has a short description. Choosing a launch option or a reference item for Codex's own screens shows its details in the panel.
 
-When a CLI asks for confirmation, the panel shows the operation and three buttons: **Deny**, **Always allow** and **Allow**. **Always allow** is coloured as a warning, because matching requests then run without asking. Remembered approvals are limited to this vault and provider, and are matched on the request as well as the tool name. If the CLI does not provide the details needed to identify a request, you are asked each time. **Forget approvals** in the settings clears all remembered approvals.
+When a CLI asks for confirmation, the panel shows the operation and three buttons: **Deny**, **Always allow** and **Allow**. **Always allow** is coloured as a warning, because matching requests then run without asking. The dialog shows what **Always allow** covers before you choose it. Remembered approvals are limited to this vault and provider and cover a category of requests, as in Claude Code:
+
+| Request | Always allow covers |
+|---|---|
+| Shell command (Claude Code Bash, Codex) | Commands that start with the same command, for example `git status …` or `npm run …` (Claude Code's own suggestion is used when it has one). For Codex, also the same working folder. |
+| Edit, Write (Claude Code), file changes (Codex) | Edits to files directly in the same folder |
+| Read, Grep, Glob | Reads in the same folder and its subfolders |
+| WebFetch | The same domain |
+| Other tools, such as MCP tools | The same tool |
+
+Compound commands (`&&`, `|`, `;`, redirection, `$(…)`), commands with quotes or variables, commands that run other code or delete or move files (such as `rm`, `sudo`, `curl`, `python`, `node`, `bash`) and Codex file changes across several folders are never remembered: **Always allow** is unavailable for them and you are asked each time. **Forget approvals** in the settings clears all remembered approvals.
 
 ## Folders AI cannot access
 
