@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.5.0';
+const VERSION='1.5.1';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -178,18 +178,54 @@ function codexGuard(folders){
   const name='claude-note-cli';
   return {default_permissions:name,permissions:{[name]:{filesystem:{':root':'read',':tmpdir':'write',':workspace_roots':{'.':'write',...Object.fromEntries(folders.map(f=>[f,'none']))}}}}};
 }
-// Every string (and object key) in an approval request, so a request naming a blocked folder is refused.
+// Text that is file content or prose rather than a path: an edit's old and new text, a file being written,
+// a diff, a task description. A word in it that happens to equal a folder name does not name the folder.
+const proseKeys=new Set(['content','old_string','new_string','new_source','diff','unified_diff','description','prompt','plan','reason','questions','todos','query','text']);
+// Every path-like string (and object key) in an approval request, so a request naming a blocked folder is refused.
 function texts(v,out=[]){
   if(typeof v==='string')out.push(v);
-  else if(v && typeof v==='object')for(const [k,x] of Object.entries(v)){if(!Array.isArray(v))out.push(k);texts(x,out);}
+  else if(Array.isArray(v))for(const x of v)texts(x,out);
+  else if(v && typeof v==='object')for(const [k,x] of Object.entries(v)){
+    if(proseKeys.has(k))continue;
+    // Grep's pattern is a regular expression; Glob's is a path pattern and has a slash or a wildcard.
+    if(k==='pattern' && typeof x==='string' && !/[/*]/.test(x))continue;
+    out.push(k);texts(x,out);
+  }
   return out;
 }
-function blockedHit(details,folders){
+// A request names a blocked folder when it holds a path inside that folder of the vault: the absolute path
+// (also with ~ for the home folder or with escaped spaces), or a path relative to the vault such as
+// Private, ./Private/a.md or "Private/**". A word that is only spelled like the folder, such as /private/tmp
+// on macOS or the keyword private in a command, is not the folder, so Allow all requests still allows it.
+function blockedHit(details,folders,cwd){
   if(!folders.length)return null;
-  const fold=x=>{x=x.replace(/\\/g,'/');return process.platform==='linux'?x:x.toLowerCase();};
-  const text=fold(texts(details).join('\n'));
+  const fold=x=>{x=String(x).replace(/\\/g,'/');return process.platform==='linux'?x:x.toLowerCase();};
+  const strings=texts(details).map(fold);
+  const base=fold(cwd).replace(/\/+$/,'');
+  const own=typeof details?.cwd==='string'?fold(details.cwd).replace(/\/+$/,''):'';
+  const roots=[...new Set([base,own].filter(r=>r===base||r.startsWith(base+'/')))];
+  const home=fold(os.homedir()).replace(/\/+$/,'');
+  const absolute=x=>x.startsWith('/')||/^[a-z]:\//i.test(x);
+  const join=(root,rel)=>path.posix.normalize(root+'/'+rel);
+  const within=(x,dir)=>x===dir||x.startsWith(dir+'/');
   const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-  return folders.find(f=>new RegExp('(?:^|[^\\p{L}\\p{N}_.-])'+esc(fold(f))+'(?=$|[^\\p{L}\\p{N}_.-])','mu').test(text))||null;
+  const end='(?=$|[^\\p{L}\\p{N}_.-])';
+  return folders.find(f=>{
+    const dir=join(base,fold(f));
+    // Absolute forms are searched in the whole text, since a vault path may contain spaces.
+    // A space escaped for the shell (\ ) reads as "/ " here, because backslashes were turned into slashes.
+    const tilde=home && within(dir,home)?'~'+dir.slice(home.length):null;
+    const forms=[dir,tilde].filter(Boolean).flatMap(x=>[x,x.replace(/ /g,'/ ')]);
+    const re=new RegExp('(?:'+[...new Set(forms)].map(esc).join('|')+')'+end,'mu');
+    if(strings.some(t=>re.test(t)))return true;
+    // Relative forms are single words, split at spaces, quotes, brackets and shell punctuation.
+    for(const t of strings)for(let w of t.split(/[\s'"`()[\]{}<>|;&,=]+/)){
+      if(!w || absolute(w) || w.startsWith('~') || /^[a-z][a-z0-9+.-]*:/i.test(w))continue;
+      w=w.replace(/^(?:\*\*\/)+/,'');
+      if(roots.some(r=>within(join(r,w),dir)))return true;
+    }
+    return false;
+  })||null;
 }
 function fileList(files){return files.length?'\n\nAttached files (saved in the vault):\n'+files.map(f=>'- '+f.path).join('\n'):'';}
 // Secrets live in Obsidian's secret storage; keys saved by version 1.0 (prefix "note-cli-") are still read.
@@ -1656,7 +1692,7 @@ class ClaudeNoteCli extends Plugin{
   async approve(provider,tool,details,scope,suggestions){
     if(this.controller?.signal.aborted||this.dead)return false;
     // A request that names a folder AI cannot access is refused, even when a matching request was always allowed.
-    const hit=blockedHit(details,blockedFolders(this.s.blocked));
+    const hit=blockedHit(details,blockedFolders(this.s.blocked),this.app.vault.adapter.getBasePath());
     if(hit){new Notice(this.t('blockedDenied')+': '+hit,8000);return false;}
     // Allow all requests (turned on from the dialog, off in the settings) answers every request without asking.
     if(this.s.allowAll)return true;
