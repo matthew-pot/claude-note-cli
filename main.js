@@ -153,9 +153,44 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.2.1';
+const VERSION='1.3.0';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
+// Folders AI cannot access: vault-relative paths without leading or trailing slashes.
+function blockedFolders(list){return [...new Set((list||[]).map(f=>String(f).replace(/\\/g,'/').replace(/\/{2,}/g,'/').replace(/^\/+|\/+$/g,'').trim()).filter(f=>f && f!=='.'))];}
+// Claude Code permission rules take an absolute path after "//", in POSIX form (C:\x is /c/x).
+function rulePath(abs){const p=abs.replace(/\\/g,'/'),m=/^([A-Za-z]):\//.exec(p);return '//'+(m?m[1].toLowerCase()+p.slice(2):p.replace(/^\/+/,''));}
+// Read and Edit deny rules cover Claude Code's file tools. Commands run in Claude Code's sandbox, which cannot
+// see the folders, and may not leave it. Where that sandbox does not exist (Windows), commands are turned off.
+function claudeGuard(cwd,folders){
+  if(!folders.length)return null;
+  const abs=folders.map(f=>path.join(cwd,f));
+  const deny=abs.flatMap(a=>['Read','Edit'].map(t=>t+'('+rulePath(a)+'/**)'));
+  const sandboxed=process.platform==='darwin'||process.platform==='linux';
+  if(!sandboxed)deny.push('Bash','PowerShell');
+  const settings={permissions:{deny}};
+  if(sandboxed)settings.sandbox={enabled:true,failIfUnavailable:true,autoAllowBashIfSandboxed:false,allowUnsandboxedCommands:false,network:{allowedDomains:['*'],allowLocalBinding:true,allowAllUnixSockets:true},filesystem:{denyRead:abs,denyWrite:abs}};
+  return JSON.stringify(settings);
+}
+// Codex: a permission profile like workspace-write in which the folders have no access at all.
+function codexGuard(folders){
+  if(!folders.length)return null;
+  const name='claude-note-cli';
+  return {default_permissions:name,permissions:{[name]:{filesystem:{':root':'read',':tmpdir':'write',':workspace_roots':{'.':'write',...Object.fromEntries(folders.map(f=>[f,'none']))}}}}};
+}
+// Every string (and object key) in an approval request, so a request naming a blocked folder is refused.
+function texts(v,out=[]){
+  if(typeof v==='string')out.push(v);
+  else if(v && typeof v==='object')for(const [k,x] of Object.entries(v)){if(!Array.isArray(v))out.push(k);texts(x,out);}
+  return out;
+}
+function blockedHit(details,folders){
+  if(!folders.length)return null;
+  const fold=x=>{x=x.replace(/\\/g,'/');return process.platform==='linux'?x:x.toLowerCase();};
+  const text=fold(texts(details).join('\n'));
+  const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  return folders.find(f=>new RegExp('(?:^|[^\\p{L}\\p{N}_.-])'+esc(fold(f))+'(?=$|[^\\p{L}\\p{N}_.-])','mu').test(text))||null;
+}
 function fileList(files){return files.length?'\n\nAttached files (saved in the vault):\n'+files.map(f=>'- '+f.path).join('\n'):'';}
 // Secrets live in Obsidian's secret storage; keys saved by version 1.0 (prefix "note-cli-") are still read.
 function secret(app,name){const s=app.secretStorage;return s.getSecret('claude-note-cli-'+name)||s.getSecret('note-cli-'+name)||'';}
@@ -241,6 +276,8 @@ function claude(ctx){
   if(ctx.model) args.push('--model',ctx.model);
   if(ctx.effort) args.push('--effort',ctx.effort);
   if(ctx.session.id) args.push('--resume',ctx.session.id);
+  const guard=claudeGuard(ctx.cwd,ctx.blocked||[]);
+  if(guard) args.push('--settings',guard);
   let finalText='';
   const files=ctx.files||[];
   // Images go inline; every file is also saved in the vault and listed by path for the Read tool.
@@ -300,7 +337,9 @@ function codex(ctx){
     await api.rpc('initialize',{clientInfo:{name:'claude_note_cli',title:'Claude Note CLI',version:VERSION},capabilities:{experimentalApi:true}});
     api.write({method:'initialized'});
     if(ctx.apiKey)await api.rpc('account/login/start',{type:'apiKey',apiKey:ctx.apiKey});
-    const opts={cwd:ctx.cwd,approvalPolicy:'on-request',sandbox:'workspace-write'};
+    const opts={cwd:ctx.cwd,approvalPolicy:'on-request'};
+    const guard=codexGuard(ctx.blocked||[]);
+    if(guard)opts.config=guard;else opts.sandbox='workspace-write';
     if(ctx.model) opts.model=ctx.model;
     const thread=ctx.session.id?await api.rpc('thread/resume',{...opts,threadId:ctx.session.id}):await api.rpc('thread/start',opts);
     ctx.session.id=thread.thread.id;
@@ -987,11 +1026,11 @@ const voiceLabels={
   'zh-TW':['語音辨識方式','語音語言','等候麥克風','錄音中','轉錄中']
 };
 
-const {Plugin,PluginSettingTab,Setting,Modal,FuzzySuggestModal,TFile,Notice,getLanguage,setIcon,ToggleComponent,MarkdownRenderer}=require('obsidian');
+const {Plugin,PluginSettingTab,Setting,Modal,FuzzySuggestModal,AbstractInputSuggest,TFolder,normalizePath,TFile,Notice,getLanguage,setIcon,ToggleComponent,MarkdownRenderer}=require('obsidian');
 const crypto=require('crypto');
 const APP='Claude Note CLI';
 const names={claude:'Claude Code',codex:'Codex',openrouter:'OpenRouter'};
-const defaults={provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login'};
+const defaults={provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login',blocked:[]};
 const efforts={claude:['low','medium','high','xhigh','max'],codex:['minimal','low','medium','high','xhigh'],openrouter:['minimal','low','medium','high','xhigh']};
 const options={claude:['fable','opus','sonnet','haiku'],codex:[],openrouter:['openrouter/auto','openrouter/free']};
 const MAX_FILE=20000000;
@@ -1013,6 +1052,25 @@ uk:'Додати файли|Закрити|Введіть повідомленн
 vi:'Thêm tệp|Đóng|Nhập tin nhắn rồi nhấn Enter. / để xem lệnh, + để thêm tệp.|Sao chép|Đã sao chép|Không thể thêm tệp lớn hơn 20 MB|Không thể gửi loại tệp này tới OpenRouter|Xóa|Cuộc trò chuyện mới',
 'zh-CN':'添加文件|关闭|输入消息后按 Enter 发送。输入 / 查看命令，点 + 添加文件。|复制|已复制|无法添加超过 20 MB 的文件|无法将此类文件发送到 OpenRouter|移除|新对话',
 'zh-TW':'新增檔案|關閉|輸入訊息後按 Enter 傳送。輸入 / 查看指令，按 + 新增檔案。|複製|已複製|無法新增超過 20 MB 的檔案|無法將此類檔案傳送到 OpenRouter|移除|新對話'
+};
+
+// Strings added in 1.3 for folders AI cannot access, translated into every language.
+const blockedIds='blocked blockedDesc blockedAdd blockedDenied'.split(' ');
+const blockedText={
+en:'Folders AI cannot access|Claude Code and Codex cannot read or change files in these folders or their subfolders, and commands run in a sandbox that hides them. OpenRouter only receives what you type and attach.|Add folder|Denied: this request uses a folder AI cannot access',
+ja:'AIがアクセスできないフォルダ|Claude Code と Codex は、これらのフォルダとサブフォルダ内のファイルを読むことも変更することもできません。コマンドはこれらのフォルダが見えないサンドボックスで実行されます。OpenRouter には入力した内容と添付したファイルだけが送られます。|フォルダを追加|AIがアクセスできないフォルダを使う操作のため拒否しました',
+de:'Ordner ohne KI-Zugriff|Claude Code und Codex können Dateien in diesen Ordnern und ihren Unterordnern weder lesen noch ändern; Befehle laufen in einer Sandbox, die sie verbirgt. OpenRouter erhält nur, was Sie eingeben und anhängen.|Ordner hinzufügen|Abgelehnt: Diese Anfrage betrifft einen Ordner ohne KI-Zugriff',
+es:'Carpetas sin acceso para la IA|Claude Code y Codex no pueden leer ni modificar archivos de estas carpetas ni de sus subcarpetas, y los comandos se ejecutan en un entorno aislado que las oculta. OpenRouter solo recibe lo que escribes y adjuntas.|Añadir carpeta|Denegado: esta solicitud usa una carpeta sin acceso para la IA',
+fr:'Dossiers interdits à l’IA|Claude Code et Codex ne peuvent ni lire ni modifier les fichiers de ces dossiers et de leurs sous-dossiers ; les commandes s’exécutent dans un bac à sable qui les masque. OpenRouter ne reçoit que ce que vous saisissez et joignez.|Ajouter un dossier|Refusé : cette demande utilise un dossier interdit à l’IA',
+id:'Folder yang tidak dapat diakses AI|Claude Code dan Codex tidak dapat membaca atau mengubah berkas di folder ini dan subfoldernya, dan perintah dijalankan di sandbox yang menyembunyikannya. OpenRouter hanya menerima apa yang Anda ketik dan lampirkan.|Tambah folder|Ditolak: permintaan ini memakai folder yang tidak dapat diakses AI',
+it:'Cartelle non accessibili all’IA|Claude Code e Codex non possono leggere né modificare i file in queste cartelle e nelle loro sottocartelle; i comandi vengono eseguiti in una sandbox che le nasconde. OpenRouter riceve solo ciò che scrivi e alleghi.|Aggiungi cartella|Negato: questa richiesta usa una cartella non accessibile all’IA',
+ko:'AI가 접근할 수 없는 폴더|Claude Code와 Codex는 이 폴더와 하위 폴더의 파일을 읽거나 변경할 수 없으며, 명령은 이 폴더가 보이지 않는 샌드박스에서 실행됩니다. OpenRouter에는 입력하고 첨부한 내용만 전송됩니다.|폴더 추가|거부됨: AI가 접근할 수 없는 폴더를 사용하는 요청입니다',
+'pt-BR':'Pastas sem acesso para a IA|O Claude Code e o Codex não podem ler nem alterar arquivos nestas pastas e em suas subpastas, e os comandos são executados em uma sandbox que as oculta. O OpenRouter só recebe o que você digita e anexa.|Adicionar pasta|Negado: este pedido usa uma pasta sem acesso para a IA',
+tr:'Yapay zekânın erişemeyeceği klasörler|Claude Code ve Codex bu klasörlerdeki ve alt klasörlerindeki dosyaları okuyamaz veya değiştiremez; komutlar bu klasörleri gizleyen bir korumalı alanda çalışır. OpenRouter yalnızca yazdığınızı ve eklediğinizi alır.|Klasör ekle|Reddedildi: bu istek yapay zekânın erişemeyeceği bir klasörü kullanıyor',
+uk:'Теки, недоступні для ШІ|Claude Code і Codex не можуть читати чи змінювати файли в цих теках та їхніх підтеках, а команди виконуються в пісочниці, яка їх приховує. OpenRouter отримує лише те, що ви вводите й додаєте.|Додати теку|Відхилено: цей запит використовує теку, недоступну для ШІ',
+vi:'Thư mục AI không được truy cập|Claude Code và Codex không thể đọc hay thay đổi tệp trong các thư mục này và thư mục con của chúng; lệnh chạy trong hộp cát ẩn các thư mục này. OpenRouter chỉ nhận những gì bạn nhập và đính kèm.|Thêm thư mục|Đã từ chối: yêu cầu này dùng thư mục AI không được truy cập',
+'zh-CN':'AI 无法访问的文件夹|Claude Code 和 Codex 无法读取或修改这些文件夹及其子文件夹中的文件，命令会在隐藏这些文件夹的沙盒中运行。OpenRouter 只会收到你输入和附加的内容。|添加文件夹|已拒绝：此请求使用了 AI 无法访问的文件夹',
+'zh-TW':'AI 無法存取的資料夾|Claude Code 和 Codex 無法讀取或修改這些資料夾及其子資料夾中的檔案，指令會在隱藏這些資料夾的沙盒中執行。OpenRouter 只會收到你輸入和附加的內容。|新增資料夾|已拒絕：此請求使用了 AI 無法存取的資料夾'
 };
 
 function el(parent,tag,txt,cls){
@@ -1086,6 +1144,14 @@ class Approval extends Modal {
   }
   onClose(){this.resolve(this.answer || {yes:false});}
 }
+class FolderSuggest extends AbstractInputSuggest{
+  getSuggestions(query){
+    const q=query.toLowerCase();
+    return this.app.vault.getAllLoadedFiles().filter(f=>f instanceof TFolder && !f.isRoot() && f.path.toLowerCase().includes(q)).slice(0,100);
+  }
+  renderSuggestion(folder,elm){elm.setText(folder.path);}
+  selectSuggestion(folder){this.setValue(folder.path);this.close();}
+}
 class Preferences extends PluginSettingTab{
   constructor(p){super(p.app,p);this.p=p;}
   display(){
@@ -1103,6 +1169,18 @@ class Preferences extends PluginSettingTab{
     new Setting(h).setName(t('notes')).setHeading();
     for(const k of ['history','time']) new Setting(h).setName(t(k)).addToggle(x=>x.setValue(s[k]).onChange(async v=>{s[k]=v;await p.save();p.paint();}));
     new Setting(h).setName(t('reset')).addButton(x=>x.setButtonText(t('reset')).onClick(async()=>{s.grants=[];await p.save();new Notice(t('done'));}));
+    new Setting(h).setName(t('blocked')).setHeading();
+    let field;
+    const add=async()=>{
+      const v=blockedFolders([normalizePath(field.getValue())])[0];
+      if(!v)return;
+      s.blocked=blockedFolders([...s.blocked,v]);await p.save();this.display();
+    };
+    new Setting(h).setName(t('blockedAdd')).setDesc(t('blockedDesc'))
+      .addText(x=>{field=x;x.setPlaceholder('Private');new FolderSuggest(this.app,x.inputEl);x.inputEl.addEventListener('keydown',e=>{if(e.key==='Enter' && !e.isComposing){e.preventDefault();add();}});})
+      .addButton(x=>x.setButtonText(t('blockedAdd')).onClick(add));
+    for(const folder of s.blocked)
+      new Setting(h).setName(folder).addExtraButton(x=>x.setIcon('trash-2').setTooltip(t('removeFile')).onClick(async()=>{s.blocked=s.blocked.filter(f=>f!==folder);await p.save();this.display();}));
     new Setting(h).setName(t('mic')).setHeading();
     new Setting(h).setName(p.vt('engine')).addDropdown(x=>{
       if(process.platform==='darwin')x.addOption('mac','macOS: Apple Speech');
@@ -1127,13 +1205,13 @@ class ClaudeNoteCli extends Plugin{
   async onload(){
     this.raw=(await this.loadData())||{};
     this.s={...defaults,...this.raw.terminalV1};
-    this.s.models={...this.s.models};this.s.efforts={...this.s.efforts};this.s.grants=[...this.s.grants];
+    this.s.models={...this.s.models};this.s.efforts={...this.s.efforts};this.s.grants=[...this.s.grants];this.s.blocked=blockedFolders(this.s.blocked);
     // 1.2: date and time next to each answer became the default; older saved settings switch once.
     const migrate=!this.s.timeDefault12;
     if(migrate){this.s.time=true;this.s.timeDefault12=true;}
     const [lang,locale]=language(getLanguage());this.locale=locale;this.lang=lang;this.labels=Object.fromEntries('model effort note history time provider native'.split(' ').map((k,i)=>[k,tips[lang].split('|')[i]]));
     const strings=words[lang].split('|'),more=(extra[lang]||'').split('|'),fallback=extra.en.split('|');
-    this.t=id=>{const i=ids.indexOf(id);if(i>=0)return strings[i]||id;const j=extraIds.indexOf(id);return more[j]||fallback[j]||id;};
+    this.t=id=>{const i=ids.indexOf(id);if(i>=0)return strings[i]||id;const j=extraIds.indexOf(id);if(j>=0)return more[j]||fallback[j]||id;const k=blockedIds.indexOf(id);return (blockedText[lang]||blockedText.en).split('|')[k]||blockedText.en.split('|')[k]||id;};
     this.tail=Promise.resolve();this.chats=new Map();this.draft='';this.visible=false;this.files=[];
     if(migrate)this.save();
     this.addSettingTab(new Preferences(this));
@@ -1401,6 +1479,9 @@ class ClaudeNoteCli extends Plugin{
   }
   async approve(provider,tool,details,scope){
     if(this.controller?.signal.aborted||this.dead)return false;
+    // A request that names a folder AI cannot access is refused, even when a matching request was always allowed.
+    const hit=blockedHit(details,blockedFolders(this.s.blocked));
+    if(hit){new Notice(this.t('blockedDenied')+': '+hit,8000);return false;}
     const key=scope?crypto.createHash('sha256').update(JSON.stringify([provider,tool,scope])).digest('hex'):null;
     if(key && this.s.grants.includes(key))return true;
     const signal=this.controller.signal;
@@ -1492,7 +1573,7 @@ class ClaudeNoteCli extends Plugin{
       if(files.length)entry.question=[text,...files.map(f=>'!'+this.app.fileManager.generateMarkdownLink(f.file,target?.path||''))].filter(Boolean).join('\n\n');
       await write();
       const launch=provider==='claude'?{env:claudeEnv(this)}:provider==='codex'?codexLaunch(this):{};
-      const ctx={provider,binary:s[provider],env:launch.env,apiKey:launch.apiKey,home:launch.home,files,cwd:this.app.vault.adapter.getBasePath(),model:s.models[provider],effort:s.efforts[provider],key:provider==='openrouter'?secret(this.app,'openrouter'):null,session:c,signal:ctrl.signal,t:this.t,preview,prompt:text,approve:(tool,details,scope)=>this.queueApproval(provider,tool,details,scope)};
+      const ctx={provider,binary:s[provider],env:launch.env,apiKey:launch.apiKey,home:launch.home,files,cwd:this.app.vault.adapter.getBasePath(),model:s.models[provider],effort:s.efforts[provider],key:provider==='openrouter'?secret(this.app,'openrouter'):null,session:c,blocked:blockedFolders(s.blocked),signal:ctrl.signal,t:this.t,preview,prompt:text,approve:(tool,details,scope)=>this.queueApproval(provider,tool,details,scope)};
       const answer=await ({claude,codex,openrouter:router})[provider](ctx);
       if(!answer?.trim())throw Error(this.t('empty'));
       row.text=answer;row.md=true;row.source=target?.path||'';row.date=stamp?dateLabel(new Date(),this.locale):'';
