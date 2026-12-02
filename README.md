@@ -1,4 +1,4 @@
-# Claude Note CLI 1.4.1
+# Claude Note CLI 1.4.2
 
 Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the Obsidian window, attach files, and write the conversation into your Markdown notes.
 
@@ -11,7 +11,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Claude-Note-CLI-1.4.1.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.4.1), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Claude-Note-CLI-1.4.2.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.4.2), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Claude Note CLI under **Community plugins**.
 4. Open a Markdown note, click the tab at the bottom, and choose a provider.
 
@@ -56,13 +56,13 @@ When a CLI asks for confirmation, the panel shows the operation and three button
 
 | Request | Always allow covers |
 |---|---|
-| Shell command (Claude Code Bash, Codex) | Commands that start with the same command, for example `git status …` or `npm run …` (Claude Code's own suggestion is used when it has one). For Codex, also the same working folder. |
+| Shell command (Claude Code Bash, Codex) | Each part of the command (split at `&&`, `\|\|`, `;`, `\|`) by how it starts, for example `git status …`, `npm run …`, `rm …`, `sudo rm …` or `python3 build.py …` (Claude Code's own suggestion is used when it has one). A command runs without asking when every part is covered. For Codex, also the same working folder. |
 | Edit, Write (Claude Code), file changes (Codex) | Edits to files directly in the same folder |
 | Read, Grep, Glob | Reads in the same folder and its subfolders |
 | WebFetch | The same domain |
 | Other tools, such as MCP tools | The same tool |
 
-Compound commands (`&&`, `|`, `;`, redirection, `$(…)`), commands with quotes or variables, commands that run other code or delete or move files (such as `rm`, `sudo`, `curl`, `python`, `node`, `bash`) and Codex file changes across several folders are never remembered: **Always allow** is unavailable for them and you are asked each time. **Forget approvals** in the settings clears all remembered approvals.
+Every request can be remembered. A part that cannot be split up safely (with `$(…)`, backticks, loops or subshells, `VAR=value` in front, inline code such as `python3 -c`, or `find` with `-exec` or `-delete`), and a request with no category, is remembered as that exact text and shown with `=` in the dialog.
 
 ## Folders AI cannot access
 

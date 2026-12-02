@@ -187,3 +187,4 @@
 /* What "Always allow" would cover, shown above the buttons. */
 .cnc-grant { margin: 14px 0 0; color: var(--text-muted); font-size: var(--font-ui-small); overflow-wrap: anywhere; }
 .cnc-grant code { color: var(--text-warning); }
+.cnc-grant ul { margin: 4px 0 0; padding-inline-start: 1.4em; max-height: 20vh; overflow: auto; }
