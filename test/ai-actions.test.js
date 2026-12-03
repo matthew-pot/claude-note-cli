@@ -11,7 +11,7 @@ const os = require('os');
 
 class Stub { constructor() {} }
 const obsidian = {
-  Plugin: Stub, PluginSettingTab: Stub, Setting: Stub, Modal: Stub, FuzzySuggestModal: Stub, AbstractInputSuggest: Stub,
+  Plugin: Stub, PluginSettingTab: Stub, Setting: Stub, Modal: Stub, FuzzySuggestModal: Stub, SuggestModal: Stub, AbstractInputSuggest: Stub,
   TFolder: Stub, TFile: Stub, ToggleComponent: Stub, MarkdownRenderer: Stub, Notice: Stub,
   normalizePath: s => s, getLanguage: () => 'en', setIcon: () => {},
   requestUrl: async () => ({ status: 404 }), loadMermaid: async () => ({ parse: async () => true }), editorInfoField: {},
@@ -194,7 +194,7 @@ test('Every notice and setting is translated into all 14 interface languages', (
 });
 
 test('Command IDs are fixed', () => {
-  assert.deepEqual(ai.aiVisible().map(a => a.id), ['ai-run-instruction', 'ai-run-instruction-replace', 'ai-prompt', 'ai-translate', 'ai-proofread', 'ai-summarize', 'ai-define', 'ai-diagram', 'ai-code', 'ai-map', 'ai-video', 'ai-link-card']);
+  assert.deepEqual(ai.aiVisible().map(a => a.id), ['ai-prompt', 'ai-run-instruction', 'ai-run-instruction-replace', 'ai-translate', 'ai-proofread', 'ai-summarize', 'ai-define', 'ai-diagram', 'ai-code', 'ai-map', 'ai-video', 'ai-link-card']);
 });
 
 // ---------- Editor range tracking (real CodeMirror) ----------
@@ -401,4 +401,148 @@ test('Quick target check for the command palette agrees with the full one', () =
   assert.equal(ai.aiHasTarget(editor('---\na: 1\n---\nbody', at(3, 1), at(3, 1))), true);
   assert.equal(ai.aiHasTarget(editor('abc\n  \nx', at(1, 0), at(1, 2))), false);
   assert.equal(ai.aiHasTarget(editor('abc\n\nx', at(0, 0), at(0, 2))), true);
+});
+
+// ---------- 1.7.2: target languages, link cards, markers ----------
+const TABLE = ['国連公用語', ['英語（アメリカ）', '英語（イギリス）', '英語（カナダ）', '中国語（中国大陸）', '中国語（台湾）', '中国語（香港）', 'スペイン語（ラテンアメリカ）', 'スペイン語（ヨーロッパ）', 'アラビア語', 'フランス語', 'ロシア語'],
+  '東アジア', ['日本語', '韓国語（韓国）', '韓国語（北朝鮮）', '広東語（粤語）', 'チベット語', 'モンゴル語'],
+  '東南アジア', ['インドネシア語', 'ベトナム語', 'タガログ語', 'タイ語', 'ジャワ語', 'ビルマ語', 'スンダ語', 'セブアノ語', 'マレー語', 'クメール語', 'イロカノ語', 'ヒリガイノン語', 'ミナンカバウ語', 'ラーオ語', 'ビコール語', 'アチェ語', 'バリ語', 'テトゥン語'],
+  '南アジア', ['ヒンディー語', 'ベンガル語', 'ウルドゥー語', 'マラーティー語', 'テルグ語', 'タミル語', '西パンジャーブ語', 'グジャラート語', 'カンナダ語', '東パンジャーブ語', 'オリヤー語', 'マラヤーラム語', 'マイティリー語', 'シンド語', 'パシュトー語', 'ネパール語', 'シンハラ語', 'アッサム語', 'バローチー語', 'サンターリー語', 'カシミール語', 'コンカニ語', 'サンスクリット語'],
+  '西アジア・中央アジア', ['トルコ語', 'ペルシャ語', 'ウズベク語', 'アゼルバイジャン語', 'クルド語（クルマンジー）', 'カザフ語', 'ウイグル語', 'ヘブライ語', 'タジク語', 'トルクメン語', 'クルド語（ソラニー）', 'キルギス語', 'アルメニア語', 'ジョージア語'],
+  'アフリカ', ['スワヒリ語', 'ハウサ語', 'アムハラ語', 'ヨルバ語', 'リンガラ語', 'オロモ語', 'イボ語', 'ズールー語', 'マダガスカル語', 'フラニ語', 'ソマリ語', 'コーサ語', 'アフリカーンス語', 'キニヤルワンダ語', 'バンバラ語', 'チェワ語', 'ルンディ語', 'セソト語', 'ガンダ語', 'ウォロフ語', 'アカン語', 'ショナ語', 'ツワナ語', 'ティグリニャ語', 'ペディ語', 'ギクユ語', 'コンゴ語', 'チルバ語', 'カビール語', 'タシルハイト語', 'ツォンガ語', 'ベンバ語', 'エウェ語', 'ヤオ語（アフリカ）', 'ルオ語', 'スワジ語', 'ヴェンダ語', '南ンデベレ語'],
+  '西洋', ['ポルトガル語（ブラジル）', 'ポルトガル語（ヨーロッパ）', 'ドイツ語（標準ドイツ語）', 'ドイツ語（スイス）', 'イタリア語', 'ポーランド語', 'ウクライナ語', 'オランダ語', 'ルーマニア語', 'セルビア語（キリル）', 'セルビア語（ラテン）', 'ギリシャ語', 'ハンガリー語', 'スウェーデン語', 'チェコ語', 'ハイチ・クレオール語', 'カタルーニャ語', 'ケチュア語', 'ブルガリア語', 'グアラニー語', 'アルバニア語', 'ベラルーシ語', 'デンマーク語', 'フィンランド語', 'クロアチア語', 'スロバキア語', 'ノルウェー語', 'シチリア語', 'ロンバルド語', 'リトアニア語', 'ボスニア語', 'ラトビア語', 'アイルランド語', 'エストニア語', 'イディッシュ語', 'ルクセンブルク語', 'マルタ語', 'アイスランド語', 'オック語', 'エスペラント語', 'ラテン語']];
+const MAJOR = ['英語（アメリカ）', '英語（イギリス）', '英語（カナダ）', '中国語（中国大陸）', '中国語（台湾）', '中国語（香港）', 'スペイン語（ラテンアメリカ）', 'スペイン語（ヨーロッパ）', 'アラビア語', 'フランス語', 'ロシア語', '日本語', '韓国語（韓国）', '韓国語（北朝鮮）', '広東語（粤語）',
+  'インドネシア語', 'ベトナム語', 'タガログ語', 'タイ語', 'ジャワ語', 'ヒンディー語', 'ベンガル語', 'ウルドゥー語', 'マラーティー語', 'テルグ語', 'タミル語', '西パンジャーブ語',
+  'トルコ語', 'ペルシャ語', 'スワヒリ語', 'ハウサ語', 'ポルトガル語（ブラジル）', 'ポルトガル語（ヨーロッパ）', 'ドイツ語（標準ドイツ語）', 'ドイツ語（スイス）', 'イタリア語'];
+const jaP = (s = {}) => ({ lang: 'ja', locale: 'ja', save() {}, s: { ai: { pairA: '', pairB: '', langPinned: [], langRecent: [], ...s } } });
+
+test('Target languages: the 151 languages of the table, in its order and categories', () => {
+  const L = ai.AI_LANGUAGES;
+  const expected = [];
+  for (let i = 0; i < TABLE.length; i += 2) for (const label of TABLE[i + 1]) expected.push([TABLE[i], label]);
+  assert.equal(L.length, 151);
+  const cat = Object.fromEntries(ai.AI_LANG_CATEGORIES.map(([id, ja]) => [id, ja]));
+  assert.deepEqual(L.map(l => [cat[l.category], l.label]), expected);
+  assert.equal(new Set(L.map(l => l.id)).size, 151);
+  for (const l of L) { assert.ok(l.en && l.promptName && l.id, l.label); assert.doesNotThrow(() => Intl.getCanonicalLocales(l.dn), l.dn); }
+  assert.deepEqual(L.filter(l => l.major).map(l => l.label), MAJOR);
+});
+
+test('Target languages: names given to the model say region, script and variety', () => {
+  const name = id => ai.aiLangPrompt(id);
+  assert.equal(name('zh-CN'), 'Simplified Chinese (Mainland China)');
+  assert.equal(name('zh-TW'), 'Traditional Chinese (Taiwan)');
+  assert.equal(name('zh-HK'), 'Traditional Chinese (Hong Kong), standard written Chinese, not written Cantonese');
+  assert.equal(name('yue'), 'Written Cantonese');
+  assert.equal(name('ko-KP'), 'Korean (North Korean standard)');
+  assert.equal(name('de-CH'), 'Swiss Standard German');
+  assert.equal(name('sr-Cyrl'), 'Serbian (Cyrillic script)');
+  assert.equal(name('kmr'), 'Kurdish (Kurmanji, Latin script)');
+  assert.equal(name('ckb'), 'Kurdish (Sorani, Arabic script)');
+  assert.equal(name('custom:津軽弁'), 'the language the user named "津軽弁"');
+  const sys = ai.aiAction('ai-translate').buildPrompt('x', { plugin: jaP() }, 'en-GB').system;
+  assert.match(sys, /^Translate the material into British English\. Follow the region, script/);
+});
+
+test('Target languages: search by Japanese name, English name or code', () => {
+  const p = jaP(), ids = q => ai.aiLangSearch(p, q).map(l => l.id);
+  assert.deepEqual(ids('セルビア'), ['sr-Cyrl', 'sr-Latn']);
+  assert.deepEqual(ids('せるびあ'), ['sr-Cyrl', 'sr-Latn']);
+  assert.deepEqual(ids('serbian'), ['sr-Cyrl', 'sr-Latn']);
+  assert.deepEqual(ids('sr').slice(0, 2), ['sr-Cyrl', 'sr-Latn']);
+  assert.equal(ids('ko-KP')[0], 'ko-KP');
+  assert.equal(ids('ＪＡ')[0], 'ja');
+  assert.ok(ids('cantonese').includes('yue'));
+  assert.ok(ids('クルド').length === 2);
+  assert.equal(ai.aiLangSearch(p, '').length, 151);
+  assert.equal(ai.aiFold('せるびあＡ').length, 'せるびあＡ'.length);
+});
+
+test('Target languages: names in every interface language are unique', () => {
+  for (const lang of ['en', 'ja', 'de', 'es', 'fr', 'id', 'it', 'ko', 'pt-BR', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW']) {
+    const m = ai.aiLangLabels({ lang, locale: lang });
+    const names = [...m.values()];
+    assert.equal(names.length, 151, lang);
+    assert.equal(new Set(names.map(n => n.toLowerCase())).size, 151, lang);
+    for (const l of ai.AI_LANGUAGES) { const n = m.get(l.id); assert.ok(n && (n === l.en || n === l.label || n.toLowerCase() !== l.dn.toLowerCase()), lang + ': ' + n); }
+  }
+  assert.equal(ai.aiLangLabel(jaP(), 'de-CH'), 'ドイツ語（スイス）');
+  assert.equal(ai.aiLangLabel(jaP(), 'custom:古典ギリシャ語'), '古典ギリシャ語');
+});
+
+test('Translation pair: defaults, old ids and typed languages', () => {
+  assert.deepEqual(ai.aiPair(jaP()), ['ja', 'en-US']);
+  assert.deepEqual(ai.aiPair({ ...jaP(), lang: 'en' }), ['en-US', 'ja']);
+  assert.deepEqual(ai.aiPair(jaP({ pairA: 'ja', pairB: 'ja' })), ['ja', 'en-US']);
+  assert.deepEqual(ai.aiPair(jaP({ pairB: 'custom:Klingon' })), ['ja', 'custom:Klingon']);
+  assert.deepEqual(ai.aiPair(jaP({ pairA: 'xx' })), ['ja', 'en-US']);
+});
+
+test('Link card: a callout laid out as a card, text escaped', () => {
+  const md = ai.aiCardMarkdown('card', 'https://www.anthropic.com/', { ogTitle: 'Home \\ Anthropic', description: 'AI *safety*\nand [research]', image: 'https://x.test/a b.png' });
+  assert.equal(md, '> [!link-card] [Home \\\\ Anthropic](https://www.anthropic.com/)\n> AI \\*safety\\* and \\[research\\]\n>\n> ![](https://x.test/a%20b.png)\n>\n> www.anthropic.com');
+  assert.equal(ai.aiCardMarkdown('card', 'https://a.test/x', { ogTitle: 'T' }), '> [!link-card] [T](https://a.test/x)\n>\n> a.test');
+});
+
+test('Link card: a word inside a sentence keeps its place as a link, the card goes below', () => {
+  assert.equal(ai.aiInline('I use Anthropic models.', 6, 15), true);
+  assert.equal(ai.aiInline('a\nAnthropic\nb', 2, 11), false);
+  assert.equal(ai.aiInline('- Anthropic', 2, 11), true);
+});
+
+test('Link card: writing the link and the card into the file', async () => {
+  const file = { path: 'n.md' };
+  const run = async (data, job, md) => {
+    const p = { dead: false, lang: 'en', ai: { views: new Set(), field: {}, notices: new Set() },
+      app: { vault: { data, getAbstractFileByPath: () => file, async process(f, fn) { this.data = fn(this.data); } } } };
+    const r = await ai.aiWrite(p, { id: 'j', from: 0, to: 0, file, ...job }, md);
+    return [r, p.app.vault.data];
+  };
+  const md = { replace: '[Anthropic](https://a.test/)', append: '> [!link-card] [A](https://a.test/)' };
+  assert.deepEqual(await run('I use Anthropic models.\n\nnext\n', { text: 'Anthropic', mode: 'replace' }, md),
+    ['ok', 'I use [Anthropic](https://a.test/) models.\n\n> [!link-card] [A](https://a.test/)\n\nnext\n']);
+  assert.deepEqual(await run('I use Anthropic models.\n', { text: 'Anthropic', mode: 'append' }, md),
+    ['ok', 'I use Anthropic models.\n\n> [!link-card] [A](https://a.test/)\n']);
+  assert.deepEqual(await run('see https://a.test/ here\n', { text: 'https://a.test/', mode: 'replace' }, { replace: null, append: 'CARD' }),
+    ['ok', 'see https://a.test/ here\n\nCARD\n']);
+});
+
+test('Notes: terminal turns are marked with the new name, old markers are still recognized', () => {
+  const patch = require('../main.js').patchTurn;
+  const e = { id: 'x1', user: 'You', question: 'Q', provider: 'Claude', date: '', answer: null };
+  const pending = patch('', e);
+  assert.match(pending, /<!-- neurodian:x1:pending -->/);
+  assert.doesNotMatch(pending, /claude-note-cli/);
+  const done = patch(pending, { ...e, answer: 'A' });
+  assert.match(done, /<!-- neurodian:x1:complete -->/);
+  assert.equal(patch(done, { ...e, answer: 'B' }), done);
+  const old = 'x\n\n<!-- claude-note-cli:x1:pending -->\n';
+  const fromOld = patch(old, { ...e, answer: 'A' });
+  assert.doesNotMatch(fromOld, /pending/);
+  assert.match(fromOld, /neurodian:x1:complete/);
+  const oldDone = 'y <!-- claude-note-cli:x1:complete -->';
+  assert.equal(patch(oldDone, { ...e, answer: 'B' }), oldDone);
+});
+
+test('Link card: a title that names the site', () => {
+  assert.equal(ai.aiCardTitle({ ogTitle: 'Home', pageTitle: 'Home \\ Anthropic' }), 'Home \\ Anthropic');
+  assert.equal(ai.aiCardTitle({ ogTitle: 'Company', pageTitle: 'Company', siteName: 'Anthropic' }), 'Company – Anthropic');
+  assert.equal(ai.aiCardTitle({ ogTitle: 'Obsidian - Sharpen your thinking', pageTitle: 'Obsidian', siteName: 'Obsidian' }), 'Obsidian - Sharpen your thinking');
+  assert.equal(ai.aiCardTitle({ ogTitle: '', pageTitle: 'Page' }), 'Page');
+});
+
+test('Translate: material that comes back unchanged is asked for once more', async () => {
+  const a = ai.aiAction('ai-translate'), calls = [];
+  const ctx = { plugin: jaP(), input: '昨日', option: 'zh-HK', action: a, callCli: async req => { calls.push(req.system); return { text: '昨天' }; } };
+  const r = await a.finalize({ text: '昨日\n' }, ctx);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /not written in the target language yet/);
+  assert.equal(r.markdown, '> [!quote]\n> 昨天');
+  calls.length = 0;
+  assert.equal((await a.finalize({ text: '昨天' }, ctx)).markdown, '> [!quote]\n> 昨天');
+  assert.equal((await a.finalize({ text: '昨日' }, { ...ctx, routed: true })).markdown, '> [!quote]\n> 昨日');
+  assert.equal(calls.length, 0);
+  const same = { ...ctx, callCli: async req => { calls.push(req.model); return { text: '昨日' }; } };
+  assert.equal((await a.finalize({ text: '昨日' }, same)).kind, 'fail');
+  assert.deepEqual(calls, ['sonnet']);
 });

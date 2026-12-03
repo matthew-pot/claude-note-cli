@@ -206,6 +206,101 @@
   color: var(--text-muted);
 }
 .cnc-ai-cancel svg { width: 0.9em; height: 0.9em; }
+/* Progress next to a running action: a spinner and words ("AI is working… 5s"), and a count in the status bar. */
+.cnc-ai-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 6px;
+  padding: 0 4px 0 6px;
+  border-radius: var(--radius-s);
+  background-color: rgba(var(--color-purple-rgb), 0.12);
+  color: var(--text-muted);
+  font-size: var(--font-smaller);
+  line-height: 1.6;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+.cnc-ai-status .cnc-ai-cancel { margin-inline-start: 0; }
+.cnc-ai-spinner {
+  display: inline-block;
+  flex: none;
+  width: 0.8em;
+  height: 0.8em;
+  border: 2px solid rgba(var(--color-purple-rgb), 0.9);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: cnc-ai-spin 0.9s linear infinite;
+}
+@keyframes cnc-ai-spin { to { transform: rotate(360deg); } }
+@keyframes cnc-ai-fade { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) {
+  .cnc-ai-spinner { animation: cnc-ai-fade 2s ease-in-out infinite; }
+}
+.cnc-ai-bar { display: inline-flex; align-items: center; gap: 6px; }
+.cnc-hidden { display: none !important; }
 .cnc-ai-notice { display: flex; flex-direction: column; gap: 6px; white-space: pre-wrap; }
 .cnc-ai-notice button { align-self: flex-start; }
 .cnc-ai-prompt { width: 100%; min-height: 6em; resize: vertical; }
+
+/* Link card: a callout of type "link-card" laid out as a card. Without the plugin it stays a plain callout. */
+.callout[data-callout="link-card"] {
+  --callout-color: var(--color-base-70-rgb, 128, 128, 128);
+  --callout-icon: lucide-link;
+  background-color: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  mix-blend-mode: normal;
+}
+.callout[data-callout="link-card"] > .callout-title { font-weight: var(--bold-weight); }
+.callout[data-callout="link-card"] > .callout-title a { text-decoration: none; }
+.callout[data-callout="link-card"] > .callout-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--size-4-4, 16px);
+  align-items: start;
+}
+.callout[data-callout="link-card"] > .callout-content > * { grid-column: 1; margin: 0.25em 0; }
+.callout[data-callout="link-card"] > .callout-content > p:not(:has(img)):not(:last-child) {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--text-normal);
+}
+.callout[data-callout="link-card"] > .callout-content > p:has(img) { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.callout[data-callout="link-card"] > .callout-content > p:has(img) img {
+  display: block;
+  width: 160px;
+  max-width: 30vw;
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+}
+.callout[data-callout="link-card"] > .callout-content > p:last-child:not(:has(img)) {
+  color: var(--text-muted);
+  font-size: var(--font-smaller);
+}
+
+/* Target language picker: names of the most spoken languages in bold, matched letters in colour, one line per row. */
+.cnc-lang-item { display: flex; align-items: center; gap: var(--size-4-2, 8px); white-space: nowrap; }
+.cnc-lang-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cnc-lang-major { font-weight: var(--bold-weight); }
+.cnc-lang-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.cnc-lang-hit { color: var(--text-accent); font-weight: inherit; }
+.cnc-lang-meta { flex: none; display: inline-flex; align-items: center; gap: var(--size-4-2, 8px); margin-inline-start: auto; }
+.cnc-lang-cat, .cnc-lang-tag { color: var(--text-faint); font-size: var(--font-ui-smaller); }
+.cnc-lang-tag { color: var(--text-accent); }
+.cnc-lang-pin { padding: 0 2px; height: auto; color: var(--text-faint); opacity: 0; }
+.cnc-lang-item.is-selected .cnc-lang-pin, .cnc-lang-item:hover .cnc-lang-pin, .cnc-lang-pin.is-pinned { opacity: 1; }
+.cnc-lang-pin.is-pinned { color: var(--text-accent); }
+.cnc-lang-pin svg { width: var(--icon-xs, 14px); height: var(--icon-xs, 14px); }
+.cnc-lang-first { box-shadow: inset 0 1px 0 var(--background-modifier-border); }
+.cnc-lang-input { width: 100%; }

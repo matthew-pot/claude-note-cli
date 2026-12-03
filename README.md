@@ -1,4 +1,4 @@
-# Neurodian 1.7.1
+# Neurodian 1.7.2
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
@@ -13,7 +13,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Neurodian-1.7.1.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/1.7.1), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Neurodian-1.7.2.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/1.7.2), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Neurodian under **Community plugins**.
 4. Open a Markdown note, click the tab at the bottom, and choose a provider.
 
@@ -46,10 +46,10 @@ Run AI on the selected text (or the line with the cursor) from **AI actions ▸*
 
 | Action | What it does | Writes by default |
 | --- | --- | --- |
+| Run with instruction… | Runs an instruction you type on the selected text | Below |
 | Run selected instruction | Runs an instruction written in the note (for example “turn this paragraph into a table” or “map of Tokyo Station”). Instructions that ask for a translation, summary, proofreading, map, video or link card go through that action | Below (the instruction stays) |
 | Run selected instruction and replace | The same, replacing the instruction with the result. In the editor menu, holding Option (Alt) does the same | Replace |
-| Run with instruction… | Runs an instruction you type on the selected text | Below |
-| Translate… | Into the language you choose. “Automatic” switches between Obsidian’s language and English | Below, as `> [!quote]` |
+| Translate… | Into one of 151 languages and regional varieties (for example British English, Traditional Chinese for Hong Kong, Swiss Standard German, Serbian in Cyrillic or Latin script), or a language you type. “Automatic” switches between Obsidian’s language and English | Below, as `> [!quote]` |
 | Proofread | Fixes typos and awkward sentences | Replace |
 | Summarize | 3 to 5 bullet points | Below, as `> [!summary]` |
 | Look up meaning | Definition and examples, marked AI-generated | Below, as `> [!info]` |
@@ -57,9 +57,11 @@ Run AI on the selected text (or the line with the cursor) from **AI actions ▸*
 | Turn into code… | Code in the language you choose | Replace |
 | Embed map | Google Maps for a place, with an official search link | Replace |
 | Embed video | Finds a YouTube video with web search and embeds it after checking that it exists | Replace |
-| Make link card | Finds the official site for keywords (or takes a URL), checks that it responds and reads its title | Replace |
+| Make link card | Finds the official site for keywords (or takes a URL), checks that it responds and makes a card with the page’s title, description and image. A word inside a sentence stays where it is as a link, and the card goes below the paragraph | Replace |
 
-- Nothing is written into the note while an action runs. The range is highlighted; the × next to it cancels that action, and **Cancel AI actions** cancels all of them.
+- Nothing is written into the note while an action runs. The range is highlighted and followed by a spinner and the time so far (“AI is working… 5s”, or “Waiting for its turn…”); the status bar shows how many actions are running. The × next to it cancels that action, and **Cancel AI actions** cancels all of them.
+- The language picker of Translate… lists pinned languages, the last five you used, then all languages by region; search by name, English name or language code (for example “serbian” or “sr”). Pin a language with its pin button or ⌘P (Ctrl+P). The most widely spoken languages are in bold.
+- A link card is a callout (`> [!link-card]`) that Neurodian lays out as a card, so the note stays readable without the plugin. Markdown links and the Link Embed and Auto Card Link formats can be chosen in Settings → AI actions.
 - The result is written as one change, so one undo restores the note. If you edit the text while waiting, the result is added below instead of replacing it; if the text or the note is gone, nothing is written and a notice lets you copy the result.
 - AI actions don’t run inside properties (front matter), and properties are never sent.
 - `claude` starts in an empty temporary folder outside the vault, without tools (web search only for link cards, videos and, if turned on, Look up meaning), without MCP servers or skills. It can’t read or write files or run commands.
