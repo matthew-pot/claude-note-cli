@@ -1,4 +1,4 @@
-/* Claude Note CLI
+/* Neurodian (formerly Claude Note CLI)
    One accent per provider: it marks who you are talking to (top edge, focus ring, send button).
    Everything else follows the active Obsidian theme. */
 .cnc-dock {
@@ -184,3 +184,28 @@
   .cnc-mic[data-phase="recording"] { animation: cnc-breathe 1.6s ease-in-out infinite; }
   .cnc-mic[data-phase="waiting"] svg, .cnc-mic[data-phase="processing"] svg { animation: cnc-spin 1s linear infinite; }
 }
+
+/* AI actions: the range being processed. Nothing is written into the note while it runs. */
+.cnc-ai-pending {
+  background-color: rgba(var(--color-purple-rgb), 0.12);
+  border-bottom: 1px dashed rgba(var(--color-purple-rgb), 0.7);
+  animation: cnc-ai-pulse 1.6s ease-in-out infinite;
+}
+@keyframes cnc-ai-pulse {
+  50% { background-color: rgba(var(--color-purple-rgb), 0.24); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cnc-ai-pending { animation: none; }
+}
+.cnc-ai-cancel {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-start: 4px;
+  padding: 0 2px;
+  height: 1.2em;
+  color: var(--text-muted);
+}
+.cnc-ai-cancel svg { width: 0.9em; height: 0.9em; }
+.cnc-ai-notice { display: flex; flex-direction: column; gap: 6px; white-space: pre-wrap; }
+.cnc-ai-notice button { align-self: flex-start; }
+.cnc-ai-prompt { width: 100%; min-height: 6em; resize: vertical; }

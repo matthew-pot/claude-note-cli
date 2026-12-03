@@ -1,4 +1,4 @@
-Claude Note CLI
+Neurodian (formerly Claude Note CLI)
 Copyright (c) 2026 Matthew
 
 This plugin (main.js, styles.css, manifest.json, the user-interface
@@ -12,7 +12,7 @@ optional cloud speech services (OpenAI, Google Gemini, Groq, Deepgram) are
 reached only with the user's own API keys.
 
 "Claude" and "Claude Code" are trademarks of Anthropic. "Codex" and "OpenAI"
-are trademarks of OpenAI. "Gemini" is a trademark of Google. "Obsidian",
+are trademarks of OpenAI. "Gemini", "Google Maps" and "YouTube" are trademarks of Google. "Obsidian",
 "OpenRouter", "Groq" and "Deepgram" are trademarks of their owners. This is an
 independent project and is not affiliated with, endorsed by, or sponsored by
 those companies.

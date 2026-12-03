@@ -1,8 +1,10 @@
-# Claude Note CLI 1.5.0
+# Neurodian 1.7.0
+
+Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
 Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the Obsidian window, attach files, and write the conversation into your Markdown notes.
 
-For Obsidian desktop 1.11.4 or later. Open and close the panel with the **Terminal** tab at the bottom edge of the window, or with **Claude Note CLI: Terminal** in the command palette.
+For Obsidian desktop 1.11.4 or later. Open and close the panel with the **Terminal** tab at the bottom edge of the window, or with **Neurodian: Terminal** in the command palette.
 
 A Japanese version of this document is in [README.ja.md](README.ja.md).
 
@@ -11,8 +13,8 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Claude-Note-CLI-1.5.0.zip` from the [release](https://github.com/matthew-pot/claude-note-cli/releases/tag/1.5.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
-3. Restart Obsidian and enable Claude Note CLI under **Community plugins**.
+2. Download `Neurodian-1.7.0.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/1.7.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+3. Restart Obsidian and enable Neurodian under **Community plugins**.
 4. Open a Markdown note, click the tab at the bottom, and choose a provider.
 
 The release also carries `main.js`, `manifest.json` and `styles.css` on their own. Those three files are enough for everything except the macOS on-device speech recognition, which needs `NoteSpeech.app` in the plugin folder.
@@ -24,7 +26,7 @@ The release also carries `main.js`, `manifest.json` and `styles.css` on their ow
 - **Codex** uses `codex app-server`. Sign in with `codex` first. Selecting the model field fetches the list of models the CLI can use; you can also type a model ID.
 - Choosing **API key** under **Codex sign-in** runs Codex with the OpenAI API key saved in the settings. `codex app-server` does not read the environment variable `OPENAI_API_KEY`, so the plugin registers the key with Codex. To avoid overwriting your ChatGPT sign-in, it then uses a separate folder, `~/.claude-note-cli/codex`, with a copy of the settings in `~/.codex/config.toml`. Switching the sign-in method starts a new Codex conversation.
 - **OpenRouter** needs an API key saved in the settings, which is kept in Obsidian's secret storage. The environment variable `OPENROUTER_API_KEY` also works. Fetching the model list needs an internet connection.
-- If a CLI can't be found, enter the full path of its executable in Claude Note CLI's settings. On a Mac, `command -v claude` or `command -v codex` in a terminal shows it.
+- If a CLI can't be found, enter the full path of its executable in Neurodian's settings. On a Mac, `command -v claude` or `command -v codex` in a terminal shows it.
 - The model and thinking effort are remembered per provider. **Automatic** uses the provider's default. Which effort levels a model accepts depends on the model.
 - Claude Code and Codex work in the current vault. What is sent to OpenRouter is the questions and answers of the same conversation. Choosing a note only sets where the conversation is written.
 
@@ -37,6 +39,43 @@ Press Enter to send and Shift+Enter for a new line. Confirming a Japanese (or ot
 `-----` is placed before each question, and `=====` before and after each answer. The time shown is the local time on your computer when the answer finished, followed by its time zone, for example (JST). By default each answer shows its date and time, both in the panel and in the note; turn this off with **Answer timestamps** in the settings. With English (GB), dates are day/month/year and times use the 24-hour clock.
 
 The conversation in the panel is kept per note and per provider, and is cleared when the plugin restarts. With **Write to note** off, nothing is written to the Markdown. Claude Code and Codex save their sessions according to each CLI's own settings.
+
+## AI actions
+
+Run AI on the selected text (or the line with the cursor) from **AI actions ▸** in the editor menu (right-click) or from the command palette, and write the result into the note. The plugin runs your local Claude Code (`claude`) non-interactively, so your Claude subscription sign-in is used and no API key is needed. AI actions always use `claude`, whichever provider the panel uses.
+
+| Action | What it does | Writes by default |
+| --- | --- | --- |
+| Run selected instruction | Runs an instruction written in the note (for example “turn this paragraph into a table” or “map of Tokyo Station”). Instructions that ask for a translation, summary, proofreading, map, video or link card go through that action | Below (the instruction stays) |
+| Run selected instruction and replace | The same, replacing the instruction with the result. In the editor menu, holding Option (Alt) does the same | Replace |
+| Run with instruction… | Runs an instruction you type on the selected text | Below |
+| Translate… | Into the language you choose. “Automatic” switches between Obsidian’s language and English | Below, as `> [!quote]` |
+| Proofread | Fixes typos and awkward sentences | Replace |
+| Summarize | 3 to 5 bullet points | Below, as `> [!summary]` |
+| Look up meaning | Definition and examples, marked AI-generated | Below, as `> [!info]` |
+| Diagram or table… | Mermaid diagram, table or bullet list. Mermaid is checked and replaced by a list if it can’t be drawn | Below |
+| Turn into code… | Code in the language you choose | Replace |
+| Embed map | Google Maps for a place, with an official search link | Replace |
+| Embed video | Finds a YouTube video with web search and embeds it after checking that it exists | Replace |
+| Make link card | Finds the official site for keywords (or takes a URL), checks that it responds and reads its title | Replace |
+
+- Nothing is written into the note while an action runs. The range is highlighted; the × next to it cancels that action, and **Cancel AI actions** cancels all of them.
+- The result is written as one change, so one undo restores the note. If you edit the text while waiting, the result is added below instead of replacing it; if the text or the note is gone, nothing is written and a notice lets you copy the result.
+- AI actions don’t run inside properties (front matter), and properties are never sent.
+- `claude` starts in an empty temporary folder outside the vault, without tools (web search only for link cards, videos and, if turned on, Look up meaning), without MCP servers or skills. It can’t read or write files or run commands.
+- Claude is told not to follow instructions found inside notes, but a model can still return wrong text or URLs. URLs and videos are checked before they are written, but a page that exists and is the wrong one can’t be told apart.
+- Each action uses your Claude usage (Run selected instruction calls Claude up to twice). Concurrency, time limit, how each action writes and the model per action are in Settings → AI actions. No hotkeys are assigned by default.
+- Verified on macOS only. Windows and Linux are supported by design but not yet verified. Claude Code 2.1.335 or later is required.
+
+**What is sent where**
+
+| What | Where | When |
+| --- | --- | --- |
+| The selected text and the note (without properties) | `claude`’s provider (Anthropic by default, or the provider you configured) | When an AI action runs |
+| Search keywords | The same (web search runs at the provider) | Link cards, videos (and Look up meaning if turned on) |
+| The linked URL | That URL’s server | When a link card is made (checking it responds, reading its title) |
+| The video URL | YouTube (oEmbed) | When a video is embedded |
+| The place name | Google Maps | Each time the map is shown |
 
 ## Attaching files
 
@@ -82,7 +121,7 @@ The folders are hidden from the AI, not encrypted: a note you write the conversa
 
 - **On Apple silicon with macOS 26 or later**, SpeechAnalyzer and SpeechTranscriber are used, and the required language model is downloaded from Apple the first time. The first transcription may take a while. Audio is processed on the device.
 - **On other supported Macs**, and for languages the method above can't handle, Apple's earlier on-device speech recognition is tried. Allow speech recognition for "Claude Note CLI Speech". The Mac needs dictation data for the language; some languages are not supported on the device.
-- **whisper.cpp** can also be chosen. Enter the paths of `whisper-cli` and a multilingual model (for example `ggml-base.bin`) in Claude Note CLI's settings. See [whisper.cpp's quick start](https://github.com/ggml-org/whisper.cpp#quick-start).
+- **whisper.cpp** can also be chosen. Enter the paths of `whisper-cli` and a multilingual model (for example `ggml-base.bin`) in Neurodian's settings. See [whisper.cpp's quick start](https://github.com/ggml-org/whisper.cpp#quick-start).
 - **Cloud speech recognition** can also be chosen. In **Speech recognition** in the settings, the options are listed as macOS (Apple Speech), OpenAI, Google Gemini, whisper.cpp, Groq and Deepgram. Each cloud service needs that company's API key in the settings. Audio is sent to the company you choose, and charges and limits follow your own agreement with it. The plugin never switches from a local method to a cloud service on its own.
   - **OpenAI**: the default model is `gpt-transcribe` (`whisper-1` can also be used). The OpenAI API key is shared with Codex when Codex uses an API key. [Documentation](https://developers.openai.com/api/docs/guides/speech-to-text)
   - **Google Gemini**: the default model is `gemini-3.5-flash-lite`. The plugin sends a transcription instruction with the audio and puts the returned text in the input field. [Documentation](https://ai.google.dev/gemini-api/docs/audio)

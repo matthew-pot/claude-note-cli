@@ -1,10 +1,10 @@
-# Contributing to Claude Note CLI
+# Contributing to Neurodian
 
-Thanks for your interest in improving Claude Note CLI. Bug reports and suggestions are welcome.
+Thanks for your interest in improving Neurodian (formerly Claude Note CLI). Bug reports and suggestions are welcome.
 
 ## Reporting a bug
 
-Please [open an issue](https://github.com/matthew-pot/claude-note-cli/issues) and include:
+Please [open an issue](https://github.com/matthew-pot/neurodian/issues) and include:
 
 - What you did, what you expected, and what happened instead.
 - The plugin version, your Obsidian version and your operating system.
@@ -25,6 +25,8 @@ Open an issue describing the problem you want to solve and how you use the plugi
 ## Code
 
 This repository holds the built plugin. `main.js` is not minified, so you can read it, but it is generated, so pull requests that edit `main.js` directly can't be merged as they are. If you want to propose a code change, open an issue describing it; a patch or a pull request is welcome as a reference.
+
+The AI actions have tests: `node --test test/`. Set `CODEMIRROR_PATH` to a `node_modules` folder with `@codemirror/state` and `@codemirror/view` to include the editor tests.
 
 The interface is translated into 14 languages (English is used for all others). Corrections to a translation are welcome as issues: name the language, the text as shown and your suggested text.
 
