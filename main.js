@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.7.0';
+const VERSION='1.7.1';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -1899,7 +1899,7 @@ noClaude:'AI actions need Claude Code (claude)',authHint:'Sign in by running cla
 failed:'{action}: {reason}',badJson:'Claude Code returned an answer that could not be read.',noStructured:'The answer did not have the expected form, so nothing was written.',
 timeout:'Stopped after {s} seconds (time limit).',cancelled:'Cancelled.',cancelledAll:'Cancelled AI actions: {n}',nothingRunning:'No AI action is running.',
 queueFull:'Too many AI actions are waiting. Try again when some have finished.',busy:'An AI action is already running on this text.',
-edited:'The text changed while waiting, so the result was added below it instead of replacing it.',gone:'The text was deleted while waiting, so the result was not written.',
+edited:'The text changed while waiting, so the result was added below it instead of replacing it.',stale:'The text changed while waiting. The result below it was made from the text as it was before.',gone:'The text was deleted while waiting, so the result was not written.',
 fileGone:'The note was deleted while waiting, so the result was not written.',ambiguous:'The note was closed and the original text was not found in exactly one place, so the result was not written.',
 copy:'Copy result',copied:'Copied',empty:'The answer was empty.',unknownAction:'The instruction was matched to an action that is not available.',
 badUrl:'This URL cannot be used: {url}',blockedUrl:'Addresses on this computer or the local network are not opened: {url}',unreachable:'The page did not respond: {url}',
@@ -1929,7 +1929,7 @@ noClaude:'AIアクションには Claude Code（claude）が必要です',authHi
 failed:'{action}：{reason}',badJson:'Claude Code の応答を読み取れませんでした。',noStructured:'応答が期待した形ではなかったため、何も書きませんでした。',
 timeout:'{s}秒の制限時間を超えたため中断しました。',cancelled:'中断しました。',cancelledAll:'AIアクションを中断しました：{n}件',nothingRunning:'実行中のAIアクションはありません。',
 queueFull:'順番待ちのAIアクションが多すぎます。終わってからもう一度実行してください。',busy:'この範囲では、すでにAIアクションを実行中です。',
-edited:'待つ間に対象の文が編集されたため、置き換えずに直下へ追記しました。',gone:'待つ間に対象の文が削除されたため、結果を書きませんでした。',
+edited:'待つ間に対象の文が編集されたため、置き換えずに直下へ追記しました。',stale:'待つ間に対象の文が編集されました。直下の結果は、編集前の文をもとにしています。',gone:'待つ間に対象の文が削除されたため、結果を書きませんでした。',
 fileGone:'待つ間にノートが削除されたため、結果を書きませんでした。',ambiguous:'ノートが閉じられ、元の文を一か所に特定できなかったため、結果を書きませんでした。',
 copy:'結果をコピー',copied:'コピーしました',empty:'応答が空でした。',unknownAction:'指示が、使えないアクションに振り分けられました。',
 badUrl:'このURLは使えません：{url}',blockedUrl:'このパソコンやローカルネットワーク内のアドレスには接続しません：{url}',unreachable:'ページが応答しませんでした：{url}',
@@ -1959,7 +1959,7 @@ noClaude:'KI-Aktionen benötigen Claude Code (claude)',authHint:'Melden Sie sich
 failed:'{action}: {reason}',badJson:'Die Antwort von Claude Code konnte nicht gelesen werden.',noStructured:'Die Antwort hatte nicht die erwartete Form, daher wurde nichts geschrieben.',
 timeout:'Nach {s} Sekunden abgebrochen (Zeitlimit).',cancelled:'Abgebrochen.',cancelledAll:'Abgebrochene KI-Aktionen: {n}',nothingRunning:'Es läuft keine KI-Aktion.',
 queueFull:'Zu viele KI-Aktionen warten. Versuchen Sie es erneut, wenn einige fertig sind.',busy:'Für diesen Text läuft bereits eine KI-Aktion.',
-edited:'Der Text wurde während des Wartens geändert, daher wurde das Ergebnis darunter eingefügt statt ihn zu ersetzen.',gone:'Der Text wurde während des Wartens gelöscht, daher wurde das Ergebnis nicht geschrieben.',
+edited:'Der Text wurde während des Wartens geändert, daher wurde das Ergebnis darunter eingefügt statt ihn zu ersetzen.',stale:'Der Text wurde während des Wartens geändert. Das Ergebnis darunter beruht auf dem Text vor der Änderung.',gone:'Der Text wurde während des Wartens gelöscht, daher wurde das Ergebnis nicht geschrieben.',
 fileGone:'Die Notiz wurde während des Wartens gelöscht, daher wurde das Ergebnis nicht geschrieben.',ambiguous:'Die Notiz wurde geschlossen und der ursprüngliche Text nicht an genau einer Stelle gefunden, daher wurde das Ergebnis nicht geschrieben.',
 copy:'Ergebnis kopieren',copied:'Kopiert',empty:'Die Antwort war leer.',unknownAction:'Die Anweisung wurde einer nicht verfügbaren Aktion zugeordnet.',
 badUrl:'Diese URL kann nicht verwendet werden: {url}',blockedUrl:'Adressen auf diesem Computer oder im lokalen Netzwerk werden nicht geöffnet: {url}',unreachable:'Die Seite hat nicht geantwortet: {url}',
@@ -1989,7 +1989,7 @@ noClaude:'Las acciones de IA necesitan Claude Code (claude)',authHint:'Inicia se
 failed:'{action}: {reason}',badJson:'No se pudo leer la respuesta de Claude Code.',noStructured:'La respuesta no tenía la forma esperada, así que no se escribió nada.',
 timeout:'Detenido tras {s} segundos (límite de tiempo).',cancelled:'Cancelado.',cancelledAll:'Acciones de IA canceladas: {n}',nothingRunning:'No hay ninguna acción de IA en curso.',
 queueFull:'Hay demasiadas acciones de IA en espera. Inténtalo de nuevo cuando terminen algunas.',busy:'Ya hay una acción de IA en curso sobre este texto.',
-edited:'El texto cambió mientras se esperaba, así que el resultado se añadió debajo en lugar de reemplazarlo.',gone:'El texto se eliminó mientras se esperaba, así que no se escribió el resultado.',
+edited:'El texto cambió mientras se esperaba, así que el resultado se añadió debajo en lugar de reemplazarlo.',stale:'El texto cambió mientras se esperaba. El resultado de debajo se hizo a partir del texto anterior al cambio.',gone:'El texto se eliminó mientras se esperaba, así que no se escribió el resultado.',
 fileGone:'La nota se eliminó mientras se esperaba, así que no se escribió el resultado.',ambiguous:'La nota se cerró y el texto original no se encontró en un único lugar, así que no se escribió el resultado.',
 copy:'Copiar resultado',copied:'Copiado',empty:'La respuesta estaba vacía.',unknownAction:'La instrucción se asignó a una acción que no está disponible.',
 badUrl:'Esta URL no se puede usar: {url}',blockedUrl:'No se abren direcciones de este equipo ni de la red local: {url}',unreachable:'La página no respondió: {url}',
@@ -2019,7 +2019,7 @@ noClaude:'Les actions IA nécessitent Claude Code (claude)',authHint:'Connectez-
 failed:'{action} : {reason}',badJson:'La réponse de Claude Code n’a pas pu être lue.',noStructured:'La réponse n’avait pas la forme attendue ; rien n’a été écrit.',
 timeout:'Arrêté après {s} secondes (délai maximal).',cancelled:'Annulé.',cancelledAll:'Actions IA annulées : {n}',nothingRunning:'Aucune action IA n’est en cours.',
 queueFull:'Trop d’actions IA sont en attente. Réessayez quand certaines seront terminées.',busy:'Une action IA est déjà en cours sur ce texte.',
-edited:'Le texte a changé pendant l’attente ; le résultat a été ajouté en dessous au lieu de le remplacer.',gone:'Le texte a été supprimé pendant l’attente ; le résultat n’a pas été écrit.',
+edited:'Le texte a changé pendant l’attente ; le résultat a été ajouté en dessous au lieu de le remplacer.',stale:'Le texte a changé pendant l’attente. Le résultat ajouté en dessous repose sur le texte d’avant la modification.',gone:'Le texte a été supprimé pendant l’attente ; le résultat n’a pas été écrit.',
 fileGone:'La note a été supprimée pendant l’attente ; le résultat n’a pas été écrit.',ambiguous:'La note a été fermée et le texte d’origine n’a pas été trouvé à un seul endroit ; le résultat n’a pas été écrit.',
 copy:'Copier le résultat',copied:'Copié',empty:'La réponse était vide.',unknownAction:'L’instruction a été associée à une action indisponible.',
 badUrl:'Cette URL n’est pas utilisable : {url}',blockedUrl:'Les adresses de cet ordinateur ou du réseau local ne sont pas ouvertes : {url}',unreachable:'La page n’a pas répondu : {url}',
@@ -2049,7 +2049,7 @@ noClaude:'Aksi AI memerlukan Claude Code (claude)',authHint:'Masuk dengan menjal
 failed:'{action}: {reason}',badJson:'Jawaban dari Claude Code tidak dapat dibaca.',noStructured:'Jawaban tidak berbentuk seperti yang diharapkan, jadi tidak ada yang ditulis.',
 timeout:'Dihentikan setelah {s} detik (batas waktu).',cancelled:'Dibatalkan.',cancelledAll:'Aksi AI dibatalkan: {n}',nothingRunning:'Tidak ada aksi AI yang berjalan.',
 queueFull:'Terlalu banyak aksi AI yang menunggu. Coba lagi setelah beberapa selesai.',busy:'Aksi AI sudah berjalan pada teks ini.',
-edited:'Teks berubah selama menunggu, jadi hasilnya ditambahkan di bawahnya alih-alih menggantinya.',gone:'Teks dihapus selama menunggu, jadi hasilnya tidak ditulis.',
+edited:'Teks berubah selama menunggu, jadi hasilnya ditambahkan di bawahnya alih-alih menggantinya.',stale:'Teks berubah selama menunggu. Hasil di bawahnya dibuat dari teks sebelum diubah.',gone:'Teks dihapus selama menunggu, jadi hasilnya tidak ditulis.',
 fileGone:'Catatan dihapus selama menunggu, jadi hasilnya tidak ditulis.',ambiguous:'Catatan ditutup dan teks asli tidak ditemukan tepat di satu tempat, jadi hasilnya tidak ditulis.',
 copy:'Salin hasil',copied:'Disalin',empty:'Jawabannya kosong.',unknownAction:'Instruksi dicocokkan dengan aksi yang tidak tersedia.',
 badUrl:'URL ini tidak dapat digunakan: {url}',blockedUrl:'Alamat di komputer ini atau jaringan lokal tidak dibuka: {url}',unreachable:'Halaman tidak merespons: {url}',
@@ -2079,7 +2079,7 @@ noClaude:'Le azioni IA richiedono Claude Code (claude)',authHint:'Accedi eseguen
 failed:'{action}: {reason}',badJson:'Non è stato possibile leggere la risposta di Claude Code.',noStructured:'La risposta non aveva la forma prevista, quindi non è stato scritto nulla.',
 timeout:'Interrotto dopo {s} secondi (limite di tempo).',cancelled:'Annullato.',cancelledAll:'Azioni IA annullate: {n}',nothingRunning:'Nessuna azione IA in corso.',
 queueFull:'Troppe azioni IA in attesa. Riprova quando alcune saranno terminate.',busy:'Su questo testo è già in corso un’azione IA.',
-edited:'Il testo è cambiato durante l’attesa, quindi il risultato è stato aggiunto sotto invece di sostituirlo.',gone:'Il testo è stato eliminato durante l’attesa, quindi il risultato non è stato scritto.',
+edited:'Il testo è cambiato durante l’attesa, quindi il risultato è stato aggiunto sotto invece di sostituirlo.',stale:'Il testo è cambiato durante l’attesa. Il risultato sotto si basa sul testo prima della modifica.',gone:'Il testo è stato eliminato durante l’attesa, quindi il risultato non è stato scritto.',
 fileGone:'La nota è stata eliminata durante l’attesa, quindi il risultato non è stato scritto.',ambiguous:'La nota è stata chiusa e il testo originale non è stato trovato in un solo punto, quindi il risultato non è stato scritto.',
 copy:'Copia risultato',copied:'Copiato',empty:'La risposta era vuota.',unknownAction:'L’istruzione è stata associata a un’azione non disponibile.',
 badUrl:'Questo URL non è utilizzabile: {url}',blockedUrl:'Gli indirizzi di questo computer o della rete locale non vengono aperti: {url}',unreachable:'La pagina non ha risposto: {url}',
@@ -2109,7 +2109,7 @@ noClaude:'AI 작업에는 Claude Code(claude)가 필요합니다',authHint:'터�
 failed:'{action}: {reason}',badJson:'Claude Code의 응답을 읽을 수 없습니다.',noStructured:'응답이 예상한 형식이 아니어서 아무것도 쓰지 않았습니다.',
 timeout:'{s}초 제한 시간을 넘어 중단했습니다.',cancelled:'중단했습니다.',cancelledAll:'AI 작업을 중단했습니다: {n}개',nothingRunning:'실행 중인 AI 작업이 없습니다.',
 queueFull:'대기 중인 AI 작업이 너무 많습니다. 일부가 끝난 뒤 다시 시도하세요.',busy:'이 텍스트에서 이미 AI 작업이 실행 중입니다.',
-edited:'기다리는 동안 텍스트가 바뀌어, 바꾸지 않고 바로 아래에 결과를 추가했습니다.',gone:'기다리는 동안 텍스트가 삭제되어 결과를 쓰지 않았습니다.',
+edited:'기다리는 동안 텍스트가 바뀌어, 바꾸지 않고 바로 아래에 결과를 추가했습니다.',stale:'기다리는 동안 텍스트가 바뀌었습니다. 아래의 결과는 바뀌기 전 텍스트를 바탕으로 한 것입니다.',gone:'기다리는 동안 텍스트가 삭제되어 결과를 쓰지 않았습니다.',
 fileGone:'기다리는 동안 노트가 삭제되어 결과를 쓰지 않았습니다.',ambiguous:'노트가 닫혔고 원래 텍스트를 한 곳으로 특정할 수 없어 결과를 쓰지 않았습니다.',
 copy:'결과 복사',copied:'복사됨',empty:'응답이 비어 있습니다.',unknownAction:'지시가 사용할 수 없는 작업에 배정되었습니다.',
 badUrl:'이 URL은 사용할 수 없습니다: {url}',blockedUrl:'이 컴퓨터나 로컬 네트워크의 주소는 열지 않습니다: {url}',unreachable:'페이지가 응답하지 않았습니다: {url}',
@@ -2139,7 +2139,7 @@ noClaude:'As ações de IA precisam do Claude Code (claude)',authHint:'Entre exe
 failed:'{action}: {reason}',badJson:'Não foi possível ler a resposta do Claude Code.',noStructured:'A resposta não tinha o formato esperado, então nada foi escrito.',
 timeout:'Interrompido após {s} segundos (limite de tempo).',cancelled:'Cancelado.',cancelledAll:'Ações de IA canceladas: {n}',nothingRunning:'Nenhuma ação de IA em andamento.',
 queueFull:'Há ações de IA demais aguardando. Tente de novo quando algumas terminarem.',busy:'Já há uma ação de IA em andamento neste texto.',
-edited:'O texto mudou durante a espera, então o resultado foi adicionado abaixo em vez de substituí-lo.',gone:'O texto foi excluído durante a espera, então o resultado não foi escrito.',
+edited:'O texto mudou durante a espera, então o resultado foi adicionado abaixo em vez de substituí-lo.',stale:'O texto mudou durante a espera. O resultado abaixo foi feito a partir do texto anterior à mudança.',gone:'O texto foi excluído durante a espera, então o resultado não foi escrito.',
 fileGone:'A nota foi excluída durante a espera, então o resultado não foi escrito.',ambiguous:'A nota foi fechada e o texto original não foi encontrado em um único lugar, então o resultado não foi escrito.',
 copy:'Copiar resultado',copied:'Copiado',empty:'A resposta veio vazia.',unknownAction:'A instrução foi associada a uma ação indisponível.',
 badUrl:'Esta URL não pode ser usada: {url}',blockedUrl:'Endereços deste computador ou da rede local não são abertos: {url}',unreachable:'A página não respondeu: {url}',
@@ -2169,7 +2169,7 @@ noClaude:'Yapay zekâ eylemleri için Claude Code (claude) gerekir',authHint:'Te
 failed:'{action}: {reason}',badJson:'Claude Code’un yanıtı okunamadı.',noStructured:'Yanıt beklenen biçimde değildi, bu yüzden hiçbir şey yazılmadı.',
 timeout:'{s} saniye sonra durduruldu (süre sınırı).',cancelled:'İptal edildi.',cancelledAll:'İptal edilen yapay zekâ eylemleri: {n}',nothingRunning:'Çalışan yapay zekâ eylemi yok.',
 queueFull:'Bekleyen yapay zekâ eylemi çok fazla. Bazıları bitince yeniden deneyin.',busy:'Bu metinde zaten bir yapay zekâ eylemi çalışıyor.',
-edited:'Beklerken metin değişti, bu yüzden sonuç metnin yerine değil altına eklendi.',gone:'Beklerken metin silindi, bu yüzden sonuç yazılmadı.',
+edited:'Beklerken metin değişti, bu yüzden sonuç metnin yerine değil altına eklendi.',stale:'Beklerken metin değişti. Altındaki sonuç, metnin değişmeden önceki hâline dayanıyor.',gone:'Beklerken metin silindi, bu yüzden sonuç yazılmadı.',
 fileGone:'Beklerken not silindi, bu yüzden sonuç yazılmadı.',ambiguous:'Not kapatıldı ve özgün metin tek bir yerde bulunamadı, bu yüzden sonuç yazılmadı.',
 copy:'Sonucu kopyala',copied:'Kopyalandı',empty:'Yanıt boştu.',unknownAction:'Talimat, kullanılamayan bir eyleme eşlendi.',
 badUrl:'Bu URL kullanılamaz: {url}',blockedUrl:'Bu bilgisayardaki veya yerel ağdaki adresler açılmaz: {url}',unreachable:'Sayfa yanıt vermedi: {url}',
@@ -2199,7 +2199,7 @@ noClaude:'Для дій ШІ потрібен Claude Code (claude)',authHint:'У
 failed:'{action}: {reason}',badJson:'Не вдалося прочитати відповідь Claude Code.',noStructured:'Відповідь мала неочікувану форму, тому нічого не записано.',
 timeout:'Зупинено через {s} с (обмеження часу).',cancelled:'Скасовано.',cancelledAll:'Скасовано дій ШІ: {n}',nothingRunning:'Жодна дія ШІ не виконується.',
 queueFull:'Забагато дій ШІ в черзі. Спробуйте знову, коли деякі завершаться.',busy:'Для цього тексту вже виконується дія ШІ.',
-edited:'Поки ви чекали, текст змінився, тому результат додано під ним замість заміни.',gone:'Поки ви чекали, текст видалено, тому результат не записано.',
+edited:'Поки ви чекали, текст змінився, тому результат додано під ним замість заміни.',stale:'Поки ви чекали, текст змінився. Результат під ним створено з тексту до зміни.',gone:'Поки ви чекали, текст видалено, тому результат не записано.',
 fileGone:'Поки ви чекали, нотатку видалено, тому результат не записано.',ambiguous:'Нотатку закрито, а початковий текст не знайдено рівно в одному місці, тому результат не записано.',
 copy:'Копіювати результат',copied:'Скопійовано',empty:'Відповідь порожня.',unknownAction:'Інструкцію зіставлено з недоступною дією.',
 badUrl:'Цю URL-адресу не можна використати: {url}',blockedUrl:'Адреси цього комп’ютера чи локальної мережі не відкриваються: {url}',unreachable:'Сторінка не відповіла: {url}',
@@ -2229,7 +2229,7 @@ noClaude:'Thao tác AI cần Claude Code (claude)',authHint:'Hãy đăng nhập 
 failed:'{action}: {reason}',badJson:'Không đọc được câu trả lời của Claude Code.',noStructured:'Câu trả lời không đúng dạng mong đợi nên không ghi gì.',
 timeout:'Đã dừng sau {s} giây (giới hạn thời gian).',cancelled:'Đã hủy.',cancelledAll:'Đã hủy thao tác AI: {n}',nothingRunning:'Không có thao tác AI nào đang chạy.',
 queueFull:'Có quá nhiều thao tác AI đang chờ. Hãy thử lại khi một số đã xong.',busy:'Một thao tác AI đang chạy trên văn bản này.',
-edited:'Văn bản đã thay đổi trong lúc chờ, nên kết quả được thêm bên dưới thay vì thay thế.',gone:'Văn bản đã bị xóa trong lúc chờ, nên không ghi kết quả.',
+edited:'Văn bản đã thay đổi trong lúc chờ, nên kết quả được thêm bên dưới thay vì thay thế.',stale:'Văn bản đã thay đổi trong lúc chờ. Kết quả bên dưới được tạo từ văn bản trước khi thay đổi.',gone:'Văn bản đã bị xóa trong lúc chờ, nên không ghi kết quả.',
 fileGone:'Ghi chú đã bị xóa trong lúc chờ, nên không ghi kết quả.',ambiguous:'Ghi chú đã đóng và không tìm thấy văn bản gốc ở đúng một chỗ, nên không ghi kết quả.',
 copy:'Sao chép kết quả',copied:'Đã sao chép',empty:'Câu trả lời trống.',unknownAction:'Chỉ dẫn được gán cho một thao tác không khả dụng.',
 badUrl:'Không dùng được URL này: {url}',blockedUrl:'Không mở địa chỉ trên máy này hoặc mạng nội bộ: {url}',unreachable:'Trang không phản hồi: {url}',
@@ -2259,7 +2259,7 @@ noClaude:'AI 操作需要 Claude Code（claude）',authHint:'请在终端运行 
 failed:'{action}：{reason}',badJson:'无法读取 Claude Code 的回答。',noStructured:'回答不是预期的格式，因此没有写入任何内容。',
 timeout:'超过 {s} 秒的时间限制，已中止。',cancelled:'已中止。',cancelledAll:'已中止 AI 操作：{n} 个',nothingRunning:'没有正在执行的 AI 操作。',
 queueFull:'等待中的 AI 操作过多。请在部分完成后重试。',busy:'此文本上已有 AI 操作正在执行。',
-edited:'等待期间文本被修改，因此结果已添加在其下方，而未替换。',gone:'等待期间文本被删除，因此未写入结果。',
+edited:'等待期间文本被修改，因此结果已添加在其下方，而未替换。',stale:'等待期间文本被修改。下方的结果基于修改前的文本。',gone:'等待期间文本被删除，因此未写入结果。',
 fileGone:'等待期间笔记被删除，因此未写入结果。',ambiguous:'笔记已关闭，且无法在唯一位置找到原文，因此未写入结果。',
 copy:'复制结果',copied:'已复制',empty:'回答为空。',unknownAction:'指令被分配到了不可用的操作。',
 badUrl:'无法使用此 URL：{url}',blockedUrl:'不会打开本机或局域网内的地址：{url}',unreachable:'页面没有响应：{url}',
@@ -2289,7 +2289,7 @@ noClaude:'AI 動作需要 Claude Code（claude）',authHint:'請在終端機執�
 failed:'{action}：{reason}',badJson:'無法讀取 Claude Code 的回答。',noStructured:'回答不是預期的格式，因此沒有寫入任何內容。',
 timeout:'超過 {s} 秒的時間限制，已中止。',cancelled:'已中止。',cancelledAll:'已中止 AI 動作：{n} 個',nothingRunning:'沒有正在執行的 AI 動作。',
 queueFull:'等待中的 AI 動作過多。請在部分完成後再試。',busy:'此段文字已有 AI 動作正在執行。',
-edited:'等待期間文字被修改，因此結果已加在其下方，而未取代。',gone:'等待期間文字被刪除，因此未寫入結果。',
+edited:'等待期間文字被修改，因此結果已加在其下方，而未取代。',stale:'等待期間文字被修改。下方的結果是根據修改前的文字產生的。',gone:'等待期間文字被刪除，因此未寫入結果。',
 fileGone:'等待期間筆記被刪除，因此未寫入結果。',ambiguous:'筆記已關閉，且無法在唯一位置找到原文，因此未寫入結果。',
 copy:'複製結果',copied:'已複製',empty:'回答為空。',unknownAction:'指令被分配到無法使用的動作。',
 badUrl:'無法使用此 URL：{url}',blockedUrl:'不會開啟本機或區域網路內的位址：{url}',unreachable:'頁面沒有回應：{url}',
@@ -2814,7 +2814,11 @@ function aiEditorExtension(p){
     },
     provide:f=>EditorView.decorations.from(f,list=>Decoration.set(list.flatMap(r=>[...(r.to>r.from?[mark.range(r.from,r.to)]:[]),Decoration.widget({widget:new CancelWidget(r.id),side:1}).range(r.to)]),true))
   });
-  const registry=ViewPlugin.define(view=>{A.views.add(view);return {destroy(){A.views.delete(view);}};});
+  // Each job keeps the last position of its range, to find the text in the file once the editor is gone.
+  const registry=ViewPlugin.define(view=>{A.views.add(view);return {
+    update(u){if(u.docChanged)for(const r of u.state.field(field,false)||[]){const job=A.jobs?.get(r.id);if(job){job.from=r.from;job.to=r.to;}}},
+    destroy(){A.views.delete(view);}
+  };});
   Object.assign(A,{field,add,remove,quiet:()=>Transaction.addToHistory.of(false)});
   return [field,registry];
 }
@@ -2831,6 +2835,9 @@ function aiFindView(p,info,editor){
 function aiLive(p,job){
   const A=p.ai,v=job.view;
   if(!v||!A.views.has(v)||!v.state.field(A.field,false))return null;
+  // A closed pane leaves the document at once but its editor is destroyed a moment later;
+  // a change sent to it in between would be lost.
+  if(!v.dom?.isConnected)return null;
   if(aiInfoOf(v)?.file!==job.file)return null;
   if(typeof job.info?.getMode==='function' && job.info.getMode()==='preview')return null;
   return v;
@@ -2844,6 +2851,14 @@ function aiTarget(editor){
   if(!sel)return {ok:false,reason:'noTarget'};
   const doc=editor.getValue();
   return aiResolveTarget(doc,editor.posToOffset(sel.anchor),editor.posToOffset(sel.head));
+}
+// The same answer as aiTarget(editor).ok for the command palette, which asks for every command each time
+// it opens: the whole note is read only when it starts with properties or text is selected.
+function aiHasTarget(editor){
+  const s=editor.listSelections()[0];
+  if(!s)return false;
+  if(s.anchor.line===s.head.line && s.anchor.ch===s.head.ch && editor.getLine(0).trimEnd()!=='---')return !!editor.getLine(s.head.line).trim();
+  return aiTarget(editor).ok;
 }
 // Writes the result: in the editor when it is still open on the note, otherwise into the file.
 async function aiWrite(p,job,md){
@@ -2863,10 +2878,15 @@ async function aiWrite(p,job,md){
       return same?'ok':'edited';
     }
   }
+  // Let the save of a pane that is closing reach the file first.
+  if(job.view)await new Promise(r=>setTimeout(r,300));
+  if(app.vault.getAbstractFileByPath(file.path)!==file)return 'fileGone';
   let outcome='ambiguous';
   await app.vault.process(file,data=>{
     const fm=aiFrontmatterEnd(data),hits=[];let i=data.indexOf(job.text,fm);
     while(i>=0 && hits.length<2){hits.push(i);i=data.indexOf(job.text,i+1);}
+    // Found more than once: the copy at the last tracked position is the one, if it is still there.
+    if(hits.length>1 && job.from>=fm && data.slice(job.from,job.to)===job.text)hits.splice(0,2,job.from);
     if(hits.length!==1)return data;
     const from=hits[0],to=from+job.text.length;outcome='ok';
     if(job.mode==='replace')return data.slice(0,from)+md+data.slice(to);
@@ -2883,8 +2903,15 @@ function aiNotice(p,msg,copyText){
   const box=doc.createElement('div');box.className='cnc-ai-notice';frag.appendChild(box);
   const text=doc.createElement('div');text.textContent=msg;box.appendChild(text);
   const b=doc.createElement('button');b.type='button';b.textContent=aiT(p,'copy');box.appendChild(b);
-  b.addEventListener('click',e=>{e.stopPropagation();navigator.clipboard.writeText(copyText).then(()=>{b.textContent=aiT(p,'copied');});});
-  new Notice(frag,0);
+  // Stays until it is clicked or the result is copied; removed when the plugin is turned off.
+  const notice=new Notice(frag,0);notice.aiBox=box;p.ai.notices.add(notice);
+  b.addEventListener('click',e=>{e.stopPropagation();navigator.clipboard.writeText(copyText).then(()=>{b.textContent=aiT(p,'copied');setTimeout(()=>aiHide(p,notice,box),1200);});});
+}
+// hide() fades the notice out; where the fade never ends (a window in the background) the element is removed directly.
+function aiHide(p,notice,box){
+  p.ai.notices.delete(notice);
+  try{notice.hide();}catch{}
+  setTimeout(()=>{try{box.closest('.notice')?.remove();}catch{}},600);
 }
 function aiLog(p,entry){if(p.s.ai.debug)console.log('[Neurodian] AI action',entry);}
 function aiErrorText(p,e,job){
@@ -2918,14 +2945,14 @@ function aiStart(p,a,editor,info,target){
 async function aiRun(p,a,editor,info,tg,option){
   const A=p.ai,file=info?.file;
   if(!file||p.dead)return;
-  // The text may have changed while a choice was open.
-  const doc=editor.getValue();
-  if(doc.slice(tg.from,tg.to)!==tg.text){tg=aiTarget(editor);if(!tg.ok){aiNotice(p,aiT(p,tg.reason));return;}}
-  const cli=!a.needsCli || a.needsCli(tg.text);
-  if(cli){
+  if(!a.needsCli || a.needsCli(tg.text)){
     const probe=await aiProbe(p);
     if(!probe.ok){aiNotice(p,aiErrorText(p,new AIError(probe.kind,probe.version)));return;}
+    if(p.dead)return;
   }
+  // The text may have changed while a choice was open or claude was being checked.
+  const doc=editor.getValue();
+  if(doc.slice(tg.from,tg.to)!==tg.text){tg=aiTarget(editor);if(!tg.ok){aiNotice(p,aiT(p,tg.reason));return;}}
   const view=aiFindView(p,info,editor);
   const overlaps=(x,y)=>x.from<y.to && y.from<x.to || (x.from===x.to && x.from===y.from);
   if(view){if(view.state.field(A.field).some(r=>overlaps(r,tg)))return aiNotice(p,aiT(p,'busy'));}
@@ -2945,7 +2972,7 @@ async function aiRun(p,a,editor,info,tg,option){
     if(p.dead)return;
     const outcome=await aiWrite(p,job,result.markdown);
     kind=outcome==='ok'?result.kind:outcome;
-    if(outcome==='edited')aiNotice(p,aiT(p,'edited'));
+    if(outcome==='edited')aiNotice(p,aiT(p,job.mode==='replace'?'edited':'stale'));
     else if(outcome!=='ok')aiNotice(p,aiT(p,outcome),result.markdown);
     if(outcome==='ok'||outcome==='edited'){if(result.kind==='fallback')aiNotice(p,result.notice);}
   }catch(e){
@@ -3025,19 +3052,19 @@ class AIPromptModal extends Modal{
 function aiSetup(p){
   const ai=p.s.ai||{};
   p.s.ai={...aiDefaults,...ai,applyModes:{...ai.applyModes},models:{...ai.models}};
-  const A=p.ai={jobs:new Map(),views:new Set(),procs:new Set(),probe:null,field:null,dir:path.join(os.tmpdir(),'note-cli-ai-'+process.pid)};
+  const A=p.ai={jobs:new Map(),views:new Set(),procs:new Set(),notices:new Set(),probe:null,field:null,dir:path.join(os.tmpdir(),'note-cli-ai-'+process.pid)};
   A.queue=new AIQueue(()=>Math.max(1,Math.min(10,Math.round(Number(p.s.ai.concurrency)||aiDefaults.concurrency))));
   aiCleanDirs(A);
   try{p.registerEditorExtension(aiEditorExtension(p));}catch(e){A.field=null;console.error('[Neurodian] AI actions: editor tracking is unavailable',e);}
   const T=k=>aiT(p,k);
   for(const a of aiVisible())
     p.addCommand({id:a.id,name:T(a.labelKey),icon:a.icon,editorCheckCallback:(checking,editor,info)=>{
-      if(!aiTarget(editor).ok)return false;
+      if(!aiHasTarget(editor))return false;
       if(!checking)aiStart(p,a,editor,info);
       return true;
     }});
   p.addCommand({id:'ai-actions',name:T('list'),icon:'sparkles',editorCheckCallback:(checking,editor,info)=>{
-    if(!aiTarget(editor).ok)return false;
+    if(!aiHasTarget(editor))return false;
     if(!checking){const tg=aiTarget(editor);new AIListModal(p,a=>aiStart(p,a,editor,info,tg)).open();}
     return true;
   }});
@@ -3048,7 +3075,10 @@ function aiSetup(p){
 }
 const aiMenuGroups=[['ai-run-instruction','ai-prompt'],['ai-translate','ai-proofread','ai-summarize','ai-define'],['ai-link-card','ai-map','ai-video','ai-diagram','ai-code']];
 function aiMenu(p,menu,editor,info){
-  const tg=aiTarget(editor),probe=p.ai.probe?.result;
+  // The last check of claude is used only for the executable it was made for; a failed one is repeated.
+  const tg=aiTarget(editor),known=p.ai.probe?.bin===executable('claude',p.s.claude)?p.ai.probe.result:null;
+  const probe=known && !known.ok?known:null;
+  if(!known||!known.ok)aiProbe(p);
   menu.addItem(item=>{
     item.setTitle(aiT(p,'menu')).setIcon('sparkles');
     // Submenus are not in the published API; without them the actions follow as a flat list.
@@ -3056,7 +3086,7 @@ function aiMenu(p,menu,editor,info){
     const target=sub||menu;
     if(!sub)item.setDisabled(true);
     if(probe && !probe.ok){
-      target.addItem(i=>i.setTitle(aiT(p,'noClaude')).setIcon('alert-triangle').onClick(()=>aiNotice(p,aiErrorText(p,new AIError(probe.kind,probe.version)))));
+      target.addItem(i=>i.setTitle(aiT(p,'noClaude')).setIcon('alert-triangle').onClick(()=>aiProbe(p).then(r=>{if(!r.ok)aiNotice(p,aiErrorText(p,new AIError(r.kind,r.version)));})));
       return;
     }
     aiMenuGroups.forEach((group,n)=>{
@@ -3076,6 +3106,7 @@ function aiKill(p){
   A.queue?.clear();
   for(const proc of A.procs)aiStop(proc,true);
   A.procs.clear();
+  for(const n of [...(A.notices||[])])aiHide(p,n,n.aiBox);
   try{fs.rmSync(A.dir,{recursive:true,force:true});}catch{}
 }
 function aiSettings(tab,h){
@@ -3109,5 +3140,5 @@ function aiSettings(tab,h){
 }
 
 // Pure helpers of the AI actions, for the tests in test/.
-ClaudeNoteCli.aiInternals={aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,AI_HERE};
+ClaudeNoteCli.aiInternals={aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE};
 module.exports=ClaudeNoteCli;

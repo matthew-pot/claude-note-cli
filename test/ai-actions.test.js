@@ -338,3 +338,67 @@ test('Link card fetch: unreachable, local addresses, slow server', async () => {
   assert.ok(Date.now() - t0 < 12000);
   server.closeAllConnections?.(); server.close();
 });
+
+// ---------- Writing the result when the editor is gone ----------
+function vaultPlugin(text) {
+  const file = { path: 'n.md' };
+  const p = { dead: false, lang: 'en', ai: { views: new Set(), field: {}, notices: new Set() },
+    app: { vault: { data: text, getAbstractFileByPath: () => file, async process(f, fn) { this.data = fn(this.data); } } } };
+  return { p, file };
+}
+test('Writing into the file: one place, several places, last tracked position', async () => {
+  const doc = '---\nterm: cat\n---\ncat\n\ndog\n\ncat\n';
+  const job = (extra) => ({ id: 'j', text: 'cat', mode: 'append', from: 0, to: 0, ...extra });
+  let { p, file } = vaultPlugin('one\n\ndog\n');
+  assert.equal(await ai.aiWrite(p, { ...job({ text: 'dog', mode: 'replace' }), file }, 'DOG'), 'ok');
+  assert.equal(p.app.vault.data, 'one\n\nDOG\n');
+  ({ p, file } = vaultPlugin('one\n\ndog\n'));
+  assert.equal(await ai.aiWrite(p, { ...job({ text: 'dog' }), file }, 'R'), 'ok');
+  assert.equal(p.app.vault.data, 'one\n\ndog\n\nR\n');
+  // Twice in the body (the copy in the properties does not count): not written.
+  ({ p, file } = vaultPlugin(doc));
+  assert.equal(await ai.aiWrite(p, { ...job(), file }, 'R'), 'ambiguous');
+  assert.equal(p.app.vault.data, doc);
+  // Twice, but the last tracked position still holds the text: that copy is used.
+  ({ p, file } = vaultPlugin(doc));
+  const at = doc.lastIndexOf('cat');
+  assert.equal(await ai.aiWrite(p, { ...job({ from: at, to: at + 3, mode: 'replace' }), file }, 'CAT'), 'ok');
+  assert.equal(p.app.vault.data, '---\nterm: cat\n---\ncat\n\ndog\n\nCAT\n');
+  // A tracked position inside the properties is never used.
+  ({ p, file } = vaultPlugin(doc));
+  assert.equal(await ai.aiWrite(p, { ...job({ from: 10, to: 13 }), file }, 'R'), 'ambiguous');
+  // Not there at all, and a deleted note.
+  ({ p, file } = vaultPlugin('nothing'));
+  assert.equal(await ai.aiWrite(p, { ...job(), file }, 'R'), 'ambiguous');
+  p.app.vault.getAbstractFileByPath = () => null;
+  assert.equal(await ai.aiWrite(p, { ...job(), file }, 'R'), 'fileGone');
+});
+
+test('An editor that is being closed is not written to', () => {
+  const file = {}, field = {};
+  const view = { dom: { isConnected: true }, state: { field: f => (f === field ? [] : { file }) } };
+  const p = { ai: { views: new Set([view]), field } };
+  const job = { view, file, info: { getMode: () => 'source' } };
+  assert.equal(ai.aiLive(p, job), view);
+  view.dom.isConnected = false;                     // pane closed, editor not destroyed yet
+  assert.equal(ai.aiLive(p, job), null);
+  view.dom.isConnected = true;
+  assert.equal(ai.aiLive(p, { ...job, info: { getMode: () => 'preview' } }), null);
+  assert.equal(ai.aiLive(p, { ...job, file: {} }), null);  // the pane shows another note now
+  p.ai.views.clear();
+  assert.equal(ai.aiLive(p, job), null);
+});
+
+test('Quick target check for the command palette agrees with the full one', () => {
+  const editor = (doc, anchor, head) => {
+    const lines = doc.split('\n'), off = p => lines.slice(0, p.line).join('\n').length + (p.line ? 1 : 0) + p.ch;
+    return { listSelections: () => [{ anchor, head }], getLine: i => lines[i], getValue: () => doc, posToOffset: off };
+  };
+  const at = (l, c) => ({ line: l, ch: c });
+  assert.equal(ai.aiHasTarget(editor('abc\n\nx', at(0, 1), at(0, 1))), true);
+  assert.equal(ai.aiHasTarget(editor('abc\n\nx', at(1, 0), at(1, 0))), false);
+  assert.equal(ai.aiHasTarget(editor('---\na: 1\n---\nbody', at(1, 1), at(1, 1))), false);
+  assert.equal(ai.aiHasTarget(editor('---\na: 1\n---\nbody', at(3, 1), at(3, 1))), true);
+  assert.equal(ai.aiHasTarget(editor('abc\n  \nx', at(1, 0), at(1, 2))), false);
+  assert.equal(ai.aiHasTarget(editor('abc\n\nx', at(0, 0), at(0, 2))), true);
+});

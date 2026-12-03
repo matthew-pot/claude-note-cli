@@ -1,4 +1,4 @@
-# Neurodian 1.7.0
+# Neurodian 1.7.1
 
 旧称 Claude Note CLI。1.7.0 で表示名を「Neurodian」（仮称）に改めました。プラグインID（`note-cli`）は変わらないため、設定・ホットキー・保存したAPIキーはそのまま引き継がれます。
 
