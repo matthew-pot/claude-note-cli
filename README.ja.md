@@ -2,6 +2,8 @@
 
 旧称 Claude Note CLI。1.7.0 で表示名を「Neurodian」（仮称）に改めました。プラグインID（`note-cli`）は変わらないため、設定・ホットキー・保存したAPIキーはそのまま引き継がれます。
 
+![下部のパネルから送った質問と Claude Code の回答が、ノートに書き込まれる様子](https://raw.githubusercontent.com/matthew-pot/neurodian/main/assets/neurodian-1-chat-to-note.gif)
+
 Obsidian デスクトップ版 1.11.4 以降用です。画面下端の「ターミナル」で開閉します。コマンドパレットの「Neurodian: ターミナル」からも開けます。
 
 ## 導入と更新
@@ -35,6 +37,16 @@ Enterで送信し、Shift+Enterで改行します。日本語入力の変換確�
 ## AIアクション
 
 エディタで選んだ文（未選択ならカーソルのある行）に、右クリックメニューの「AIアクション ▸」かコマンドパレットから AI の処理をかけ、結果をそのノートに書き込みます。手元の Claude Code（`claude`）を非対話モードで呼び出すため、Claude のサブスクリプションのログインをそのまま使い、APIキーは要りません。ノートのモード（Claude Code / Codex / OpenRouter）にかかわらず `claude` で実行します。
+
+「指示を入力して実行…」（Run with instruction…）：文を選んで指示を打ち込むと、結果が直下に入ります。
+
+![予定の箇条書きを、時刻付きの表に変える様子](https://raw.githubusercontent.com/matthew-pot/neurodian/main/assets/neurodian-2-run-with-instruction.gif)
+
+翻訳・校正・要約・意味を調べる、を続けて実行した例：
+
+![1つのノートで、フランス語への翻訳、校正、要約、意味を調べるを順に実行する様子](https://raw.githubusercontent.com/matthew-pot/neurodian/main/assets/neurodian-3-ai-actions.gif)
+
+*録画では、AIの待ち時間を一部早送りしています。画面は英語版です。*
 
 | アクション | 内容 | 既定の反映 |
 | --- | --- | --- |
