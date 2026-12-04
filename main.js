@@ -2099,7 +2099,7 @@ const AI_LANG_BY_ID=new Map(AI_LANGUAGES.map(l=>[l.id,l]));
 const AI_CUSTOM='custom:';
 // Languages kept by version 1.7 (target language and translation pair) under their old ids.
 const AI_LANG_OLD={en:'en-US',ko:'ko-KR',de:'de-DE',es:'es-ES'};
-const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],videoSite:'youtube',videoPinned:[],videoRecent:[],applyModes:{},models:{},modifier:'alt',defineSearch:false,contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
+const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],videoSite:'youtube',videoPinned:[],videoRecent:[],mapSite:'google',mapPinned:[],mapRecent:[],applyModes:{},models:{},modifier:'alt',defineSearch:false,contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
 const aiCodeLangs=[['python','Python'],['javascript','JavaScript'],['typescript','TypeScript'],['java','Java'],['c','C'],['cpp','C++'],['csharp','C#'],['go','Go'],['rust','Rust'],['swift','Swift'],['kotlin','Kotlin'],['ruby','Ruby'],['php','PHP'],['bash','Shell (bash)'],['powershell','PowerShell'],['sql','SQL'],['html','HTML'],['css','CSS']];
 // ---- Video sites ----
 // YouTube, then the sites by the region they serve (international, mainland China, Russia, Japan, South Korea), each
@@ -2140,7 +2140,7 @@ const AI_VIDEO_SITES=[
 ];
 const AI_VIDEO_BY_ID=new Map(AI_VIDEO_SITES.map(v=>[v.id,v]));
 const aiVideoOk=id=>AI_VIDEO_BY_ID.has(id);
-const aiVideoSite=p=>AI_VIDEO_BY_ID.get(p.s.ai.videoSite)||AI_VIDEO_BY_ID.get('youtube');
+const aiVideoSite=p=>aiSiteOf(p,'video');
 // The site of a URL: the most specific host wins (chzzk.naver.com is CHZZK, not NAVER Clip).
 function aiVideoSiteOf(url){
   let h;try{h=new URL(url).hostname.toLowerCase();}catch{return null;}
@@ -2162,6 +2162,7 @@ const aiVideoPrompt=v=>v.name+(v.en?' ('+v.en+')':'')+' ('+v.hosts[0]+')';
 
 const aiText={
 en:{
+mapSite:'Map service',mapSiteDesc:'Where Embed map shows a place. The service last chosen in Embed map becomes the default.',mapSearch:'Search map services',mapRun:'Embed',
 videoSite:'Video site',videoSiteDesc:'Where Embed video looks for videos, and link cards for a song or a video. The site last chosen in Embed video becomes the default.',videoSearch:'Search video sites',videoRun:'Embed',vcat_china:'Mainland China',vcat_russia:'Russia',vcat_japan:'Japan',vcat_korea:'South Korea',
 menu:'AI actions',list:'AI actions…',run:'Run selected instruction',runReplace:'Run selected instruction and replace',prompt:'Run with instruction…',
 translate:'Translate…',proofread:'Proofread',summarize:'Summarize',define:'Look up meaning',diagram:'Diagram or table…',code:'Turn into code…',
@@ -2178,7 +2179,7 @@ fileGone:'The note was deleted while waiting, so the result was not written.',am
 copy:'Copy result',copied:'Copied',empty:'The answer was empty.',unknownAction:'The instruction was matched to an action that is not available.',
 badUrl:'This URL cannot be used: {url}',blockedUrl:'Addresses on this computer or the local network are not opened: {url}',unreachable:'The page did not respond: {url}',
 ogpMissing:'The page details could not be read, so a plain link was written.',noVideo:'No video could be confirmed, so nothing was written.',
-mermaidFallback:'The diagram could not be drawn, so a list was written instead.',emptyPlace:'No place name was found.',aiGenerated:'AI-generated',openMap:'Open “{place}” in Google Maps',
+mermaidFallback:'The diagram could not be drawn, so a list was written instead.',emptyPlace:'No place name was found.',aiGenerated:'AI-generated',openMap:'Open “{place}” in {service}',
 promptTitle:'Run with instruction',promptPlaceholder:'What should be done with the selected text? (Enter to run, Shift+Enter for a new line)',runButton:'Run',
 mermaid:'Mermaid diagram',table:'Table',bullets:'Bullet list',
 chooseLanguage:'Translate into…',chooseFormat:'Turn into…',chooseCodeLang:'Programming language',chooseAction:'Choose an AI action',
@@ -2193,6 +2194,7 @@ concurrency:'AI actions running at the same time',concurrencyDesc:'Further actio
 mapHeight:'Map height (px)',debug:'Log AI actions to the developer console',debugDesc:'Logs only the action, the time taken and the result; never note text or instructions.',routing:'Routing model for “Run selected instruction”'
 },
 ja:{
+mapSite:'地図サービス',mapSiteDesc:'「地図を埋め込む」で場所を表示するサービス。「地図を埋め込む」で最後に選んだサービスが既定になります。',mapSearch:'地図サービスを検索',mapRun:'埋め込む',
 videoSite:'動画サイト',videoSiteDesc:'「動画を埋め込む」と、曲や動画を指すリンクカードで動画を探すサイト。「動画を埋め込む」で最後に選んだサイトが既定になります。',videoSearch:'動画サイトを検索',videoRun:'埋め込む',vcat_china:'中国大陸',vcat_russia:'ロシア',vcat_japan:'日本',vcat_korea:'韓国',
 menu:'AIアクション',list:'AIアクション…',run:'選択した指示を実行',runReplace:'選択した指示を実行して置き換え',prompt:'指示を入力して実行…',
 translate:'翻訳する…',proofread:'校正する',summarize:'要約する',define:'意味を調べる',diagram:'図解・表にする…',code:'コードにする…',
@@ -2209,7 +2211,7 @@ fileGone:'待つ間にノートが削除されたため、結果を書きませ�
 copy:'結果をコピー',copied:'コピーしました',empty:'応答が空でした。',unknownAction:'指示が、使えないアクションに振り分けられました。',
 badUrl:'このURLは使えません：{url}',blockedUrl:'このパソコンやローカルネットワーク内のアドレスには接続しません：{url}',unreachable:'ページが応答しませんでした：{url}',
 ogpMissing:'ページの情報を読み取れなかったため、通常のリンクにしました。',noVideo:'実在を確かめられる動画がなかったため、何も書きませんでした。',
-mermaidFallback:'図を描けなかったため、代わりに箇条書きにしました。',emptyPlace:'地名を取り出せませんでした。',aiGenerated:'AIによる生成',openMap:'「{place}」をGoogleマップで開く',
+mermaidFallback:'図を描けなかったため、代わりに箇条書きにしました。',emptyPlace:'地名を取り出せませんでした。',aiGenerated:'AIによる生成',openMap:'「{place}」を{service}で開く',
 promptTitle:'指示を入力して実行',promptPlaceholder:'選んだ文をどうしますか？（Enterで実行、Shift+Enterで改行）',runButton:'実行',
 mermaid:'Mermaid図',table:'表',bullets:'箇条書き',
 chooseLanguage:'翻訳先の言語',chooseFormat:'変換先の形式',chooseCodeLang:'プログラミング言語',chooseAction:'AIアクションを選択',
@@ -2224,6 +2226,7 @@ concurrency:'同時に動かすAIアクションの数',concurrencyDesc:'超え�
 mapHeight:'地図の高さ（px）',debug:'記録を開発者コンソールに出す',debugDesc:'アクション名、かかった時間、成否だけを記録します。ノートの内容と指示の文は記録しません。',routing:'「選択した指示を実行」の振り分けのモデル'
 },
 de:{
+mapSite:'Kartendienst',mapSiteDesc:'Wo „Karte einbetten“ einen Ort zeigt. Der zuletzt in „Karte einbetten“ gewählte Dienst wird zur Voreinstellung.',mapSearch:'Kartendienste suchen',mapRun:'Einbetten',
 videoSite:'Videoplattform',videoSiteDesc:'Wo „Video einbetten“ und Linkkarten zu einem Lied oder Video nach Videos suchen. Die zuletzt in „Video einbetten“ gewählte Plattform wird zur Voreinstellung.',videoSearch:'Videoplattformen suchen',videoRun:'Einbetten',vcat_china:'Festlandchina',vcat_russia:'Russland',vcat_japan:'Japan',vcat_korea:'Südkorea',
 menu:'KI-Aktionen',list:'KI-Aktionen…',run:'Ausgewählte Anweisung ausführen',runReplace:'Ausgewählte Anweisung ausführen und ersetzen',prompt:'Mit Anweisung ausführen…',
 translate:'Übersetzen…',proofread:'Korrekturlesen',summarize:'Zusammenfassen',define:'Bedeutung nachschlagen',diagram:'Als Diagramm oder Tabelle…',code:'In Code umwandeln…',
@@ -2240,7 +2243,7 @@ fileGone:'Die Notiz wurde während des Wartens gelöscht, daher wurde das Ergebn
 copy:'Ergebnis kopieren',copied:'Kopiert',empty:'Die Antwort war leer.',unknownAction:'Die Anweisung wurde einer nicht verfügbaren Aktion zugeordnet.',
 badUrl:'Diese URL kann nicht verwendet werden: {url}',blockedUrl:'Adressen auf diesem Computer oder im lokalen Netzwerk werden nicht geöffnet: {url}',unreachable:'Die Seite hat nicht geantwortet: {url}',
 ogpMissing:'Die Seitenangaben konnten nicht gelesen werden, daher wurde ein einfacher Link geschrieben.',noVideo:'Kein Video konnte bestätigt werden, daher wurde nichts geschrieben.',
-mermaidFallback:'Das Diagramm konnte nicht gezeichnet werden, daher wurde stattdessen eine Liste geschrieben.',emptyPlace:'Es wurde kein Ortsname gefunden.',aiGenerated:'KI-generiert',openMap:'„{place}“ in Google Maps öffnen',
+mermaidFallback:'Das Diagramm konnte nicht gezeichnet werden, daher wurde stattdessen eine Liste geschrieben.',emptyPlace:'Es wurde kein Ortsname gefunden.',aiGenerated:'KI-generiert',openMap:'„{place}“ in {service} öffnen',
 promptTitle:'Mit Anweisung ausführen',promptPlaceholder:'Was soll mit dem ausgewählten Text geschehen? (Enter zum Ausführen, Umschalt+Enter für eine neue Zeile)',runButton:'Ausführen',
 mermaid:'Mermaid-Diagramm',table:'Tabelle',bullets:'Aufzählung',
 chooseLanguage:'Übersetzen in…',chooseFormat:'Umwandeln in…',chooseCodeLang:'Programmiersprache',chooseAction:'KI-Aktion auswählen',
@@ -2255,6 +2258,7 @@ concurrency:'Gleichzeitig laufende KI-Aktionen',concurrencyDesc:'Weitere Aktione
 mapHeight:'Kartenhöhe (px)',debug:'KI-Aktionen in der Entwicklerkonsole protokollieren',debugDesc:'Protokolliert nur Aktion, Dauer und Ergebnis, niemals Notiztext oder Anweisungen.',routing:'Zuordnungsmodell für „Ausgewählte Anweisung ausführen“'
 },
 es:{
+mapSite:'Servicio de mapas',mapSiteDesc:'Dónde muestra un lugar «Insertar mapa». El último servicio elegido en «Insertar mapa» pasa a ser el predeterminado.',mapSearch:'Buscar servicios de mapas',mapRun:'Insertar',
 videoSite:'Sitio de vídeo',videoSiteDesc:'Dónde buscan vídeos «Insertar vídeo» y las tarjetas de enlace de una canción o un vídeo. El último sitio elegido en «Insertar vídeo» pasa a ser el predeterminado.',videoSearch:'Buscar sitios de vídeo',videoRun:'Insertar',vcat_china:'China continental',vcat_russia:'Rusia',vcat_japan:'Japón',vcat_korea:'Corea del Sur',
 menu:'Acciones de IA',list:'Acciones de IA…',run:'Ejecutar la instrucción seleccionada',runReplace:'Ejecutar la instrucción seleccionada y reemplazar',prompt:'Ejecutar con una instrucción…',
 translate:'Traducir…',proofread:'Corregir',summarize:'Resumir',define:'Buscar el significado',diagram:'Diagrama o tabla…',code:'Convertir en código…',
@@ -2271,7 +2275,7 @@ fileGone:'La nota se eliminó mientras se esperaba, así que no se escribió el 
 copy:'Copiar resultado',copied:'Copiado',empty:'La respuesta estaba vacía.',unknownAction:'La instrucción se asignó a una acción que no está disponible.',
 badUrl:'Esta URL no se puede usar: {url}',blockedUrl:'No se abren direcciones de este equipo ni de la red local: {url}',unreachable:'La página no respondió: {url}',
 ogpMissing:'No se pudieron leer los datos de la página, así que se escribió un enlace simple.',noVideo:'No se pudo confirmar ningún vídeo, así que no se escribió nada.',
-mermaidFallback:'No se pudo dibujar el diagrama, así que se escribió una lista en su lugar.',emptyPlace:'No se encontró ningún nombre de lugar.',aiGenerated:'Generado por IA',openMap:'Abrir «{place}» en Google Maps',
+mermaidFallback:'No se pudo dibujar el diagrama, así que se escribió una lista en su lugar.',emptyPlace:'No se encontró ningún nombre de lugar.',aiGenerated:'Generado por IA',openMap:'Abrir «{place}» en {service}',
 promptTitle:'Ejecutar con una instrucción',promptPlaceholder:'¿Qué hay que hacer con el texto seleccionado? (Intro para ejecutar, Mayús+Intro para una nueva línea)',runButton:'Ejecutar',
 mermaid:'Diagrama Mermaid',table:'Tabla',bullets:'Lista con viñetas',
 chooseLanguage:'Traducir a…',chooseFormat:'Convertir en…',chooseCodeLang:'Lenguaje de programación',chooseAction:'Elige una acción de IA',
@@ -2286,6 +2290,7 @@ concurrency:'Acciones de IA simultáneas',concurrencyDesc:'Las demás esperan su
 mapHeight:'Altura del mapa (px)',debug:'Registrar las acciones de IA en la consola de desarrollo',debugDesc:'Solo registra la acción, el tiempo y el resultado; nunca el texto de la nota ni las instrucciones.',routing:'Modelo de asignación para «Ejecutar la instrucción seleccionada»'
 },
 fr:{
+mapSite:'Service de cartes',mapSiteDesc:'Où « Intégrer une carte » affiche un lieu. Le dernier service choisi dans « Intégrer une carte » devient celui par défaut.',mapSearch:'Rechercher un service de cartes',mapRun:'Intégrer',
 videoSite:'Site vidéo',videoSiteDesc:'Où « Intégrer une vidéo » et les cartes de lien d’une chanson ou d’une vidéo cherchent les vidéos. Le dernier site choisi dans « Intégrer une vidéo » devient celui par défaut.',videoSearch:'Rechercher un site vidéo',videoRun:'Intégrer',vcat_china:'Chine continentale',vcat_russia:'Russie',vcat_japan:'Japon',vcat_korea:'Corée du Sud',
 menu:'Actions IA',list:'Actions IA…',run:'Exécuter l’instruction sélectionnée',runReplace:'Exécuter l’instruction sélectionnée et remplacer',prompt:'Exécuter avec une instruction…',
 translate:'Traduire…',proofread:'Corriger',summarize:'Résumer',define:'Chercher le sens',diagram:'Diagramme ou tableau…',code:'Transformer en code…',
@@ -2302,7 +2307,7 @@ fileGone:'La note a été supprimée pendant l’attente ; le résultat n’a pa
 copy:'Copier le résultat',copied:'Copié',empty:'La réponse était vide.',unknownAction:'L’instruction a été associée à une action indisponible.',
 badUrl:'Cette URL n’est pas utilisable : {url}',blockedUrl:'Les adresses de cet ordinateur ou du réseau local ne sont pas ouvertes : {url}',unreachable:'La page n’a pas répondu : {url}',
 ogpMissing:'Les informations de la page n’ont pas pu être lues ; un lien simple a été écrit.',noVideo:'Aucune vidéo n’a pu être confirmée ; rien n’a été écrit.',
-mermaidFallback:'Le diagramme n’a pas pu être dessiné ; une liste a été écrite à la place.',emptyPlace:'Aucun nom de lieu n’a été trouvé.',aiGenerated:'Généré par IA',openMap:'Ouvrir « {place} » dans Google Maps',
+mermaidFallback:'Le diagramme n’a pas pu être dessiné ; une liste a été écrite à la place.',emptyPlace:'Aucun nom de lieu n’a été trouvé.',aiGenerated:'Généré par IA',openMap:'Ouvrir « {place} » dans {service}',
 promptTitle:'Exécuter avec une instruction',promptPlaceholder:'Que faire du texte sélectionné ? (Entrée pour exécuter, Maj+Entrée pour un saut de ligne)',runButton:'Exécuter',
 mermaid:'Diagramme Mermaid',table:'Tableau',bullets:'Liste à puces',
 chooseLanguage:'Traduire en…',chooseFormat:'Transformer en…',chooseCodeLang:'Langage de programmation',chooseAction:'Choisir une action IA',
@@ -2317,6 +2322,7 @@ concurrency:'Actions IA simultanées',concurrencyDesc:'Les suivantes attendent l
 mapHeight:'Hauteur de la carte (px)',debug:'Journaliser les actions IA dans la console de développement',debugDesc:'Journalise seulement l’action, la durée et le résultat ; jamais le texte de la note ni les instructions.',routing:'Modèle d’aiguillage pour « Exécuter l’instruction sélectionnée »'
 },
 id:{
+mapSite:'Layanan peta',mapSiteDesc:'Tempat “Sematkan peta” menampilkan lokasi. Layanan terakhir yang dipilih di “Sematkan peta” menjadi bawaan.',mapSearch:'Cari layanan peta',mapRun:'Sematkan',
 videoSite:'Situs video',videoSiteDesc:'Tempat “Sematkan video” dan kartu tautan untuk lagu atau video mencari video. Situs terakhir yang dipilih di “Sematkan video” menjadi bawaan.',videoSearch:'Cari situs video',videoRun:'Sematkan',vcat_china:'Tiongkok daratan',vcat_russia:'Rusia',vcat_japan:'Jepang',vcat_korea:'Korea Selatan',
 menu:'Aksi AI',list:'Aksi AI…',run:'Jalankan instruksi terpilih',runReplace:'Jalankan instruksi terpilih dan ganti',prompt:'Jalankan dengan instruksi…',
 translate:'Terjemahkan…',proofread:'Koreksi',summarize:'Ringkas',define:'Cari arti',diagram:'Diagram atau tabel…',code:'Jadikan kode…',
@@ -2333,7 +2339,7 @@ fileGone:'Catatan dihapus selama menunggu, jadi hasilnya tidak ditulis.',ambiguo
 copy:'Salin hasil',copied:'Disalin',empty:'Jawabannya kosong.',unknownAction:'Instruksi dicocokkan dengan aksi yang tidak tersedia.',
 badUrl:'URL ini tidak dapat digunakan: {url}',blockedUrl:'Alamat di komputer ini atau jaringan lokal tidak dibuka: {url}',unreachable:'Halaman tidak merespons: {url}',
 ogpMissing:'Detail halaman tidak dapat dibaca, jadi ditulis tautan biasa.',noVideo:'Tidak ada video yang dapat dipastikan, jadi tidak ada yang ditulis.',
-mermaidFallback:'Diagram tidak dapat digambar, jadi ditulis daftar sebagai gantinya.',emptyPlace:'Nama tempat tidak ditemukan.',aiGenerated:'Dibuat oleh AI',openMap:'Buka “{place}” di Google Maps',
+mermaidFallback:'Diagram tidak dapat digambar, jadi ditulis daftar sebagai gantinya.',emptyPlace:'Nama tempat tidak ditemukan.',aiGenerated:'Dibuat oleh AI',openMap:'Buka “{place}” di {service}',
 promptTitle:'Jalankan dengan instruksi',promptPlaceholder:'Apa yang harus dilakukan pada teks terpilih? (Enter untuk menjalankan, Shift+Enter untuk baris baru)',runButton:'Jalankan',
 mermaid:'Diagram Mermaid',table:'Tabel',bullets:'Daftar berbutir',
 chooseLanguage:'Terjemahkan ke…',chooseFormat:'Jadikan…',chooseCodeLang:'Bahasa pemrograman',chooseAction:'Pilih aksi AI',
@@ -2348,6 +2354,7 @@ concurrency:'Aksi AI yang berjalan bersamaan',concurrencyDesc:'Aksi berikutnya m
 mapHeight:'Tinggi peta (px)',debug:'Catat aksi AI ke konsol pengembang',debugDesc:'Hanya mencatat aksi, waktu, dan hasilnya; tidak pernah teks catatan atau instruksi.',routing:'Model pemilah untuk “Jalankan instruksi terpilih”'
 },
 it:{
+mapSite:'Servizio di mappe',mapSiteDesc:'Dove «Incorpora mappa» mostra un luogo. L’ultimo servizio scelto in «Incorpora mappa» diventa quello predefinito.',mapSearch:'Cerca servizi di mappe',mapRun:'Incorpora',
 videoSite:'Sito video',videoSiteDesc:'Dove «Incorpora video» e le schede link di una canzone o un video cercano i video. L’ultimo sito scelto in «Incorpora video» diventa quello predefinito.',videoSearch:'Cerca siti video',videoRun:'Incorpora',vcat_china:'Cina continentale',vcat_russia:'Russia',vcat_japan:'Giappone',vcat_korea:'Corea del Sud',
 menu:'Azioni IA',list:'Azioni IA…',run:'Esegui l’istruzione selezionata',runReplace:'Esegui l’istruzione selezionata e sostituisci',prompt:'Esegui con un’istruzione…',
 translate:'Traduci…',proofread:'Correggi',summarize:'Riassumi',define:'Cerca il significato',diagram:'Diagramma o tabella…',code:'Trasforma in codice…',
@@ -2364,7 +2371,7 @@ fileGone:'La nota è stata eliminata durante l’attesa, quindi il risultato non
 copy:'Copia risultato',copied:'Copiato',empty:'La risposta era vuota.',unknownAction:'L’istruzione è stata associata a un’azione non disponibile.',
 badUrl:'Questo URL non è utilizzabile: {url}',blockedUrl:'Gli indirizzi di questo computer o della rete locale non vengono aperti: {url}',unreachable:'La pagina non ha risposto: {url}',
 ogpMissing:'Non è stato possibile leggere i dati della pagina, quindi è stato scritto un link semplice.',noVideo:'Nessun video è stato confermato, quindi non è stato scritto nulla.',
-mermaidFallback:'Non è stato possibile disegnare il diagramma, quindi è stato scritto un elenco.',emptyPlace:'Nessun nome di luogo trovato.',aiGenerated:'Generato da IA',openMap:'Apri «{place}» in Google Maps',
+mermaidFallback:'Non è stato possibile disegnare il diagramma, quindi è stato scritto un elenco.',emptyPlace:'Nessun nome di luogo trovato.',aiGenerated:'Generato da IA',openMap:'Apri «{place}» in {service}',
 promptTitle:'Esegui con un’istruzione',promptPlaceholder:'Cosa fare con il testo selezionato? (Invio per eseguire, Maiusc+Invio per andare a capo)',runButton:'Esegui',
 mermaid:'Diagramma Mermaid',table:'Tabella',bullets:'Elenco puntato',
 chooseLanguage:'Traduci in…',chooseFormat:'Trasforma in…',chooseCodeLang:'Linguaggio di programmazione',chooseAction:'Scegli un’azione IA',
@@ -2379,6 +2386,7 @@ concurrency:'Azioni IA in esecuzione contemporanea',concurrencyDesc:'Le altre at
 mapHeight:'Altezza della mappa (px)',debug:'Registra le azioni IA nella console per sviluppatori',debugDesc:'Registra solo azione, durata ed esito; mai il testo della nota o le istruzioni.',routing:'Modello di smistamento per «Esegui l’istruzione selezionata»'
 },
 ko:{
+mapSite:'지도 서비스',mapSiteDesc:'‘지도 삽입’이 장소를 보여 주는 서비스. ‘지도 삽입’에서 마지막으로 고른 서비스가 기본값이 됩니다.',mapSearch:'지도 서비스 검색',mapRun:'삽입',
 videoSite:'동영상 사이트',videoSiteDesc:'‘동영상 삽입’과 노래·동영상을 가리키는 링크 카드가 동영상을 찾는 사이트. ‘동영상 삽입’에서 마지막으로 고른 사이트가 기본값이 됩니다.',videoSearch:'동영상 사이트 검색',videoRun:'삽입',vcat_china:'중국 본토',vcat_russia:'러시아',vcat_japan:'일본',vcat_korea:'한국',
 menu:'AI 작업',list:'AI 작업…',run:'선택한 지시 실행',runReplace:'선택한 지시 실행 후 바꾸기',prompt:'지시를 입력해 실행…',
 translate:'번역…',proofread:'교정',summarize:'요약',define:'뜻 찾기',diagram:'도해·표로…',code:'코드로…',
@@ -2395,7 +2403,7 @@ fileGone:'기다리는 동안 노트가 삭제되어 결과를 쓰지 않았습�
 copy:'결과 복사',copied:'복사됨',empty:'응답이 비어 있습니다.',unknownAction:'지시가 사용할 수 없는 작업에 배정되었습니다.',
 badUrl:'이 URL은 사용할 수 없습니다: {url}',blockedUrl:'이 컴퓨터나 로컬 네트워크의 주소는 열지 않습니다: {url}',unreachable:'페이지가 응답하지 않았습니다: {url}',
 ogpMissing:'페이지 정보를 읽을 수 없어 일반 링크로 썼습니다.',noVideo:'실재를 확인할 수 있는 동영상이 없어 아무것도 쓰지 않았습니다.',
-mermaidFallback:'도표를 그릴 수 없어 대신 목록으로 썼습니다.',emptyPlace:'지명을 찾지 못했습니다.',aiGenerated:'AI 생성',openMap:'Google 지도에서 “{place}” 열기',
+mermaidFallback:'도표를 그릴 수 없어 대신 목록으로 썼습니다.',emptyPlace:'지명을 찾지 못했습니다.',aiGenerated:'AI 생성',openMap:'{service}에서 “{place}” 열기',
 promptTitle:'지시를 입력해 실행',promptPlaceholder:'선택한 텍스트를 어떻게 할까요? (Enter로 실행, Shift+Enter로 줄바꿈)',runButton:'실행',
 mermaid:'Mermaid 도표',table:'표',bullets:'글머리 기호 목록',
 chooseLanguage:'번역할 언어',chooseFormat:'변환할 형식',chooseCodeLang:'프로그래밍 언어',chooseAction:'AI 작업 선택',
@@ -2410,6 +2418,7 @@ concurrency:'동시에 실행할 AI 작업 수',concurrencyDesc:'초과분은 �
 mapHeight:'지도 높이(px)',debug:'AI 작업을 개발자 콘솔에 기록',debugDesc:'작업 이름, 걸린 시간, 결과만 기록하며 노트 내용이나 지시는 기록하지 않습니다.',routing:'“선택한 지시 실행”의 배정 모델'
 },
 'pt-BR':{
+mapSite:'Serviço de mapas',mapSiteDesc:'Onde “Incorporar mapa” mostra um lugar. O último serviço escolhido em “Incorporar mapa” passa a ser o padrão.',mapSearch:'Pesquisar serviços de mapas',mapRun:'Incorporar',
 videoSite:'Site de vídeo',videoSiteDesc:'Onde “Incorporar vídeo” e os cartões de link de uma música ou vídeo procuram vídeos. O último site escolhido em “Incorporar vídeo” passa a ser o padrão.',videoSearch:'Pesquisar sites de vídeo',videoRun:'Incorporar',vcat_china:'China continental',vcat_russia:'Rússia',vcat_japan:'Japão',vcat_korea:'Coreia do Sul',
 menu:'Ações de IA',list:'Ações de IA…',run:'Executar a instrução selecionada',runReplace:'Executar a instrução selecionada e substituir',prompt:'Executar com uma instrução…',
 translate:'Traduzir…',proofread:'Revisar',summarize:'Resumir',define:'Procurar o significado',diagram:'Diagrama ou tabela…',code:'Transformar em código…',
@@ -2426,7 +2435,7 @@ fileGone:'A nota foi excluída durante a espera, então o resultado não foi esc
 copy:'Copiar resultado',copied:'Copiado',empty:'A resposta veio vazia.',unknownAction:'A instrução foi associada a uma ação indisponível.',
 badUrl:'Esta URL não pode ser usada: {url}',blockedUrl:'Endereços deste computador ou da rede local não são abertos: {url}',unreachable:'A página não respondeu: {url}',
 ogpMissing:'Não foi possível ler os dados da página, então foi escrito um link simples.',noVideo:'Nenhum vídeo pôde ser confirmado, então nada foi escrito.',
-mermaidFallback:'Não foi possível desenhar o diagrama, então foi escrita uma lista no lugar.',emptyPlace:'Nenhum nome de lugar foi encontrado.',aiGenerated:'Gerado por IA',openMap:'Abrir “{place}” no Google Maps',
+mermaidFallback:'Não foi possível desenhar o diagrama, então foi escrita uma lista no lugar.',emptyPlace:'Nenhum nome de lugar foi encontrado.',aiGenerated:'Gerado por IA',openMap:'Abrir “{place}” no {service}',
 promptTitle:'Executar com uma instrução',promptPlaceholder:'O que fazer com o texto selecionado? (Enter para executar, Shift+Enter para nova linha)',runButton:'Executar',
 mermaid:'Diagrama Mermaid',table:'Tabela',bullets:'Lista com marcadores',
 chooseLanguage:'Traduzir para…',chooseFormat:'Transformar em…',chooseCodeLang:'Linguagem de programação',chooseAction:'Escolha uma ação de IA',
@@ -2441,6 +2450,7 @@ concurrency:'Ações de IA executadas ao mesmo tempo',concurrencyDesc:'As demais
 mapHeight:'Altura do mapa (px)',debug:'Registrar ações de IA no console do desenvolvedor',debugDesc:'Registra só a ação, o tempo e o resultado; nunca o texto da nota nem as instruções.',routing:'Modelo de encaminhamento para “Executar a instrução selecionada”'
 },
 tr:{
+mapSite:'Harita hizmeti',mapSiteDesc:'“Harita ekle”nin bir yeri gösterdiği hizmet. “Harita ekle”de en son seçilen hizmet varsayılan olur.',mapSearch:'Harita hizmeti ara',mapRun:'Ekle',
 videoSite:'Video sitesi',videoSiteDesc:'“Video ekle” ve bir şarkı ya da videoya ait bağlantı kartlarının video aradığı site. “Video ekle”de en son seçilen site varsayılan olur.',videoSearch:'Video sitesi ara',videoRun:'Ekle',vcat_china:'Çin anakarası',vcat_russia:'Rusya',vcat_japan:'Japonya',vcat_korea:'Güney Kore',
 menu:'Yapay zekâ eylemleri',list:'Yapay zekâ eylemleri…',run:'Seçili talimatı çalıştır',runReplace:'Seçili talimatı çalıştır ve değiştir',prompt:'Talimatla çalıştır…',
 translate:'Çevir…',proofread:'Düzelt',summarize:'Özetle',define:'Anlamına bak',diagram:'Diyagram veya tablo…',code:'Koda dönüştür…',
@@ -2457,7 +2467,7 @@ fileGone:'Beklerken not silindi, bu yüzden sonuç yazılmadı.',ambiguous:'Not 
 copy:'Sonucu kopyala',copied:'Kopyalandı',empty:'Yanıt boştu.',unknownAction:'Talimat, kullanılamayan bir eyleme eşlendi.',
 badUrl:'Bu URL kullanılamaz: {url}',blockedUrl:'Bu bilgisayardaki veya yerel ağdaki adresler açılmaz: {url}',unreachable:'Sayfa yanıt vermedi: {url}',
 ogpMissing:'Sayfa bilgileri okunamadı, bu yüzden düz bir bağlantı yazıldı.',noVideo:'Hiçbir video doğrulanamadı, bu yüzden hiçbir şey yazılmadı.',
-mermaidFallback:'Diyagram çizilemedi, bu yüzden yerine bir liste yazıldı.',emptyPlace:'Yer adı bulunamadı.',aiGenerated:'Yapay zekâ üretimi',openMap:'“{place}” konumunu Google Haritalar’da aç',
+mermaidFallback:'Diyagram çizilemedi, bu yüzden yerine bir liste yazıldı.',emptyPlace:'Yer adı bulunamadı.',aiGenerated:'Yapay zekâ üretimi',openMap:'“{place}” konumunu {service} ile aç',
 promptTitle:'Talimatla çalıştır',promptPlaceholder:'Seçili metinle ne yapılsın? (Çalıştırmak için Enter, yeni satır için Shift+Enter)',runButton:'Çalıştır',
 mermaid:'Mermaid diyagramı',table:'Tablo',bullets:'Madde işaretli liste',
 chooseLanguage:'Şu dile çevir…',chooseFormat:'Şuna dönüştür…',chooseCodeLang:'Programlama dili',chooseAction:'Bir yapay zekâ eylemi seçin',
@@ -2472,6 +2482,7 @@ concurrency:'Aynı anda çalışan yapay zekâ eylemleri',concurrencyDesc:'Diğe
 mapHeight:'Harita yüksekliği (px)',debug:'Yapay zekâ eylemlerini geliştirici konsoluna kaydet',debugDesc:'Yalnızca eylemi, süreyi ve sonucu kaydeder; not metnini veya talimatları asla kaydetmez.',routing:'“Seçili talimatı çalıştır” için yönlendirme modeli'
 },
 uk:{
+mapSite:'Картографічний сервіс',mapSiteDesc:'Де «Вбудувати мапу» показує місце. Сервіс, останнім вибраний у «Вбудувати мапу», стає типовим.',mapSearch:'Шукати картографічні сервіси',mapRun:'Вбудувати',
 videoSite:'Відеосайт',videoSiteDesc:'Де «Вбудувати відео» і картки посилань на пісню чи відео шукають відео. Сайт, останнім вибраний у «Вбудувати відео», стає типовим.',videoSearch:'Шукати відеосайти',videoRun:'Вбудувати',vcat_china:'Материковий Китай',vcat_russia:'Росія',vcat_japan:'Японія',vcat_korea:'Південна Корея',
 menu:'Дії ШІ',list:'Дії ШІ…',run:'Виконати вибрану інструкцію',runReplace:'Виконати вибрану інструкцію й замінити',prompt:'Виконати з інструкцією…',
 translate:'Перекласти…',proofread:'Вичитати',summarize:'Підсумувати',define:'Знайти значення',diagram:'Діаграма або таблиця…',code:'Перетворити на код…',
@@ -2488,7 +2499,7 @@ fileGone:'Поки ви чекали, нотатку видалено, тому 
 copy:'Копіювати результат',copied:'Скопійовано',empty:'Відповідь порожня.',unknownAction:'Інструкцію зіставлено з недоступною дією.',
 badUrl:'Цю URL-адресу не можна використати: {url}',blockedUrl:'Адреси цього комп’ютера чи локальної мережі не відкриваються: {url}',unreachable:'Сторінка не відповіла: {url}',
 ogpMissing:'Не вдалося прочитати дані сторінки, тому записано звичайне посилання.',noVideo:'Жодне відео не вдалося підтвердити, тому нічого не записано.',
-mermaidFallback:'Не вдалося намалювати діаграму, тому натомість записано список.',emptyPlace:'Назву місця не знайдено.',aiGenerated:'Створено ШІ',openMap:'Відкрити «{place}» у Google Картах',
+mermaidFallback:'Не вдалося намалювати діаграму, тому натомість записано список.',emptyPlace:'Назву місця не знайдено.',aiGenerated:'Створено ШІ',openMap:'Відкрити «{place}» у {service}',
 promptTitle:'Виконати з інструкцією',promptPlaceholder:'Що зробити з виділеним текстом? (Enter — виконати, Shift+Enter — новий рядок)',runButton:'Виконати',
 mermaid:'Діаграма Mermaid',table:'Таблиця',bullets:'Маркований список',
 chooseLanguage:'Перекласти на…',chooseFormat:'Перетворити на…',chooseCodeLang:'Мова програмування',chooseAction:'Виберіть дію ШІ',
@@ -2503,6 +2514,7 @@ concurrency:'Дій ШІ одночасно',concurrencyDesc:'Решта чек�
 mapHeight:'Висота мапи (px)',debug:'Записувати дії ШІ в консоль розробника',debugDesc:'Записує лише дію, тривалість і результат; ніколи — текст нотатки чи інструкції.',routing:'Модель розподілу для «Виконати вибрану інструкцію»'
 },
 vi:{
+mapSite:'Dịch vụ bản đồ',mapSiteDesc:'Nơi “Nhúng bản đồ” hiển thị địa điểm. Dịch vụ được chọn gần nhất trong “Nhúng bản đồ” sẽ thành mặc định.',mapSearch:'Tìm dịch vụ bản đồ',mapRun:'Nhúng',
 videoSite:'Trang video',videoSiteDesc:'Nơi “Nhúng video” và thẻ liên kết cho bài hát hoặc video tìm video. Trang được chọn gần nhất trong “Nhúng video” sẽ thành mặc định.',videoSearch:'Tìm trang video',videoRun:'Nhúng',vcat_china:'Trung Quốc đại lục',vcat_russia:'Nga',vcat_japan:'Nhật Bản',vcat_korea:'Hàn Quốc',
 menu:'Thao tác AI',list:'Thao tác AI…',run:'Chạy chỉ dẫn đã chọn',runReplace:'Chạy chỉ dẫn đã chọn và thay thế',prompt:'Chạy với chỉ dẫn…',
 translate:'Dịch…',proofread:'Hiệu đính',summarize:'Tóm tắt',define:'Tra nghĩa',diagram:'Sơ đồ hoặc bảng…',code:'Chuyển thành mã…',
@@ -2519,7 +2531,7 @@ fileGone:'Ghi chú đã bị xóa trong lúc chờ, nên không ghi kết quả.
 copy:'Sao chép kết quả',copied:'Đã sao chép',empty:'Câu trả lời trống.',unknownAction:'Chỉ dẫn được gán cho một thao tác không khả dụng.',
 badUrl:'Không dùng được URL này: {url}',blockedUrl:'Không mở địa chỉ trên máy này hoặc mạng nội bộ: {url}',unreachable:'Trang không phản hồi: {url}',
 ogpMissing:'Không đọc được thông tin trang, nên đã ghi một liên kết thường.',noVideo:'Không xác nhận được video nào, nên không ghi gì.',
-mermaidFallback:'Không vẽ được sơ đồ, nên đã ghi danh sách thay thế.',emptyPlace:'Không tìm thấy tên địa điểm.',aiGenerated:'Do AI tạo',openMap:'Mở “{place}” trong Google Maps',
+mermaidFallback:'Không vẽ được sơ đồ, nên đã ghi danh sách thay thế.',emptyPlace:'Không tìm thấy tên địa điểm.',aiGenerated:'Do AI tạo',openMap:'Mở “{place}” trong {service}',
 promptTitle:'Chạy với chỉ dẫn',promptPlaceholder:'Làm gì với văn bản đã chọn? (Enter để chạy, Shift+Enter để xuống dòng)',runButton:'Chạy',
 mermaid:'Sơ đồ Mermaid',table:'Bảng',bullets:'Danh sách gạch đầu dòng',
 chooseLanguage:'Dịch sang…',chooseFormat:'Chuyển thành…',chooseCodeLang:'Ngôn ngữ lập trình',chooseAction:'Chọn một thao tác AI',
@@ -2534,6 +2546,7 @@ concurrency:'Số thao tác AI chạy cùng lúc',concurrencyDesc:'Các thao tá
 mapHeight:'Chiều cao bản đồ (px)',debug:'Ghi nhật ký thao tác AI vào bảng điều khiển nhà phát triển',debugDesc:'Chỉ ghi thao tác, thời gian và kết quả; không bao giờ ghi nội dung ghi chú hay chỉ dẫn.',routing:'Mô hình phân loại cho “Chạy chỉ dẫn đã chọn”'
 },
 'zh-CN':{
+mapSite:'地图服务',mapSiteDesc:'“嵌入地图”显示地点所用的服务。在“嵌入地图”中最后选择的服务将成为默认值。',mapSearch:'搜索地图服务',mapRun:'嵌入',
 videoSite:'视频网站',videoSiteDesc:'“嵌入视频”以及指向歌曲或视频的链接卡片在此网站上查找视频。在“嵌入视频”中最后选择的网站将成为默认值。',videoSearch:'搜索视频网站',videoRun:'嵌入',vcat_china:'中国大陆',vcat_russia:'俄罗斯',vcat_japan:'日本',vcat_korea:'韩国',
 menu:'AI 操作',list:'AI 操作…',run:'执行所选指令',runReplace:'执行所选指令并替换',prompt:'输入指令后执行…',
 translate:'翻译…',proofread:'校对',summarize:'总结',define:'查询含义',diagram:'图解或表格…',code:'转为代码…',
@@ -2550,7 +2563,7 @@ fileGone:'等待期间笔记被删除，因此未写入结果。',ambiguous:'笔
 copy:'复制结果',copied:'已复制',empty:'回答为空。',unknownAction:'指令被分配到了不可用的操作。',
 badUrl:'无法使用此 URL：{url}',blockedUrl:'不会打开本机或局域网内的地址：{url}',unreachable:'页面没有响应：{url}',
 ogpMissing:'无法读取页面信息，因此写入了普通链接。',noVideo:'没有可确认存在的视频，因此未写入任何内容。',
-mermaidFallback:'无法绘制图表，因此改为写入列表。',emptyPlace:'未找到地名。',aiGenerated:'AI 生成',openMap:'在 Google 地图中打开“{place}”',
+mermaidFallback:'无法绘制图表，因此改为写入列表。',emptyPlace:'未找到地名。',aiGenerated:'AI 生成',openMap:'在 {service} 中打开“{place}”',
 promptTitle:'输入指令后执行',promptPlaceholder:'要如何处理所选文本？（Enter 执行，Shift+Enter 换行）',runButton:'执行',
 mermaid:'Mermaid 图',table:'表格',bullets:'项目符号列表',
 chooseLanguage:'翻译为…',chooseFormat:'转换为…',chooseCodeLang:'编程语言',chooseAction:'选择 AI 操作',
@@ -2565,6 +2578,7 @@ concurrency:'同时执行的 AI 操作数',concurrencyDesc:'超出的操作会�
 mapHeight:'地图高度（px）',debug:'将 AI 操作记录到开发者控制台',debugDesc:'只记录操作名称、耗时和结果，绝不记录笔记内容或指令。',routing:'“执行所选指令”的分配模型'
 },
 'zh-TW':{
+mapSite:'地圖服務',mapSiteDesc:'「嵌入地圖」顯示地點所用的服務。在「嵌入地圖」中最後選擇的服務將成為預設值。',mapSearch:'搜尋地圖服務',mapRun:'嵌入',
 videoSite:'影片網站',videoSiteDesc:'「嵌入影片」以及指向歌曲或影片的連結卡片在此網站上尋找影片。在「嵌入影片」中最後選擇的網站將成為預設值。',videoSearch:'搜尋影片網站',videoRun:'嵌入',vcat_china:'中國大陸',vcat_russia:'俄羅斯',vcat_japan:'日本',vcat_korea:'南韓',
 menu:'AI 動作',list:'AI 動作…',run:'執行所選指令',runReplace:'執行所選指令並取代',prompt:'輸入指令後執行…',
 translate:'翻譯…',proofread:'校對',summarize:'摘要',define:'查詢含義',diagram:'圖解或表格…',code:'轉為程式碼…',
@@ -2581,7 +2595,7 @@ fileGone:'等待期間筆記被刪除，因此未寫入結果。',ambiguous:'筆
 copy:'複製結果',copied:'已複製',empty:'回答為空。',unknownAction:'指令被分配到無法使用的動作。',
 badUrl:'無法使用此 URL：{url}',blockedUrl:'不會開啟本機或區域網路內的位址：{url}',unreachable:'頁面沒有回應：{url}',
 ogpMissing:'無法讀取頁面資訊，因此寫入了一般連結。',noVideo:'沒有可確認存在的影片，因此未寫入任何內容。',
-mermaidFallback:'無法繪製圖表，因此改為寫入清單。',emptyPlace:'找不到地名。',aiGenerated:'AI 產生',openMap:'在 Google 地圖中開啟「{place}」',
+mermaidFallback:'無法繪製圖表，因此改為寫入清單。',emptyPlace:'找不到地名。',aiGenerated:'AI 產生',openMap:'在 {service} 中開啟「{place}」',
 promptTitle:'輸入指令後執行',promptPlaceholder:'要如何處理所選文字？（Enter 執行，Shift+Enter 換行）',runButton:'執行',
 mermaid:'Mermaid 圖',table:'表格',bullets:'項目符號清單',
 chooseLanguage:'翻譯為…',chooseFormat:'轉換為…',chooseCodeLang:'程式語言',chooseAction:'選擇 AI 動作',
@@ -2721,10 +2735,32 @@ function aiVideoId(raw){
     return id && /^[A-Za-z0-9_-]{11}$/.test(id)?id:null;
   }catch{return null;}
 }
-function aiMapMarkdown(place,height,label){
+// ---- Map services ----
+// In alphabetical order (letters, then digits), each with its region. Only services whose map can be shown inside
+// Obsidian are listed. embed(q,c) gives the page to show (c: coordinates, asked for only where the service needs
+// them); without it (Waze without coordinates) only a link is written, never another service's map.
+const AI_MAP_SITES=[
+  {id:'baidu',name:'Baidu Maps',local:'百度地图',alias:['バイドゥ'],cat:'china',hosts:['map.baidu.com'],embed:q=>'https://map.baidu.com/search/'+q+'?querytype=s&wd='+q,link:q=>'https://map.baidu.com/search/'+q+'?querytype=s&wd='+q},
+  {id:'google',name:'Google Maps',alias:['グーグルマップ','Google 地图','구글 지도'],cat:'global',hosts:['google.com/maps'],embed:q=>'https://maps.google.com/maps?q='+q+'&output=embed',link:q=>'https://www.google.com/maps/search/?api=1&query='+q},
+  {id:'kakao',name:'KakaoMap',local:'카카오맵',alias:['カカオマップ'],cat:'korea',hosts:['map.kakao.com'],embed:q=>'https://map.kakao.com/?q='+q,link:q=>'https://map.kakao.com/?q='+q},
+  {id:'waze',name:'Waze',cat:'global',hosts:['waze.com'],coords:true,embed:(q,c)=>c?'https://embed.waze.com/iframe?zoom=16&lat='+c.lat+'&lon='+c.lon+'&pin=1':null,link:q=>'https://www.waze.com/ul?q='+q},
+  {id:'yahoo',name:'Yahoo! MAP',local:'Yahoo!マップ',alias:['ヤフー','ヤフーマップ'],cat:'japan',hosts:['map.yahoo.co.jp'],embed:q=>'https://map.yahoo.co.jp/search?q='+q,link:q=>'https://map.yahoo.co.jp/search?q='+q},
+  {id:'yandex',name:'Yandex Maps',local:'Яндекс Карты',alias:['ヤンデックス'],cat:'russia',hosts:['yandex.com/maps'],embed:q=>'https://yandex.com/map-widget/v1/?text='+q,link:q=>'https://yandex.com/maps/?text='+q},
+  {id:'2gis',name:'2GIS',local:'2ГИС',cat:'russia',hosts:['2gis.ru'],embed:q=>'https://2gis.ru/search/'+q,link:q=>'https://2gis.ru/search/'+q}
+];
+const AI_MAP_BY_ID=new Map(AI_MAP_SITES.map(v=>[v.id,v]));
+// Coordinates the model gave, when they are plain numbers in range.
+function aiCoords(lat,lon){
+  const x=String(lat??'').trim(),y=String(lon??'').trim(),a=Number(x),o=Number(y);
+  if(!x||!y||!Number.isFinite(a)||!Number.isFinite(o)||Math.abs(a)>90||Math.abs(o)>180||(a===0 && o===0))return null;
+  return {lat:+a.toFixed(6),lon:+o.toFixed(6)};
+}
+function aiMapMarkdown(place,height,label,site,coords){
+  site=site||AI_MAP_BY_ID.get('google');
   const q=encodeURIComponent(place),h=Math.max(100,Math.min(2000,Math.round(Number(height)||300)));
-  return '<iframe src="https://maps.google.com/maps?q='+q+'&output=embed" width="100%" height="'+h+'" style="border:0" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>\n\n'
-    +'['+aiEscTitle(label)+'](https://www.google.com/maps/search/?api=1&query='+aiEscUrl(q)+')';
+  const src=site.embed(q,coords||null),link='['+aiEscTitle(label)+']('+aiEscUrl(site.link(q))+')';
+  if(!src)return link;
+  return '<iframe src="'+src.replace(/&/g,'&amp;').replace(/"/g,'%22')+'" width="100%" height="'+h+'" style="border:0" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>\n\n'+link;
 }
 function aiVersionLess(a,b){
   const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);
@@ -3247,15 +3283,7 @@ const AI_ACTIONS=[
     options:()=>aiCodeLangs.map(([id,label])=>({id,label})),optionTitle:'chooseCodeLang',outputSchema:aiSchema({code:{type:'string'}}),
     buildPrompt:(input,ctx,option)=>({system:'Write '+(aiCodeLangs.find(l=>l[0]===option)?.[1]||option)+' code that implements the specification in the material. Put only the code, without a code fence, in "code". Write comments in the same language as the material. '+AI_RULES,stdin:aiMaterial(input)}),
     finalize:async(out,ctx)=>{const code=out.code.replace(/^\s*```[^\n]*\n|\n```\s*$/g,'');return code.trim()?aiOk(aiFence(ctx.option,code)):aiFail(aiT(ctx.plugin,'empty'));}},
-  {id:'ai-map',key:'map',labelKey:'map',icon:'map-pin',category:'embed',stage:2,applyMode:'replace',tools:'none',routable:true,outputSchema:aiSchema({place:{type:'string'}}),
-    routeHint:'"map": the instruction asks for a map of a place. Put the place name or address in "query" and "" in "text".',
-    buildPrompt:input=>({system:'Find the single place name or address the material refers to, so that it can be searched on a map. Put it in "place" as it should be searched, in its original language. If there is none, put "". '+AI_RULES,stdin:aiMaterial(input)}),
-    fromRoute:r=>({place:r.query||''}),
-    finalize:async(out,ctx)=>{
-      const place=Array.from(String(out.place||'').replace(/\s+/g,' ').trim()).slice(0,200).join('');
-      return place?aiOk(aiMapMarkdown(place,ctx.settings.mapHeight,aiT(ctx.plugin,'openMap',{place}))):aiFail(aiT(ctx.plugin,'emptyPlace'));
-    }},
-  {id:'ai-video',key:'video',labelKey:'video',icon:'video',category:'embed',stage:3,applyMode:'replace',tools:'websearch',routable:true,videoPicker:true,outputSchema:aiSchema({urls:{type:'array',items:{type:'string'}}}),
+  {id:'ai-video',key:'video',labelKey:'video',icon:'video',category:'embed',stage:3,applyMode:'replace',tools:'websearch',routable:true,sitePicker:'video',outputSchema:aiSchema({urls:{type:'array',items:{type:'string'}}}),
     routeHint:'"video": the instruction asks for a video. Put search keywords in "query" and "" in "text".',
     buildPrompt:(input,ctx,option)=>{
       const v=AI_VIDEO_BY_ID.get(option)||aiVideoSite(ctx.plugin);
@@ -3269,6 +3297,18 @@ const AI_ACTIONS=[
         if(r)return r;
       }
       return aiFail(aiT(ctx.plugin,'noVideo'));
+    }},
+  {id:'ai-map',key:'map',labelKey:'map',icon:'map-pin',category:'embed',stage:2,applyMode:'replace',tools:'none',routable:true,sitePicker:'map',
+    outputSchema:option=>AI_MAP_BY_ID.get(option)?.coords?aiSchema({place:{type:'string'},lat:{type:'string'},lon:{type:'string'}}):aiSchema({place:{type:'string'}}),
+    routeHint:'"map": the instruction asks for a map of a place. Put the place name or address in "query" and "" in "text".',
+    buildPrompt:(input,ctx,option)=>({system:'Find the single place name or address the material refers to, so that it can be searched on a map. Put it in "place" as it should be searched, in its original language. If there is none, put "".'
+      +(AI_MAP_BY_ID.get(option)?.coords?' Put its latitude and longitude in decimal degrees in "lat" and "lon" if you know them reliably; otherwise put "" in both.':'')+' '+AI_RULES,stdin:aiMaterial(input)}),
+    fromRoute:r=>({place:r.query||''}),
+    finalize:async(out,ctx)=>{
+      const P=ctx.plugin,site=AI_MAP_BY_ID.get(ctx.option)||aiSiteOf(P,'map');
+      const place=Array.from(String(out.place||'').replace(/\s+/g,' ').trim()).slice(0,200).join('');
+      if(!place)return aiFail(aiT(P,'emptyPlace'));
+      return aiOk(aiMapMarkdown(place,ctx.settings.mapHeight,aiT(P,'openMap',{place,service:site.name}),site,site.coords?aiCoords(out.lat,out.lon):null));
     }},
   {id:'ai-link-card',key:'link-card',labelKey:'linkCard',icon:'link',category:'embed',stage:3,applyMode:'replace',tools:'websearch',routable:true,outputSchema:aiSchema({url:{type:'string'}}),
     needsCli:input=>!aiIsUrl(input),
@@ -3745,7 +3785,7 @@ function aiStart(p,a,editor,info,target){
     tg={...tg,tracker:t};
   }
   if(a.askPrompt){new AIPromptModal(p,text=>aiRun(p,a,editor,info,tg,text)).open();return;}
-  if(a.videoPicker){new AIVideoModal(p,id=>aiRun(p,a,editor,info,tg,id)).open();return;}
+  if(a.sitePicker){new AISiteModal(p,a.sitePicker,id=>aiRun(p,a,editor,info,tg,id)).open();return;}
   if(a.langPicker){new AITranslateModal(p,tg.text,opt=>aiRun(p,a,editor,info,tg,opt)).open();return;}
   if(a.options){new AIOptionModal(p,a.options(p),aiT(p,a.optionTitle),o=>aiRun(p,a,editor,info,tg,o.id)).open();return;}
   aiRun(p,a,editor,info,tg);
@@ -4076,30 +4116,38 @@ class AITranslateModal extends Modal{
   }
   onClose(){this.ctrl.abort();this.contentEl.empty();}
 }
-// ---- Video site list ----
-// As the language lists: pinned, recent (5 at most), then YouTube and every site by group; a search shows the matches.
-function aiVideoItems(p,query){
-  const s=p.s.ai,q=aiFold(String(query||'').trim()).replace(/\s+/g,'');
-  const item=(v,section)=>({type:'video',id:v.id,section,site:v});
+// ---- Site lists (video sites, map services) ----
+// As the language lists: pinned, recent (5 at most), then every site; a search shows the matches. Video sites are
+// grouped by region with a line between groups; map services are in alphabetical order with their region beside them.
+const AI_PICKERS={
+  video:{sites:()=>AI_VIDEO_SITES,by:()=>AI_VIDEO_BY_ID,cur:'videoSite',pin:'videoPinned',rec:'videoRecent',def:'youtube',groups:true,title:'video',field:'videoSite',search:'videoSearch',run:'videoRun'},
+  map:{sites:()=>AI_MAP_SITES,by:()=>AI_MAP_BY_ID,cur:'mapSite',pin:'mapPinned',rec:'mapRecent',def:'google',groups:false,title:'map',field:'mapSite',search:'mapSearch',run:'mapRun'}
+};
+const aiSiteOk=(kind,id)=>AI_PICKERS[kind].by().has(id);
+const aiSiteOf=(p,kind)=>{const k=AI_PICKERS[kind],by=k.by();return by.get(p.s.ai[k.cur])||by.get(k.def);};
+function aiSiteItems(p,kind,query){
+  const K=AI_PICKERS[kind],s=p.s.ai,by=K.by(),all=K.sites(),q=aiFold(String(query||'').trim()).replace(/\s+/g,'');
+  const item=(v,section)=>({type:'site',id:v.id,section,site:v});
   if(q){
     const hits=[];
-    AI_VIDEO_SITES.forEach((v,i)=>{
+    all.forEach((v,i)=>{
       let r=9;
-      for(const f of [v.name,v.local,v.en,v.id,...v.hosts]){if(!f)continue;const x=aiFold(f).replace(/\s+/g,''),k=x.indexOf(q);if(k===0)r=Math.min(r,0);else if(k>0)r=Math.min(r,1);}
+      for(const f of [v.name,v.local,v.en,v.id,...(v.alias||[]),...v.hosts]){if(!f)continue;const x=aiFold(f).replace(/\s+/g,''),k=x.indexOf(q);if(k===0)r=Math.min(r,0);else if(k>0)r=Math.min(r,1);}
       if(r<9)hits.push([r,i,v]);
     });
     return hits.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(h=>item(h[2],'all'));
   }
-  const pinned=s.videoPinned.filter(aiVideoOk),recent=s.videoRecent.filter(id=>aiVideoOk(id) && !pinned.includes(id)).slice(0,5);
-  const out=[...pinned.map(id=>item(AI_VIDEO_BY_ID.get(id),'pinned')),...recent.map(id=>item(AI_VIDEO_BY_ID.get(id),'recent')),...AI_VIDEO_SITES.map(v=>item(v,'all'))];
+  const pinned=s[K.pin].filter(id=>by.has(id)),recent=s[K.rec].filter(id=>by.has(id) && !pinned.includes(id)).slice(0,5);
+  const out=[...pinned.map(id=>item(by.get(id),'pinned')),...recent.map(id=>item(by.get(id),'recent')),...all.map(v=>item(v,'all'))];
   out.forEach((it,i)=>{
     const prev=out[i-1];
     it.first=i>0 && prev.section!==it.section;
-    it.group=!it.first && it.section==='all' && prev?.section==='all' && (prev.site.cat!==it.site.cat||prev.site.id==='youtube');
+    it.group=K.groups && !it.first && it.section==='all' && prev?.section==='all' && (prev.site.cat!==it.site.cat||prev.site.id===K.def);
   });
   return out;
 }
-function aiVideoRender(host,it,el){
+const aiVideoItems=(p,q)=>aiSiteItems(p,'video',q);
+function aiSiteRender(host,it,el){
   const p=host.p,q=aiFold(host.query()),v=it.site;
   el.addClass('cnc-lang-item');
   if(it.first)el.addClass('cnc-lang-first');
@@ -4112,7 +4160,7 @@ function aiVideoRender(host,it,el){
   const m=el.createSpan({cls:'cnc-lang-meta'});
   if(it.section==='recent')m.createSpan({cls:'cnc-lang-tag',text:aiT(p,'langRecent')});
   if(v.cat && v.cat!=='global')m.createSpan({cls:'cnc-lang-cat',text:aiT(p,'vcat_'+v.cat)});
-  const pinned=p.s.ai.videoPinned.includes(v.id);
+  const pinned=p.s.ai[AI_PICKERS[host.kind].pin].includes(v.id);
   const b=m.createEl('button',{cls:'cnc-lang-pin clickable-icon'+(pinned?' is-pinned':''),attr:{type:'button','aria-label':aiT(p,pinned?'langUnpin':'langPin')}});
   setIcon(b,'pin');
   b.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();});
@@ -4125,16 +4173,17 @@ function aiVideoRender(host,it,el){
   }
   if(host.current===v.id){el.addClass('is-current');m.prepend(createSpan({cls:'cnc-lang-check',text:'✓'}));}
 }
-function aiVideoTogglePin(p,id){const s=p.s.ai,i=s.videoPinned.indexOf(id);if(i>=0)s.videoPinned.splice(i,1);else s.videoPinned.push(id);p.save();}
-function aiVideoForget(p,id){const s=p.s.ai;s.videoRecent=s.videoRecent.filter(x=>x!==id);p.save();}
-// A site used once becomes the default for the next video and for link cards of songs and videos.
-function aiVideoUse(p,id){
-  if(!aiVideoOk(id))return;
-  const s=p.s.ai;s.videoSite=id;s.videoRecent=[id,...s.videoRecent.filter(x=>x!==id)].slice(0,20);p.save();
+function aiSiteTogglePin(p,kind,id){const s=p.s.ai,k=AI_PICKERS[kind].pin,i=s[k].indexOf(id);if(i>=0)s[k].splice(i,1);else s[k].push(id);p.save();}
+function aiSiteForget(p,kind,id){const s=p.s.ai,k=AI_PICKERS[kind].rec;s[k]=s[k].filter(x=>x!==id);p.save();}
+// A site used once becomes the default for the next time (and, for video sites, for link cards of songs and videos).
+function aiSiteUse(p,kind,id){
+  if(!aiSiteOk(kind,id))return;
+  const K=AI_PICKERS[kind],s=p.s.ai;s[K.cur]=id;s[K.rec]=[id,...s[K.rec].filter(x=>x!==id)].slice(0,20);p.save();
 }
-class AIVideoSuggest extends AbstractInputSuggest{
+const aiVideoUse=(p,id)=>aiSiteUse(p,'video',id);
+class AISiteSuggest extends AbstractInputSuggest{
   constructor(host,inputEl){
-    super(host.p.app,inputEl);Object.assign(this,{host,p:host.p,field:inputEl});
+    super(host.p.app,inputEl);Object.assign(this,{host,p:host.p,kind:host.kind,field:inputEl});
     this.limit=1000;
     const sel=()=>{const c=this.suggestions;return c?.values?.[c.selectedItem];};
     this.scope.register(['Mod'],'p',e=>{e.preventDefault();const it=sel();if(it)this.togglePin(it.id);return false;});
@@ -4143,40 +4192,40 @@ class AIVideoSuggest extends AbstractInputSuggest{
   get current(){return this.host.site;}
   query(){return this.field.value.trim();}
   refresh(){this.field.dispatchEvent(new Event('input'));}
-  removeRecent(id){aiVideoForget(this.p,id);this.refresh();}
-  togglePin(id){aiVideoTogglePin(this.p,id);this.refresh();}
-  getSuggestions(query){return aiVideoItems(this.p,query);}
-  renderSuggestion(it,el){aiVideoRender(this,it,el);}
+  removeRecent(id){aiSiteForget(this.p,this.kind,id);this.refresh();}
+  togglePin(id){aiSiteTogglePin(this.p,this.kind,id);this.refresh();}
+  getSuggestions(query){return aiSiteItems(this.p,this.kind,query);}
+  renderSuggestion(it,el){aiSiteRender(this,it,el);}
   open(){super.open();(this.suggestEl||this.containerEl)?.addClass?.('cnc-lang-pop');}
   selectSuggestion(it){this.close();this.host.set(it.id);}
 }
-// The Embed video window: the video site, a drop-down list that starts at the site last used, and a button.
-class AIVideoModal extends Modal{
-  constructor(p,onRun){super(p.app);Object.assign(this,{p,onRun,site:aiVideoSite(p).id});}
-  label(){const v=AI_VIDEO_BY_ID.get(this.site);return v.name+(v.local?' ('+v.local+')':'');}
+// The Embed video and Embed map windows: the site, a drop-down list that starts at the one last used, and a button.
+class AISiteModal extends Modal{
+  constructor(p,kind,onRun){super(p.app);Object.assign(this,{p,kind,onRun,site:aiSiteOf(p,kind).id});}
+  label(){const v=AI_PICKERS[this.kind].by().get(this.site);return v.name+(v.local?' ('+v.local+')':'');}
   onOpen(){
-    const p=this.p,c=this.contentEl;
+    const p=this.p,c=this.contentEl,K=AI_PICKERS[this.kind];
     this.modalEl.addClass('cnc-tr-modal');
-    this.titleEl.setText(aiT(p,'video'));
+    this.titleEl.setText(aiT(p,K.title));
     const row=c.createDiv({cls:'cnc-tr-row'});
     const box=row.createDiv({cls:'cnc-tr-side'});
-    const f=box.createEl('input',{cls:'cnc-tr-lang',attr:{type:'text',spellcheck:'false',autocomplete:'off','aria-label':aiT(p,'videoSite')}});
+    const f=box.createEl('input',{cls:'cnc-tr-lang',attr:{type:'text',spellcheck:'false',autocomplete:'off','aria-label':aiT(p,K.field)}});
     const caret=box.createSpan({cls:'cnc-tr-caret'});setIcon(caret,'chevron-down');
-    new AIVideoSuggest(this,f);
-    f.addEventListener('focus',()=>{f.placeholder=aiT(p,'videoSearch');f.value='';f.dispatchEvent(new Event('input'));});
+    new AISiteSuggest(this,f);
+    f.addEventListener('focus',()=>{f.placeholder=aiT(p,K.search);f.value='';f.dispatchEvent(new Event('input'));});
     f.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==f)this.paint();},150));
     caret.addEventListener('mousedown',e=>{e.preventDefault();f.focus();});
     this.field=f;
     const foot=c.createDiv({cls:'modal-button-container'});
-    this.runBtn=foot.createEl('button',{cls:'mod-cta',text:aiT(p,'videoRun')});
+    this.runBtn=foot.createEl('button',{cls:'mod-cta',text:aiT(p,K.run)});
     this.runBtn.addEventListener('click',()=>this.run());
     this.scope.register([],'Enter',e=>{if(e.isComposing)return true;e.preventDefault();this.run();return false;});
     this.paint();
     setTimeout(()=>this.runBtn.focus(),0);
   }
-  set(id){if(aiVideoOk(id))this.site=id;this.runBtn?.focus();this.paint();}
+  set(id){if(aiSiteOk(this.kind,id))this.site=id;this.runBtn?.focus();this.paint();}
   paint(){const f=this.field;if(!f)return;f.placeholder=this.label();if(f.ownerDocument.activeElement!==f)f.value=this.label();}
-  run(){aiVideoUse(this.p,this.site);this.close();this.onRun(this.site);}
+  run(){aiSiteUse(this.p,this.kind,this.site);this.close();this.onRun(this.site);}
   onClose(){this.contentEl.empty();}
 }
 class AILangInputModal extends Modal{
@@ -4221,6 +4270,10 @@ function aiMigrate(S){
   S.videoPinned=Array.isArray(S.videoPinned)?[...new Set(S.videoPinned.filter(vok))]:[];
   S.videoRecent=Array.isArray(S.videoRecent)?[...new Set(S.videoRecent.filter(vok))]:[];
   if(!vok(S.videoSite))S.videoSite='youtube';
+  const mok=x=>typeof x==='string' && AI_MAP_BY_ID.has(x);
+  S.mapPinned=Array.isArray(S.mapPinned)?[...new Set(S.mapPinned.filter(mok))]:[];
+  S.mapRecent=Array.isArray(S.mapRecent)?[...new Set(S.mapRecent.filter(mok))]:[];
+  if(!mok(S.mapSite))S.mapSite='google';
   for(const [k,v] of Object.entries(S.trPairs))if(!ok(v))delete S.trPairs[k];
   for(const k of ['autoSource','autoTarget']){if(AI_LANG_OLD[S[k]])S[k]=AI_LANG_OLD[S[k]];if(S[k] && !ok(S[k]))S[k]='';}
   // 1.7.0 and 1.7.1 wrote plain Markdown links by default; from 1.7.2 the default is a card.
@@ -4270,7 +4323,7 @@ function aiSetup(p){
   p.registerInterval(window.setInterval(()=>aiTick(p),1000));
   p.app.workspace.onLayoutReady(()=>{if(!p.dead)aiProbe(p);});
 }
-const aiMenuGroups=[['ai-prompt','ai-run-instruction'],['ai-translate','ai-proofread','ai-summarize','ai-define'],['ai-link-card','ai-map','ai-video','ai-diagram','ai-code']];
+const aiMenuGroups=[['ai-prompt','ai-run-instruction'],['ai-translate','ai-proofread','ai-summarize','ai-define'],['ai-link-card','ai-video','ai-map','ai-diagram','ai-code']];
 function aiNativeMenus(p){
   const v=p.app.vault.getConfig?.('nativeMenus');
   return v==null?process.platform==='darwin':!!v;
@@ -4336,6 +4389,10 @@ function aiSettings(tab,h){
     }
     x.setValue(aiVideoSite(p).id).onChange(v=>{if(aiVideoOk(v)){s.videoSite=v;save();}});
   });
+  new Setting(h).setName(T('mapSite')).setDesc(T('mapSiteDesc')).addDropdown(x=>{
+    for(const v of AI_MAP_SITES)x.addOption(v.id,v.name+(v.local?' ('+v.local+')':''));
+    x.setValue(aiSiteOf(p,'map').id).onChange(v=>{if(aiSiteOk('map',v)){s.mapSite=v;save();}});
+  });
   new Setting(h).setName(T('modifier')).setDesc(T('modifierDesc')).addDropdown(x=>x.addOption('alt',process.platform==='darwin'?'Option':'Alt').addOption('mod',process.platform==='darwin'?'Command':'Ctrl').addOption('shift','Shift').setValue(s.modifier).onChange(v=>{s.modifier=v;save();}));
   new Setting(h).setName(T('defineSearch')).setDesc(T('defineSearchDesc')).addToggle(x=>x.setValue(!!s.defineSearch).onChange(v=>{s.defineSearch=v;save();}));
   const num=(key,label,desc,min,max)=>new Setting(h).setName(T(label)).setDesc(desc?T(desc):'').addText(x=>{
@@ -4357,7 +4414,7 @@ function aiSettings(tab,h){
 }
 
 // Pure helpers of the AI actions, for the tests in test/.
-ClaudeNoteCli.aiInternals={aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiFitReplace,aiLinkCard,aiVideoSiteOf,aiVideoEmbed,aiVideoItems,aiVideoUse,AI_VIDEO_SITES,AIVideoModal,aiCardMarkdown,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS};
+ClaudeNoteCli.aiInternals={aiMenuGroups,aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiFitReplace,aiLinkCard,aiVideoSiteOf,aiVideoEmbed,aiVideoItems,aiVideoUse,AI_VIDEO_SITES,AISiteModal,AI_MAP_SITES,aiMapMarkdown,aiSiteItems,aiSiteUse,aiCoords,aiCardMarkdown,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS};
 ClaudeNoteCli.patchTurn=patchTurn;
 module.exports=ClaudeNoteCli;
 

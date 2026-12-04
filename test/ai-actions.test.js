@@ -55,7 +55,7 @@ test('Judging a claude run, in order', () => {
 
 test('Routing answers: unknown action, missing structured_output, wrong shape', () => {
   const names = ['none', ...ai.aiRoutable().map(a => a.key)];
-  assert.deepEqual(names, ['none', 'translate', 'proofread', 'summarize', 'map', 'video', 'link-card']);
+  assert.deepEqual(names, ['none', 'translate', 'proofread', 'summarize', 'video', 'map', 'link-card']);
   const schema = { type: 'object', properties: { action: { enum: names }, query: { type: 'string' }, option: { type: 'string' }, text: { type: 'string' } }, required: ['action', 'text'] };
   assert.equal(ai.aiCheckSchema(schema, { action: 'none', text: 'x' }), true);
   assert.equal(ai.aiCheckSchema(schema, { action: 'image', text: '' }), false);
@@ -101,11 +101,47 @@ test('Target: selection, cursor line, empty, front matter', () => {
 
 test('Map URLs: spaces, symbols, quotes and Japanese', () => {
   const md = ai.aiMapMarkdown('東京駅 "丸の内" (北口) & 1', 300, 'Open “x” [y]');
-  assert.match(md, /src="https:\/\/maps\.google\.com\/maps\?q=%E6%9D%B1[^"]*%22[^"]*&output=embed"/);
+  assert.match(md, /src="https:\/\/maps\.google\.com\/maps\?q=%E6%9D%B1[^"]*%22[^"]*&amp;output=embed"/);
   assert.ok(!/q=[^"]*"[^ ]/.test(md.split('src="')[1].split('" width')[0]));
   assert.match(md, /\(https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^ ()]*%28[^ ()]*%29[^ ()]*\)$/);
   assert.match(md, /\[Open “x” \\\[y\\\]\]/);
   assert.match(ai.aiMapMarkdown('x', 'abc', 'l'), /height="300"/);
+});
+
+test('Map services: order, embed, link, Waze coordinates', () => {
+  // Only services whose map can be shown in Obsidian, in alphabetical order (letters, then digits).
+  assert.deepEqual(ai.AI_MAP_SITES.map(v => v.id), ['baidu', 'google', 'kakao', 'waze', 'yahoo', 'yandex', '2gis']);
+  const site = id => ai.AI_MAP_SITES.find(v => v.id === id);
+  const y = ai.aiMapMarkdown('東京駅', 300, 'Open', site('yahoo'));
+  assert.match(y, /^<iframe src="https:\/\/map\.yahoo\.co\.jp\/search\?q=%E6%9D%B1%E4%BA%AC%E9%A7%85"/);
+  assert.match(y, /\n\n\[Open\]\(https:\/\/map\.yahoo\.co\.jp\/search\?q=%E6/);
+  assert.match(ai.aiMapMarkdown('Красная площадь', 300, 'l', site('yandex')), /yandex\.com\/map-widget\/v1\/\?text=%D0%9A/);
+  // Waze needs coordinates: with them its map, without them only a link (never another service's map).
+  assert.match(ai.aiMapMarkdown('Tokyo Station', 300, 'l', site('waze'), ai.aiCoords('35.6812', '139.7671')), /embed\.waze\.com\/iframe\?zoom=16&amp;lat=35\.6812&amp;lon=139\.7671&amp;pin=1/);
+  assert.equal(ai.aiMapMarkdown('Tokyo Station', 300, 'l', site('waze'), ai.aiCoords('', '')), '[l](https://www.waze.com/ul?q=Tokyo%20Station)');
+  assert.equal(ai.aiCoords('91', '0'), null);
+  assert.equal(ai.aiCoords('abc', '1'), null);
+  assert.equal(ai.aiCoords('0', '0'), null);
+  // Only Waze asks the model for coordinates.
+  const m = ai.aiAction('ai-map');
+  assert.deepEqual(Object.keys(m.outputSchema('waze').properties), ['place', 'lat', 'lon']);
+  assert.deepEqual(Object.keys(m.outputSchema('google').properties), ['place']);
+  assert.match(m.buildPrompt('x', {}, 'waze').system, /latitude and longitude/);
+  assert.doesNotMatch(m.buildPrompt('x', {}, 'google').system, /latitude/);
+});
+
+test('Map services: pinned, recent, the service last used, and the link in the language of Obsidian', () => {
+  const p = { lang: 'ja', s: { ai: { mapSite: 'google', mapPinned: ['yandex'], mapRecent: [] } }, save() {} };
+  ai.aiSiteUse(p, 'map', 'kakao');ai.aiSiteUse(p, 'map', 'nope');
+  assert.equal(p.s.ai.mapSite, 'kakao');
+  const items = ai.aiSiteItems(p, 'map', '');
+  assert.deepEqual(items.slice(0, 3).map(i => [i.id, i.section]), [['yandex', 'pinned'], ['kakao', 'recent'], ['baidu', 'all']]);
+  assert.ok(items.every(i => !i.group));
+  assert.equal(ai.aiSiteItems(p, 'map', 'やふー')[0].id, 'yahoo');
+  assert.equal(ai.aiSiteItems(p, 'map', 'グーグル')[0].id, 'google');
+  assert.equal(ai.aiSiteItems(p, 'map', 'yahoo')[0].id, 'yahoo');
+  assert.equal(ai.aiSiteItems(p, 'map', '百度')[0].id, 'baidu');
+  assert.equal(ai.aiT(p, 'openMap', { place: '東京駅', service: 'Yahoo! MAP' }), '「東京駅」をYahoo! MAPで開く');
 });
 
 test('Video IDs', () => {
@@ -193,8 +229,13 @@ test('Every notice and setting is translated into all 14 interface languages', (
   assert.equal(ai.aiT({ lang: 'xx' }, 'copy'), 'Copy result');
 });
 
+test('Editor menu: Embed video comes before Embed map', () => {
+  const g = ai.aiMenuGroups.find(g => g.includes('ai-map'));
+  assert.ok(g.indexOf('ai-video') >= 0 && g.indexOf('ai-video') < g.indexOf('ai-map'));
+});
+
 test('Command IDs are fixed', () => {
-  assert.deepEqual(ai.aiVisible().map(a => a.id), ['ai-prompt', 'ai-run-instruction', 'ai-run-instruction-replace', 'ai-translate', 'ai-proofread', 'ai-summarize', 'ai-define', 'ai-diagram', 'ai-code', 'ai-map', 'ai-video', 'ai-link-card']);
+  assert.deepEqual(ai.aiVisible().map(a => a.id), ['ai-prompt', 'ai-run-instruction', 'ai-run-instruction-replace', 'ai-translate', 'ai-proofread', 'ai-summarize', 'ai-define', 'ai-diagram', 'ai-code', 'ai-video', 'ai-map', 'ai-link-card']);
 });
 
 // ---------- Editor range tracking (real CodeMirror) ----------
