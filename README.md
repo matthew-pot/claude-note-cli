@@ -1,4 +1,4 @@
-# Neurodian 1.8.0
+# Neurodian 1.8.2
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
@@ -25,7 +25,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Neurodian-1.8.0.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/1.8.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Neurodian-1.8.2.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/1.8.2), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Neurodian under **Community plugins**.
 4. Open a Markdown note, click the tab at the bottom, and choose a provider.
 
@@ -68,8 +68,8 @@ Run AI on the selected text (or the line with the cursor) from **AI actions ▸*
 | Diagram or table… | Mermaid diagram, table or bullet list. Mermaid is checked and replaced by a list if it can’t be drawn | Below |
 | Turn into code… | Code in the language you choose | Replace |
 | Embed map | Google Maps for a place, with an official search link | Replace |
-| Embed video | Finds a YouTube video with web search and embeds it after checking that it exists | Replace |
-| Make link card | Finds the official site for keywords (or takes a URL), checks that it responds and makes a card with the page’s title, description and image. A line of its own becomes a card; words inside a sentence become an ordinary link | Replace |
+| Embed video | Choose the video site from a drop-down list (pinned and recent sites first; the site last used is chosen next time): YouTube, international sites (Facebook, Instagram, TikTok, X, Dailymotion, Vimeo, Twitch, Kick, Rumble), mainland China (Douyin, Kuaishou, iQIYI, Tencent Video, bilibili, RED, Youku, Mango TV), Russia (VK Video, Dzen, RUTUBE, OK.ru, Mail.ru Video), Japan (niconico, TwitCasting, SHOWROOM, OPENREC) and South Korea (NAVER Clip, CHZZK, SOOP). Finds a video there with web search, checks that it responds and embeds its player; a site without an embeddable player gets a link card | Replace |
+| Make link card | Finds the official site for keywords (or takes a URL); for a song or a video, the video on the video site last used in Embed video, embedded as that action does (the official site when it is not there). Checks that it responds and makes a card with the page’s title, description and image (a page without them gets a card titled with the keywords). A line of its own becomes a card, with a blank line kept below it; words inside a sentence become an ordinary link | Replace |
 
 - Nothing is written into the note while an action runs. The range is highlighted and followed by a spinner and the time so far (“AI is working… 5s”, or “Waiting for its turn…”); the status bar shows how many actions are running. The × next to it cancels that action, and **Cancel AI actions** cancels all of them.
 - The language picker of Translate… lists pinned languages, the last five you used, then all languages by region; search by name, English name or language code (for example “serbian” or “sr”). Pin a language with its pin button or ⌘P (Ctrl+P), and remove one from the recent languages with its × button or ⌘⌫ (Ctrl+Backspace). The most widely spoken languages are in bold.

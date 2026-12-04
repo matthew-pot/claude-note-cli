@@ -506,6 +506,106 @@ test('Link card: a word inside a sentence keeps its place as a link, the card go
   assert.equal(ai.aiInline('- Anthropic', 2, 11), true);
 });
 
+test('Link card: a card on its own line does not swallow the next line', async () => {
+  const f = ai.aiFitReplace, card = '> [!link-card] [B](https://b.test/)\n>\n> b.test';
+  // The line below the keywords is text: a blank line keeps it out of the callout.
+  assert.equal(f('BABYMONSTER\nNext line.\n', 0, 11, card), card + '\n');
+  // Triple-click selects the line break too: it is kept, with the blank line.
+  assert.equal(f('BABYMONSTER\nNext line.\n', 0, 12, card), card + '\n\n');
+  // A blank line or the end of the note already follows: nothing is added.
+  assert.equal(f('BABYMONSTER\n\nNext.\n', 0, 11, card), card);
+  assert.equal(f('BABYMONSTER', 0, 11, card), card);
+  assert.equal(f('BABYMONSTER\n', 0, 12, card), card + '\n');
+  // Results that are not a quote are left as they are.
+  assert.equal(f('BABYMONSTER\nNext.\n', 0, 11, '[B](https://b.test/)'), '[B](https://b.test/)');
+  const file = { path: 'n.md' };
+  const p = { dead: false, lang: 'en', ai: { views: new Set(), field: {}, notices: new Set() },
+    app: { vault: { data: 'Intro\nBABYMONSTER\nThey debuted in 2024.\n', getAbstractFileByPath: () => file, async process(x, fn) { this.data = fn(this.data); } } } };
+  assert.equal(await ai.aiWrite(p, { id: 'j', from: 6, to: 17, file, text: 'BABYMONSTER', mode: 'replace' }, card), 'ok');
+  assert.equal(p.app.vault.data, 'Intro\n' + card + '\n\nThey debuted in 2024.\n');
+});
+
+test('Link card: a site-wide title gets the keywords in front of it', async () => {
+  const http = require('http');
+  let html = '<html><head><title>YG Entertainment</title><meta property="og:title" content="YG ENTERTAINMENT"></head></html>';
+  const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end(html); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const url = 'http://127.0.0.1:' + srv.address().port + '/artists/babymonster/main';
+  const ctx = { plugin: { lang: 'en' }, signal: new AbortController().signal, settings: { linkFormat: 'card' }, inline: false };
+  // Node has no DOMParser: just enough of one for the page above.
+  const had = global.DOMParser;
+  global.DOMParser = class { parseFromString(h) { return { querySelector: sel => {
+    const k = /property="([^"]+)"/.exec(sel)?.[1], m = k && new RegExp('property="' + k + '" content="([^"]*)"').exec(h);
+    if (sel === 'title') return { textContent: /<title>([^<]*)/.exec(h)[1] };
+    return m ? { getAttribute: () => m[1], textContent: '' } : null; }, querySelectorAll: () => [] }; } };
+  try {
+    const a = await ai.aiLinkCard(url, true, { ...ctx, keyword: 'BABYMONSTER' });
+    assert.match(a.markdown, /^> \[!link-card\] \[BABYMONSTER – YG ENTERTAINMENT\]/);
+    const b = await ai.aiLinkCard(url, true, { ...ctx, keyword: 'yg entertainment' });
+    assert.match(b.markdown, /^> \[!link-card\] \[YG ENTERTAINMENT\]/);
+    // One of the words is in the title already (spaces ignored): nothing is put before it.
+    const c = await ai.aiLinkCard(url, true, { ...ctx, keyword: 'Super shy Entertainment' });
+    assert.match(c.markdown, /^> \[!link-card\] \[YG ENTERTAINMENT\]/);
+    // A page without OGP (drawn by scripts) still becomes a card on a line of its own, titled with the words.
+    html = '<html><head></head><body></body></html>';
+    const d = await ai.aiLinkCard(url, true, { ...ctx, keyword: 'Supershy NewJeans' });
+    assert.notEqual(d.kind, 'fallback');
+    assert.match(d.markdown, /^> \[!link-card\] \[Supershy NewJeans\]\(http:\/\/127\.0\.0\.1:\d+\/artists\/babymonster\/main\)\n>\n> 127\.0\.0\.1/);
+    // Inside a sentence it is an ordinary link, with a notice.
+    const e = await ai.aiLinkCard(url, true, { ...ctx, inline: true, keyword: 'Supershy NewJeans' });
+    assert.equal(e.kind, 'fallback');
+    assert.match(e.markdown, /^\[Supershy NewJeans\]\(http/);
+  } finally { srv.close(); global.DOMParser = had; }
+});
+
+test('Link card: the search asks for the official site, or the video of a song on the chosen site', () => {
+  const plugin = { s: { ai: { videoSite: 'bilibili' } } };
+  const sys = ai.aiAction('ai-link-card').buildPrompt('Supershy NewJeans', { plugin }).system;
+  assert.match(sys, /^Use web search to find the official website for the keywords/);
+  assert.doesNotMatch(sys, /followed by the word "official"/);
+  assert.match(sys, /a song, a music video or another video, put instead the URL of the page of that video on bilibili \(bilibili\.com\), searching that site only/);
+  plugin.s.ai.videoSite = 'gone';
+  assert.match(ai.aiAction('ai-link-card').buildPrompt('x', { plugin }).system, /on YouTube \(youtube\.com\)/);
+});
+
+test('Video sites: order, groups, the site of a URL and its player', () => {
+  const ids = ai.AI_VIDEO_SITES.map(v => v.id);
+  assert.equal(ids[0], 'youtube');
+  // Groups in this order, each in one run: international, mainland China, Russia, Japan, South Korea.
+  const cats = [...new Set(ai.AI_VIDEO_SITES.slice(1).map(v => v.cat))];
+  assert.deepEqual(cats, ['global', 'china', 'russia', 'japan', 'korea']);
+  for (const id of ['facebook', 'instagram', 'tiktok', 'x', 'dailymotion', 'vimeo', 'twitch', 'kick', 'rumble', 'douyin', 'kuaishou', 'iqiyi', 'tencent', 'bilibili',
+    'xiaohongshu', 'youku', 'mgtv', 'vk', 'dzen', 'rutube', 'okru', 'mailru', 'niconico', 'twitcasting', 'showroom', 'openrec', 'naverclip', 'chzzk', 'soop'])
+    assert.ok(ids.includes(id), id);
+  assert.equal(ai.aiVideoSiteOf('https://chzzk.naver.com/video/1').id, 'chzzk');
+  assert.equal(ai.aiVideoSiteOf('https://tv.naver.com/v/1').id, 'naverclip');
+  assert.equal(ai.aiVideoSiteOf('https://music.youtube.com/watch?v=ArmDp-zijuc').id, 'youtube');
+  assert.equal(ai.aiVideoSiteOf('https://example.com/'), null);
+  assert.equal(ai.aiVideoEmbed('https://youtu.be/ArmDp-zijuc'), '![](https://www.youtube.com/watch?v=ArmDp-zijuc)');
+  assert.equal(ai.aiVideoEmbed('https://twitter.com/a_b/status/123'), '![](https://x.com/a_b/status/123)');
+  assert.match(ai.aiVideoEmbed('https://www.nicovideo.jp/watch/sm9'), /^<iframe src="https:\/\/embed\.nicovideo\.jp\/watch\/sm9" style="width:100%;aspect-ratio:16\/9/);
+  assert.match(ai.aiVideoEmbed('https://www.bilibili.com/video/BV1xx411c7mD/'), /bvid=BV1xx411c7mD&amp;autoplay=0/);
+  assert.match(ai.aiVideoEmbed('https://www.tiktok.com/@a/video/7234'), /tiktok\.com\/player\/v1\/7234" style="width:min\(100%,340px\);aspect-ratio:9\/16/);
+  // Sites without a player outside them, and pages that are not a video: no player (a link card is made instead).
+  assert.equal(ai.aiVideoEmbed('https://kick.com/abc'), null);
+  assert.equal(ai.aiVideoEmbed('https://www.bilibili.com/'), null);
+});
+
+test('Video sites: pinned, recent and the site last used', () => {
+  const p = { lang: 'en', s: { ai: { videoSite: 'youtube', videoPinned: ['niconico'], videoRecent: [] } }, save() {} };
+  ai.aiVideoUse(p, 'bilibili');ai.aiVideoUse(p, 'niconico');ai.aiVideoUse(p, 'nope');
+  assert.equal(p.s.ai.videoSite, 'niconico');
+  const items = ai.aiVideoItems(p, '');
+  assert.deepEqual(items.slice(0, 3).map(i => [i.id, i.section]), [['niconico', 'pinned'], ['bilibili', 'recent'], ['youtube', 'all']]);
+  assert.ok(items.find(i => i.id === 'facebook').group);
+  assert.ok(items.find(i => i.id === 'douyin').group);
+  assert.ok(!items.find(i => i.id === 'instagram').group);
+  // Search: names, local names and addresses.
+  assert.equal(ai.aiVideoItems(p, 'ニコニコ')[0].id, 'niconico');
+  assert.equal(ai.aiVideoItems(p, '哔哩')[0].id, 'bilibili');
+  assert.equal(ai.aiVideoItems(p, 'rutube.ru')[0].id, 'rutube');
+});
+
 test('Link card: writing the link and the card into the file', async () => {
   const file = { path: 'n.md' };
   const run = async (data, job, md) => {

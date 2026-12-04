@@ -2099,11 +2099,70 @@ const AI_LANG_BY_ID=new Map(AI_LANGUAGES.map(l=>[l.id,l]));
 const AI_CUSTOM='custom:';
 // Languages kept by version 1.7 (target language and translation pair) under their old ids.
 const AI_LANG_OLD={en:'en-US',ko:'ko-KR',de:'de-DE',es:'es-ES'};
-const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],applyModes:{},models:{},modifier:'alt',defineSearch:false,contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
+const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],videoSite:'youtube',videoPinned:[],videoRecent:[],applyModes:{},models:{},modifier:'alt',defineSearch:false,contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
 const aiCodeLangs=[['python','Python'],['javascript','JavaScript'],['typescript','TypeScript'],['java','Java'],['c','C'],['cpp','C++'],['csharp','C#'],['go','Go'],['rust','Rust'],['swift','Swift'],['kotlin','Kotlin'],['ruby','Ruby'],['php','PHP'],['bash','Shell (bash)'],['powershell','PowerShell'],['sql','SQL'],['html','HTML'],['css','CSS']];
+// ---- Video sites ----
+// YouTube, then the sites by the region they serve (international, mainland China, Russia, Japan, South Korea), each
+// group in order of users (rough monthly users, 2026). embed(url) gives the player to embed, or null when the site has
+// no player that works outside it (the video then becomes a link card); x marks a native Obsidian embed.
+const aiIframe=(src,vertical)=>({src,vertical:!!vertical});
+const AI_VIDEO_SITES=[
+  {id:'youtube',name:'YouTube',cat:'',hosts:['youtube.com','youtu.be','youtube-nocookie.com'],embed:u=>{const id=aiVideoId(u.href);return id?{md:'![](https://www.youtube.com/watch?v='+id+')'}:null;}},
+  {id:'facebook',name:'Facebook',cat:'global',hosts:['facebook.com','fb.watch'],embed:u=>/\/(videos|watch|reel)\b/.test(u.pathname)||u.hostname.endsWith('fb.watch')?aiIframe('https://www.facebook.com/plugins/video.php?show_text=false&href='+encodeURIComponent(u.href),/\/reel\//.test(u.pathname)):null},
+  {id:'instagram',name:'Instagram',cat:'global',hosts:['instagram.com'],embed:u=>{const m=/^\/(?:[^/]+\/)?(p|reel|tv)\/([\w-]+)/.exec(u.pathname);return m?aiIframe('https://www.instagram.com/'+(m[1]==='tv'?'p':m[1])+'/'+m[2]+'/embed',true):null;}},
+  {id:'tiktok',name:'TikTok',cat:'global',hosts:['tiktok.com'],embed:u=>{const m=/\/video\/(\d+)/.exec(u.pathname);return m?aiIframe('https://www.tiktok.com/player/v1/'+m[1],true):null;}},
+  {id:'x',name:'X',cat:'global',hosts:['x.com','twitter.com'],embed:u=>{const m=/^\/(\w+)\/status\/(\d+)/.exec(u.pathname);return m?{md:'![](https://x.com/'+m[1]+'/status/'+m[2]+')'}:null;}},
+  {id:'dailymotion',name:'Dailymotion',cat:'global',hosts:['dailymotion.com','dai.ly'],embed:u=>{const m=/(?:\/video\/|^\/)(x[0-9a-z]+)/i.exec(u.pathname);return m?aiIframe('https://www.dailymotion.com/embed/video/'+m[1]):null;}},
+  {id:'vimeo',name:'Vimeo',cat:'global',hosts:['vimeo.com'],embed:u=>{const m=/^\/(?:video\/)?(\d+)/.exec(u.pathname);return m?aiIframe('https://player.vimeo.com/video/'+m[1]):null;}},
+  {id:'twitch',name:'Twitch',cat:'global',hosts:['twitch.tv'],embed:()=>null},
+  {id:'kick',name:'Kick',cat:'global',hosts:['kick.com'],embed:()=>null},
+  {id:'rumble',name:'Rumble',cat:'global',hosts:['rumble.com'],embed:()=>null},
+  {id:'douyin',name:'Douyin',local:'抖音',cat:'china',hosts:['douyin.com','iesdouyin.com'],embed:u=>{const m=/\/video\/(\d+)/.exec(u.pathname);return m?aiIframe('https://open.douyin.com/player/video?vid='+m[1]+'&autoplay=0',true):null;}},
+  {id:'kuaishou',name:'Kuaishou',local:'快手',cat:'china',hosts:['kuaishou.com','gifshow.com'],embed:()=>null},
+  {id:'iqiyi',name:'iQIYI',local:'爱奇艺',cat:'china',hosts:['iqiyi.com','iq.com'],embed:()=>null},
+  {id:'tencent',name:'Tencent Video',local:'腾讯视频',cat:'china',hosts:['v.qq.com'],embed:u=>{const m=/\/([a-z0-9]{11})\.html$/i.exec(u.pathname);return m?aiIframe('https://v.qq.com/txp/iframe/player.html?vid='+m[1]):null;}},
+  {id:'bilibili',name:'bilibili',local:'哔哩哔哩',cat:'china',hosts:['bilibili.com','b23.tv'],embed:u=>{const m=/\/video\/(BV[0-9A-Za-z]{10})/.exec(u.pathname);return m?aiIframe('https://player.bilibili.com/player.html?bvid='+m[1]+'&autoplay=0'):null;}},
+  {id:'xiaohongshu',name:'RED',local:'小红书',cat:'china',hosts:['xiaohongshu.com','xhslink.com'],embed:()=>null},
+  {id:'youku',name:'Youku',local:'优酷',cat:'china',hosts:['youku.com'],embed:u=>{const m=/\/id_([\w=]+)\.html/.exec(u.pathname);return m?aiIframe('https://player.youku.com/embed/'+m[1]):null;}},
+  {id:'mgtv',name:'Mango TV',local:'芒果TV',cat:'china',hosts:['mgtv.com'],embed:()=>null},
+  {id:'vk',name:'VK Video',local:'VK Видео',cat:'russia',hosts:['vkvideo.ru','vk.com','vk.ru'],embed:u=>{const m=/video(-?\d+)_(\d+)/.exec(u.pathname+u.search);return m?aiIframe('https://vkvideo.ru/video_ext.php?oid='+m[1]+'&id='+m[2]):null;}},
+  {id:'dzen',name:'Dzen',local:'Дзен',cat:'russia',hosts:['dzen.ru'],embed:()=>null},
+  {id:'rutube',name:'RUTUBE',cat:'russia',hosts:['rutube.ru'],embed:u=>{const m=/\/video\/([0-9a-f]{32})/.exec(u.pathname);return m?aiIframe('https://rutube.ru/play/embed/'+m[1]):null;}},
+  {id:'okru',name:'OK.ru',local:'Одноклассники',cat:'russia',hosts:['ok.ru'],embed:u=>{const m=/^\/video\/(\d+)/.exec(u.pathname);return m?aiIframe('https://ok.ru/videoembed/'+m[1]):null;}},
+  {id:'mailru',name:'Видео Mail.ru',en:'Mail.ru Video',cat:'russia',hosts:['my.mail.ru','video.mail.ru'],embed:()=>null},
+  {id:'niconico',name:'niconico',local:'ニコニコ動画',cat:'japan',hosts:['nicovideo.jp','nico.ms'],embed:u=>{const m=/((?:sm|so|nm)\d+)/.exec(u.pathname);return m?aiIframe('https://embed.nicovideo.jp/watch/'+m[1]):null;}},
+  {id:'twitcasting',name:'TwitCasting',local:'ツイキャス',cat:'japan',hosts:['twitcasting.tv'],embed:()=>null},
+  {id:'showroom',name:'SHOWROOM',cat:'japan',hosts:['showroom-live.com'],embed:()=>null},
+  {id:'openrec',name:'OPENREC',cat:'japan',hosts:['openrec.tv'],embed:()=>null},
+  {id:'naverclip',name:'NAVER Clip',local:'네이버 클립',cat:'korea',hosts:['naver.com','naver.me'],embed:()=>null},
+  {id:'chzzk',name:'CHZZK',local:'치지직',cat:'korea',hosts:['chzzk.naver.com'],embed:()=>null},
+  {id:'soop',name:'SOOP',local:'숲',cat:'korea',hosts:['sooplive.co.kr','afreecatv.com'],embed:()=>null}
+];
+const AI_VIDEO_BY_ID=new Map(AI_VIDEO_SITES.map(v=>[v.id,v]));
+const aiVideoOk=id=>AI_VIDEO_BY_ID.has(id);
+const aiVideoSite=p=>AI_VIDEO_BY_ID.get(p.s.ai.videoSite)||AI_VIDEO_BY_ID.get('youtube');
+// The site of a URL: the most specific host wins (chzzk.naver.com is CHZZK, not NAVER Clip).
+function aiVideoSiteOf(url){
+  let h;try{h=new URL(url).hostname.toLowerCase();}catch{return null;}
+  let best=null,len=0;
+  for(const v of AI_VIDEO_SITES)for(const d of v.hosts)if((h===d||h.endsWith('.'+d)) && d.length>len){best=v;len=d.length;}
+  return best;
+}
+// The Markdown that embeds a video page of its site, or null when the site has no player for it.
+function aiVideoEmbed(url){
+  const v=aiVideoSiteOf(url);if(!v)return null;
+  let u;try{u=new URL(url);}catch{return null;}
+  const e=v.embed(u);if(!e)return null;
+  if(e.md)return e.md;
+  const style=e.vertical?'width:min(100%,340px);aspect-ratio:9/16;border:0':'width:100%;aspect-ratio:16/9;border:0';
+  return '<iframe src="'+e.src.replace(/&/g,'&amp;').replace(/"/g,'%22')+'" style="'+style+'" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>';
+}
+// What the model is told about a site: its name and its address.
+const aiVideoPrompt=v=>v.name+(v.en?' ('+v.en+')':'')+' ('+v.hosts[0]+')';
 
 const aiText={
 en:{
+videoSite:'Video site',videoSiteDesc:'Where Embed video looks for videos, and link cards for a song or a video. The site last chosen in Embed video becomes the default.',videoSearch:'Search video sites',videoRun:'Embed',vcat_china:'Mainland China',vcat_russia:'Russia',vcat_japan:'Japan',vcat_korea:'South Korea',
 menu:'AI actions',list:'AI actions…',run:'Run selected instruction',runReplace:'Run selected instruction and replace',prompt:'Run with instruction…',
 translate:'Translate…',proofread:'Proofread',summarize:'Summarize',define:'Look up meaning',diagram:'Diagram or table…',code:'Turn into code…',
 map:'Embed map',video:'Embed video',linkCard:'Make link card',cancel:'Cancel AI actions',cancelOne:'Cancel this AI action',
@@ -2134,6 +2193,7 @@ concurrency:'AI actions running at the same time',concurrencyDesc:'Further actio
 mapHeight:'Map height (px)',debug:'Log AI actions to the developer console',debugDesc:'Logs only the action, the time taken and the result; never note text or instructions.',routing:'Routing model for “Run selected instruction”'
 },
 ja:{
+videoSite:'動画サイト',videoSiteDesc:'「動画を埋め込む」と、曲や動画を指すリンクカードで動画を探すサイト。「動画を埋め込む」で最後に選んだサイトが既定になります。',videoSearch:'動画サイトを検索',videoRun:'埋め込む',vcat_china:'中国大陸',vcat_russia:'ロシア',vcat_japan:'日本',vcat_korea:'韓国',
 menu:'AIアクション',list:'AIアクション…',run:'選択した指示を実行',runReplace:'選択した指示を実行して置き換え',prompt:'指示を入力して実行…',
 translate:'翻訳する…',proofread:'校正する',summarize:'要約する',define:'意味を調べる',diagram:'図解・表にする…',code:'コードにする…',
 map:'地図を埋め込む',video:'動画を埋め込む',linkCard:'リンクカードにする',cancel:'AIアクションを中断する',cancelOne:'このAIアクションを中断',
@@ -2164,6 +2224,7 @@ concurrency:'同時に動かすAIアクションの数',concurrencyDesc:'超え�
 mapHeight:'地図の高さ（px）',debug:'記録を開発者コンソールに出す',debugDesc:'アクション名、かかった時間、成否だけを記録します。ノートの内容と指示の文は記録しません。',routing:'「選択した指示を実行」の振り分けのモデル'
 },
 de:{
+videoSite:'Videoplattform',videoSiteDesc:'Wo „Video einbetten“ und Linkkarten zu einem Lied oder Video nach Videos suchen. Die zuletzt in „Video einbetten“ gewählte Plattform wird zur Voreinstellung.',videoSearch:'Videoplattformen suchen',videoRun:'Einbetten',vcat_china:'Festlandchina',vcat_russia:'Russland',vcat_japan:'Japan',vcat_korea:'Südkorea',
 menu:'KI-Aktionen',list:'KI-Aktionen…',run:'Ausgewählte Anweisung ausführen',runReplace:'Ausgewählte Anweisung ausführen und ersetzen',prompt:'Mit Anweisung ausführen…',
 translate:'Übersetzen…',proofread:'Korrekturlesen',summarize:'Zusammenfassen',define:'Bedeutung nachschlagen',diagram:'Als Diagramm oder Tabelle…',code:'In Code umwandeln…',
 map:'Karte einbetten',video:'Video einbetten',linkCard:'Linkkarte erstellen',cancel:'KI-Aktionen abbrechen',cancelOne:'Diese KI-Aktion abbrechen',
@@ -2194,6 +2255,7 @@ concurrency:'Gleichzeitig laufende KI-Aktionen',concurrencyDesc:'Weitere Aktione
 mapHeight:'Kartenhöhe (px)',debug:'KI-Aktionen in der Entwicklerkonsole protokollieren',debugDesc:'Protokolliert nur Aktion, Dauer und Ergebnis, niemals Notiztext oder Anweisungen.',routing:'Zuordnungsmodell für „Ausgewählte Anweisung ausführen“'
 },
 es:{
+videoSite:'Sitio de vídeo',videoSiteDesc:'Dónde buscan vídeos «Insertar vídeo» y las tarjetas de enlace de una canción o un vídeo. El último sitio elegido en «Insertar vídeo» pasa a ser el predeterminado.',videoSearch:'Buscar sitios de vídeo',videoRun:'Insertar',vcat_china:'China continental',vcat_russia:'Rusia',vcat_japan:'Japón',vcat_korea:'Corea del Sur',
 menu:'Acciones de IA',list:'Acciones de IA…',run:'Ejecutar la instrucción seleccionada',runReplace:'Ejecutar la instrucción seleccionada y reemplazar',prompt:'Ejecutar con una instrucción…',
 translate:'Traducir…',proofread:'Corregir',summarize:'Resumir',define:'Buscar el significado',diagram:'Diagrama o tabla…',code:'Convertir en código…',
 map:'Insertar mapa',video:'Insertar vídeo',linkCard:'Crear tarjeta de enlace',cancel:'Cancelar acciones de IA',cancelOne:'Cancelar esta acción de IA',
@@ -2224,6 +2286,7 @@ concurrency:'Acciones de IA simultáneas',concurrencyDesc:'Las demás esperan su
 mapHeight:'Altura del mapa (px)',debug:'Registrar las acciones de IA en la consola de desarrollo',debugDesc:'Solo registra la acción, el tiempo y el resultado; nunca el texto de la nota ni las instrucciones.',routing:'Modelo de asignación para «Ejecutar la instrucción seleccionada»'
 },
 fr:{
+videoSite:'Site vidéo',videoSiteDesc:'Où « Intégrer une vidéo » et les cartes de lien d’une chanson ou d’une vidéo cherchent les vidéos. Le dernier site choisi dans « Intégrer une vidéo » devient celui par défaut.',videoSearch:'Rechercher un site vidéo',videoRun:'Intégrer',vcat_china:'Chine continentale',vcat_russia:'Russie',vcat_japan:'Japon',vcat_korea:'Corée du Sud',
 menu:'Actions IA',list:'Actions IA…',run:'Exécuter l’instruction sélectionnée',runReplace:'Exécuter l’instruction sélectionnée et remplacer',prompt:'Exécuter avec une instruction…',
 translate:'Traduire…',proofread:'Corriger',summarize:'Résumer',define:'Chercher le sens',diagram:'Diagramme ou tableau…',code:'Transformer en code…',
 map:'Intégrer une carte',video:'Intégrer une vidéo',linkCard:'Créer une carte de lien',cancel:'Annuler les actions IA',cancelOne:'Annuler cette action IA',
@@ -2254,6 +2317,7 @@ concurrency:'Actions IA simultanées',concurrencyDesc:'Les suivantes attendent l
 mapHeight:'Hauteur de la carte (px)',debug:'Journaliser les actions IA dans la console de développement',debugDesc:'Journalise seulement l’action, la durée et le résultat ; jamais le texte de la note ni les instructions.',routing:'Modèle d’aiguillage pour « Exécuter l’instruction sélectionnée »'
 },
 id:{
+videoSite:'Situs video',videoSiteDesc:'Tempat “Sematkan video” dan kartu tautan untuk lagu atau video mencari video. Situs terakhir yang dipilih di “Sematkan video” menjadi bawaan.',videoSearch:'Cari situs video',videoRun:'Sematkan',vcat_china:'Tiongkok daratan',vcat_russia:'Rusia',vcat_japan:'Jepang',vcat_korea:'Korea Selatan',
 menu:'Aksi AI',list:'Aksi AI…',run:'Jalankan instruksi terpilih',runReplace:'Jalankan instruksi terpilih dan ganti',prompt:'Jalankan dengan instruksi…',
 translate:'Terjemahkan…',proofread:'Koreksi',summarize:'Ringkas',define:'Cari arti',diagram:'Diagram atau tabel…',code:'Jadikan kode…',
 map:'Sematkan peta',video:'Sematkan video',linkCard:'Buat kartu tautan',cancel:'Batalkan aksi AI',cancelOne:'Batalkan aksi AI ini',
@@ -2284,6 +2348,7 @@ concurrency:'Aksi AI yang berjalan bersamaan',concurrencyDesc:'Aksi berikutnya m
 mapHeight:'Tinggi peta (px)',debug:'Catat aksi AI ke konsol pengembang',debugDesc:'Hanya mencatat aksi, waktu, dan hasilnya; tidak pernah teks catatan atau instruksi.',routing:'Model pemilah untuk “Jalankan instruksi terpilih”'
 },
 it:{
+videoSite:'Sito video',videoSiteDesc:'Dove «Incorpora video» e le schede link di una canzone o un video cercano i video. L’ultimo sito scelto in «Incorpora video» diventa quello predefinito.',videoSearch:'Cerca siti video',videoRun:'Incorpora',vcat_china:'Cina continentale',vcat_russia:'Russia',vcat_japan:'Giappone',vcat_korea:'Corea del Sud',
 menu:'Azioni IA',list:'Azioni IA…',run:'Esegui l’istruzione selezionata',runReplace:'Esegui l’istruzione selezionata e sostituisci',prompt:'Esegui con un’istruzione…',
 translate:'Traduci…',proofread:'Correggi',summarize:'Riassumi',define:'Cerca il significato',diagram:'Diagramma o tabella…',code:'Trasforma in codice…',
 map:'Incorpora mappa',video:'Incorpora video',linkCard:'Crea scheda link',cancel:'Annulla azioni IA',cancelOne:'Annulla questa azione IA',
@@ -2314,6 +2379,7 @@ concurrency:'Azioni IA in esecuzione contemporanea',concurrencyDesc:'Le altre at
 mapHeight:'Altezza della mappa (px)',debug:'Registra le azioni IA nella console per sviluppatori',debugDesc:'Registra solo azione, durata ed esito; mai il testo della nota o le istruzioni.',routing:'Modello di smistamento per «Esegui l’istruzione selezionata»'
 },
 ko:{
+videoSite:'동영상 사이트',videoSiteDesc:'‘동영상 삽입’과 노래·동영상을 가리키는 링크 카드가 동영상을 찾는 사이트. ‘동영상 삽입’에서 마지막으로 고른 사이트가 기본값이 됩니다.',videoSearch:'동영상 사이트 검색',videoRun:'삽입',vcat_china:'중국 본토',vcat_russia:'러시아',vcat_japan:'일본',vcat_korea:'한국',
 menu:'AI 작업',list:'AI 작업…',run:'선택한 지시 실행',runReplace:'선택한 지시 실행 후 바꾸기',prompt:'지시를 입력해 실행…',
 translate:'번역…',proofread:'교정',summarize:'요약',define:'뜻 찾기',diagram:'도해·표로…',code:'코드로…',
 map:'지도 삽입',video:'동영상 삽입',linkCard:'링크 카드 만들기',cancel:'AI 작업 중단',cancelOne:'이 AI 작업 중단',
@@ -2344,6 +2410,7 @@ concurrency:'동시에 실행할 AI 작업 수',concurrencyDesc:'초과분은 �
 mapHeight:'지도 높이(px)',debug:'AI 작업을 개발자 콘솔에 기록',debugDesc:'작업 이름, 걸린 시간, 결과만 기록하며 노트 내용이나 지시는 기록하지 않습니다.',routing:'“선택한 지시 실행”의 배정 모델'
 },
 'pt-BR':{
+videoSite:'Site de vídeo',videoSiteDesc:'Onde “Incorporar vídeo” e os cartões de link de uma música ou vídeo procuram vídeos. O último site escolhido em “Incorporar vídeo” passa a ser o padrão.',videoSearch:'Pesquisar sites de vídeo',videoRun:'Incorporar',vcat_china:'China continental',vcat_russia:'Rússia',vcat_japan:'Japão',vcat_korea:'Coreia do Sul',
 menu:'Ações de IA',list:'Ações de IA…',run:'Executar a instrução selecionada',runReplace:'Executar a instrução selecionada e substituir',prompt:'Executar com uma instrução…',
 translate:'Traduzir…',proofread:'Revisar',summarize:'Resumir',define:'Procurar o significado',diagram:'Diagrama ou tabela…',code:'Transformar em código…',
 map:'Incorporar mapa',video:'Incorporar vídeo',linkCard:'Criar cartão de link',cancel:'Cancelar ações de IA',cancelOne:'Cancelar esta ação de IA',
@@ -2374,6 +2441,7 @@ concurrency:'Ações de IA executadas ao mesmo tempo',concurrencyDesc:'As demais
 mapHeight:'Altura do mapa (px)',debug:'Registrar ações de IA no console do desenvolvedor',debugDesc:'Registra só a ação, o tempo e o resultado; nunca o texto da nota nem as instruções.',routing:'Modelo de encaminhamento para “Executar a instrução selecionada”'
 },
 tr:{
+videoSite:'Video sitesi',videoSiteDesc:'“Video ekle” ve bir şarkı ya da videoya ait bağlantı kartlarının video aradığı site. “Video ekle”de en son seçilen site varsayılan olur.',videoSearch:'Video sitesi ara',videoRun:'Ekle',vcat_china:'Çin anakarası',vcat_russia:'Rusya',vcat_japan:'Japonya',vcat_korea:'Güney Kore',
 menu:'Yapay zekâ eylemleri',list:'Yapay zekâ eylemleri…',run:'Seçili talimatı çalıştır',runReplace:'Seçili talimatı çalıştır ve değiştir',prompt:'Talimatla çalıştır…',
 translate:'Çevir…',proofread:'Düzelt',summarize:'Özetle',define:'Anlamına bak',diagram:'Diyagram veya tablo…',code:'Koda dönüştür…',
 map:'Harita ekle',video:'Video ekle',linkCard:'Bağlantı kartı oluştur',cancel:'Yapay zekâ eylemlerini iptal et',cancelOne:'Bu yapay zekâ eylemini iptal et',
@@ -2404,6 +2472,7 @@ concurrency:'Aynı anda çalışan yapay zekâ eylemleri',concurrencyDesc:'Diğe
 mapHeight:'Harita yüksekliği (px)',debug:'Yapay zekâ eylemlerini geliştirici konsoluna kaydet',debugDesc:'Yalnızca eylemi, süreyi ve sonucu kaydeder; not metnini veya talimatları asla kaydetmez.',routing:'“Seçili talimatı çalıştır” için yönlendirme modeli'
 },
 uk:{
+videoSite:'Відеосайт',videoSiteDesc:'Де «Вбудувати відео» і картки посилань на пісню чи відео шукають відео. Сайт, останнім вибраний у «Вбудувати відео», стає типовим.',videoSearch:'Шукати відеосайти',videoRun:'Вбудувати',vcat_china:'Материковий Китай',vcat_russia:'Росія',vcat_japan:'Японія',vcat_korea:'Південна Корея',
 menu:'Дії ШІ',list:'Дії ШІ…',run:'Виконати вибрану інструкцію',runReplace:'Виконати вибрану інструкцію й замінити',prompt:'Виконати з інструкцією…',
 translate:'Перекласти…',proofread:'Вичитати',summarize:'Підсумувати',define:'Знайти значення',diagram:'Діаграма або таблиця…',code:'Перетворити на код…',
 map:'Вбудувати мапу',video:'Вбудувати відео',linkCard:'Створити картку посилання',cancel:'Скасувати дії ШІ',cancelOne:'Скасувати цю дію ШІ',
@@ -2434,6 +2503,7 @@ concurrency:'Дій ШІ одночасно',concurrencyDesc:'Решта чек�
 mapHeight:'Висота мапи (px)',debug:'Записувати дії ШІ в консоль розробника',debugDesc:'Записує лише дію, тривалість і результат; ніколи — текст нотатки чи інструкції.',routing:'Модель розподілу для «Виконати вибрану інструкцію»'
 },
 vi:{
+videoSite:'Trang video',videoSiteDesc:'Nơi “Nhúng video” và thẻ liên kết cho bài hát hoặc video tìm video. Trang được chọn gần nhất trong “Nhúng video” sẽ thành mặc định.',videoSearch:'Tìm trang video',videoRun:'Nhúng',vcat_china:'Trung Quốc đại lục',vcat_russia:'Nga',vcat_japan:'Nhật Bản',vcat_korea:'Hàn Quốc',
 menu:'Thao tác AI',list:'Thao tác AI…',run:'Chạy chỉ dẫn đã chọn',runReplace:'Chạy chỉ dẫn đã chọn và thay thế',prompt:'Chạy với chỉ dẫn…',
 translate:'Dịch…',proofread:'Hiệu đính',summarize:'Tóm tắt',define:'Tra nghĩa',diagram:'Sơ đồ hoặc bảng…',code:'Chuyển thành mã…',
 map:'Nhúng bản đồ',video:'Nhúng video',linkCard:'Tạo thẻ liên kết',cancel:'Hủy thao tác AI',cancelOne:'Hủy thao tác AI này',
@@ -2464,6 +2534,7 @@ concurrency:'Số thao tác AI chạy cùng lúc',concurrencyDesc:'Các thao tá
 mapHeight:'Chiều cao bản đồ (px)',debug:'Ghi nhật ký thao tác AI vào bảng điều khiển nhà phát triển',debugDesc:'Chỉ ghi thao tác, thời gian và kết quả; không bao giờ ghi nội dung ghi chú hay chỉ dẫn.',routing:'Mô hình phân loại cho “Chạy chỉ dẫn đã chọn”'
 },
 'zh-CN':{
+videoSite:'视频网站',videoSiteDesc:'“嵌入视频”以及指向歌曲或视频的链接卡片在此网站上查找视频。在“嵌入视频”中最后选择的网站将成为默认值。',videoSearch:'搜索视频网站',videoRun:'嵌入',vcat_china:'中国大陆',vcat_russia:'俄罗斯',vcat_japan:'日本',vcat_korea:'韩国',
 menu:'AI 操作',list:'AI 操作…',run:'执行所选指令',runReplace:'执行所选指令并替换',prompt:'输入指令后执行…',
 translate:'翻译…',proofread:'校对',summarize:'总结',define:'查询含义',diagram:'图解或表格…',code:'转为代码…',
 map:'嵌入地图',video:'嵌入视频',linkCard:'生成链接卡片',cancel:'中止 AI 操作',cancelOne:'中止此 AI 操作',
@@ -2494,6 +2565,7 @@ concurrency:'同时执行的 AI 操作数',concurrencyDesc:'超出的操作会�
 mapHeight:'地图高度（px）',debug:'将 AI 操作记录到开发者控制台',debugDesc:'只记录操作名称、耗时和结果，绝不记录笔记内容或指令。',routing:'“执行所选指令”的分配模型'
 },
 'zh-TW':{
+videoSite:'影片網站',videoSiteDesc:'「嵌入影片」以及指向歌曲或影片的連結卡片在此網站上尋找影片。在「嵌入影片」中最後選擇的網站將成為預設值。',videoSearch:'搜尋影片網站',videoRun:'嵌入',vcat_china:'中國大陸',vcat_russia:'俄羅斯',vcat_japan:'日本',vcat_korea:'南韓',
 menu:'AI 動作',list:'AI 動作…',run:'執行所選指令',runReplace:'執行所選指令並取代',prompt:'輸入指令後執行…',
 translate:'翻譯…',proofread:'校對',summarize:'摘要',define:'查詢含義',diagram:'圖解或表格…',code:'轉為程式碼…',
 map:'嵌入地圖',video:'嵌入影片',linkCard:'產生連結卡片',cancel:'中止 AI 動作',cancelOne:'中止此 AI 動作',
@@ -3183,20 +3255,25 @@ const AI_ACTIONS=[
       const place=Array.from(String(out.place||'').replace(/\s+/g,' ').trim()).slice(0,200).join('');
       return place?aiOk(aiMapMarkdown(place,ctx.settings.mapHeight,aiT(ctx.plugin,'openMap',{place}))):aiFail(aiT(ctx.plugin,'emptyPlace'));
     }},
-  {id:'ai-video',key:'video',labelKey:'video',icon:'youtube',category:'embed',stage:3,applyMode:'replace',tools:'websearch',routable:true,outputSchema:aiSchema({urls:{type:'array',items:{type:'string'}}}),
-    routeHint:'"video": the instruction asks for a YouTube video. Put search keywords in "query" and "" in "text".',
-    buildPrompt:input=>({system:'Use web search to find up to 3 YouTube videos that match the keywords in the material. Put their YouTube URLs in "urls", best match first. Only return URLs that appeared in the search results; never make one up. '+AI_RULES,stdin:aiMaterial(input)}),
+  {id:'ai-video',key:'video',labelKey:'video',icon:'video',category:'embed',stage:3,applyMode:'replace',tools:'websearch',routable:true,videoPicker:true,outputSchema:aiSchema({urls:{type:'array',items:{type:'string'}}}),
+    routeHint:'"video": the instruction asks for a video. Put search keywords in "query" and "" in "text".',
+    buildPrompt:(input,ctx,option)=>{
+      const v=AI_VIDEO_BY_ID.get(option)||aiVideoSite(ctx.plugin);
+      return {system:'Use web search to find up to 3 videos on '+aiVideoPrompt(v)+' that match the keywords in the material. Put the URLs of their pages on that site in "urls", best match first. Only return URLs that appeared in the search results; never make one up. '+AI_RULES,stdin:aiMaterial(input)};
+    },
     finalize:async(out,ctx)=>{
+      const v=AI_VIDEO_BY_ID.get(ctx.option)||aiVideoSite(ctx.plugin);
       for(const u of out.urls.slice(0,3)){
-        const id=aiVideoId(u);if(!id)continue;
-        if(await aiVideoExists(id,ctx.signal))return aiOk('![](https://www.youtube.com/watch?v='+id+')');
+        if(aiVideoSiteOf(u)!==v)continue;
+        const r=await aiVideoResult(u,ctx);
+        if(r)return r;
       }
       return aiFail(aiT(ctx.plugin,'noVideo'));
     }},
   {id:'ai-link-card',key:'link-card',labelKey:'linkCard',icon:'link',category:'embed',stage:3,applyMode:'replace',tools:'websearch',routable:true,outputSchema:aiSchema({url:{type:'string'}}),
     needsCli:input=>!aiIsUrl(input),
     routeHint:'"link-card": the instruction asks for a link (card) to a website. Put the keywords, or the URL if one is given, in "query" and "" in "text".',
-    buildPrompt:input=>({system:'Use web search to find the official website for the keywords in the material. Put its URL in "url": the home page of that website, unless the keywords name a particular page of it. Only return a URL that appeared in the search results; never make one up. '+AI_RULES,stdin:aiMaterial(input)}),
+    buildPrompt:(input,ctx)=>({system:'Use web search to find the official website for the keywords in the material. Put its URL in "url": the home page of that website, unless the keywords name a particular page of it. If the keywords name a song, a music video or another video, put instead the URL of the page of that video on '+aiVideoPrompt(aiVideoSite(ctx.plugin))+', searching that site only; never a video on another site. If it is not on that site, return the official website as above. Only return a URL that appeared in the search results; never make one up. '+AI_RULES,stdin:aiMaterial(input)}),
     finalize:(out,ctx)=>aiLinkCard(out?String(out.url||'').trim():ctx.input.trim().replace(/^<|>$/g,''),!out && ctx.userUrl,{...ctx,keyword:out && !ctx.routed?ctx.input.trim():''})}
 ];
 const aiVisible=()=>AI_ACTIONS.filter(a=>a.stage<=AI_STAGE);
@@ -3318,9 +3395,28 @@ function aiCardMarkdown(format,url,o){
   if(format==='cardlink')return '```cardlink\nurl: '+url+'\ntitle: '+q(o.ogTitle)+'\ndescription: '+q(o.description)+'\nhost: '+new URL(url).host+'\nfavicon: '+(o.favicon||'')+'\nimage: '+(o.image||'')+'\n```';
   return '['+aiEscTitle(o.ogTitle)+']('+aiEscUrl(url)+')';
 }
+// A video page that responds: its player, or a link card when its site has none. null when it does not respond.
+async function aiVideoResult(url,ctx){
+  const yt=aiVideoId(url);
+  if(yt)return await aiVideoExists(yt,ctx.signal)?aiOk(aiVideoEmbed(url)):null;
+  if(!aiHttpUrl(url))return null;
+  let res;
+  try{res=await aiFetch(url,{blockPrivate:true,signal:ctx.signal});}
+  catch(e){if(e.kind==='cancelled')throw e;return null;}
+  if(res.status>=400 && ![401,403,429].includes(res.status))return null;
+  const md=aiVideoEmbed(res.url)||aiVideoEmbed(url);
+  if(md)return aiOk(md);
+  return aiLinkCard(url,false,{...ctx,noVideo:true,keyword:ctx.keyword||''});
+}
 async function aiLinkCard(url,fromUser,ctx){
   const P=ctx.plugin;
   if(!aiHttpUrl(url))return aiFail(aiT(P,'badUrl',{url}));
+  // A video found for the words (a song, a music video) is embedded on a line of its own, as Embed video does.
+  // Only on the chosen site: a video elsewhere may not be watchable where the user is (YouTube in mainland China).
+  if(!fromUser && ctx.keyword && !ctx.inline && !ctx.noVideo && aiVideoSiteOf(url)===aiVideoSite(P)){
+    const r=await aiVideoResult(url,ctx);
+    if(r)return r;
+  }
   let res;
   try{res=await aiFetch(url,{blockPrivate:!fromUser,signal:ctx.signal});}
   catch(e){if(e.kind==='cancelled')throw e;return aiFail(aiT(P,e.kind==='blockedUrl'||e.kind==='badUrl'?e.kind:'unreachable',{url}));}
@@ -3331,11 +3427,21 @@ async function aiLinkCard(url,fromUser,ctx){
   if(!soft && /html|xml/i.test(res.headers['content-type']||'text/html')){try{info=aiOgp(aiDecode(res.body,res.headers['content-type']),final);}catch{}}
   // The words the user selected stay as they were: they become the text of the link.
   const word=ctx.keyword||'',link=t=>'['+aiEscTitle(t)+']('+aiEscUrl(final)+')';
-  if(!info.ogTitle){const md=link(word||info.pageTitle||final);return {kind:'fallback',markdown:md,notice:aiT(P,'ogpMissing')};}
   const fmt=ctx.settings.linkFormat||'card';
+  // A page without OGP (one drawn by scripts) still gives a card on a line of its own, titled with the words.
+  if(!info.ogTitle){
+    const t=word||info.pageTitle||final;
+    if(fmt!=='markdown' && !ctx.inline)return aiOk(aiCardMarkdown(fmt,final,{...info,ogTitle:t}));
+    return {kind:'fallback',markdown:link(t),notice:aiT(P,'ogpMissing')};
+  }
   // Inside a sentence the words (or the URL) become an ordinary link; only a line of its own becomes a card.
   if(fmt==='markdown'||ctx.inline)return aiOk(link(word||aiCardTitle(info)));
-  const card=aiCardMarkdown(fmt,final,{...info,ogTitle:aiCardTitle(info)});
+  // A page whose OGP is shared by the whole site (an artist's page on an agency's site) has the site's title:
+  // the words the user selected are put before it, so the card says what it is about.
+  let title=aiCardTitle(info);
+  const bare=t=>aiFold(t).replace(/\s+/g,'');
+  if(word && !word.split(/\s+/).some(w=>w && bare(title).includes(bare(w))))title=word+' – '+title;
+  const card=aiCardMarkdown(fmt,final,{...info,ogTitle:title});
   return aiOk(card);
 }
 async function aiMermaidError(code){
@@ -3533,6 +3639,14 @@ function aiInline(doc,from,to){
   const start=doc.lastIndexOf('\n',from-1)+1;let end=doc.indexOf('\n',to);if(end<0)end=doc.length;
   return !!(doc.slice(start,from).trim()||doc.slice(to,end).trim());
 }
+// A quote or callout (a link card) swallows a following line of text that is not separated by a blank line,
+// so a replacement that is one gets a blank line after it, and keeps the line break of a range that ended with one.
+function aiFitReplace(doc,from,to,md){
+  if(typeof md!=='string'||!/^\s*>/.test(md))return md;
+  const ate=to>from && doc[to-1]==='\n',rest=doc.slice(to),next=(ate?rest:rest.replace(/^\n/,'')).split('\n')[0];
+  if(!ate && rest && rest[0]!=='\n')return md;
+  return md+(ate?'\n':'')+(next.trim()?'\n':'');
+}
 // Writes the result: in the editor when it is still open on the note, otherwise into the file.
 // md is Markdown, or {replace, append}: a link in place of the words and a card below their paragraph.
 async function aiWrite(p,job,md){
@@ -3551,7 +3665,7 @@ async function aiWrite(p,job,md){
         if(same && job.mode==='replace' && md.replace!=null)change=pl.at===r.to?{from:r.from,to:r.to,insert:md.replace+pl.insert}:[{from:r.from,to:r.to,insert:md.replace},{from:pl.at,insert:pl.insert}];
         else change={from:pl.at,insert:pl.insert};
       }
-      else if(same && job.mode==='replace')change={from:r.from,to:r.to,insert:md};
+      else if(same && job.mode==='replace')change={from:r.from,to:r.to,insert:aiFitReplace(doc,r.from,r.to,md)};
       else{const pl=aiAppendPlan(doc,r.from,r.to,md);change={from:pl.at,insert:pl.insert};}
       v.dispatch({changes:change,effects:p.ai.remove.of(job.id),userEvent:'input'});
       return same?'ok':'edited';
@@ -3572,7 +3686,7 @@ async function aiWrite(p,job,md){
       const pl=aiAppendPlan(data,from,to,md.append),tail=pl.insert+data.slice(pl.at);
       return job.mode==='replace' && md.replace!=null?data.slice(0,from)+md.replace+data.slice(to,pl.at)+tail:data.slice(0,pl.at)+tail;
     }
-    if(job.mode==='replace')return data.slice(0,from)+md+data.slice(to);
+    if(job.mode==='replace')return data.slice(0,from)+aiFitReplace(data,from,to,md)+data.slice(to);
     const pl=aiAppendPlan(data,from,to,md);return data.slice(0,pl.at)+pl.insert+data.slice(pl.at);
   });
   return outcome;
@@ -3631,6 +3745,7 @@ function aiStart(p,a,editor,info,target){
     tg={...tg,tracker:t};
   }
   if(a.askPrompt){new AIPromptModal(p,text=>aiRun(p,a,editor,info,tg,text)).open();return;}
+  if(a.videoPicker){new AIVideoModal(p,id=>aiRun(p,a,editor,info,tg,id)).open();return;}
   if(a.langPicker){new AITranslateModal(p,tg.text,opt=>aiRun(p,a,editor,info,tg,opt)).open();return;}
   if(a.options){new AIOptionModal(p,a.options(p),aiT(p,a.optionTitle),o=>aiRun(p,a,editor,info,tg,o.id)).open();return;}
   aiRun(p,a,editor,info,tg);
@@ -3961,6 +4076,109 @@ class AITranslateModal extends Modal{
   }
   onClose(){this.ctrl.abort();this.contentEl.empty();}
 }
+// ---- Video site list ----
+// As the language lists: pinned, recent (5 at most), then YouTube and every site by group; a search shows the matches.
+function aiVideoItems(p,query){
+  const s=p.s.ai,q=aiFold(String(query||'').trim()).replace(/\s+/g,'');
+  const item=(v,section)=>({type:'video',id:v.id,section,site:v});
+  if(q){
+    const hits=[];
+    AI_VIDEO_SITES.forEach((v,i)=>{
+      let r=9;
+      for(const f of [v.name,v.local,v.en,v.id,...v.hosts]){if(!f)continue;const x=aiFold(f).replace(/\s+/g,''),k=x.indexOf(q);if(k===0)r=Math.min(r,0);else if(k>0)r=Math.min(r,1);}
+      if(r<9)hits.push([r,i,v]);
+    });
+    return hits.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(h=>item(h[2],'all'));
+  }
+  const pinned=s.videoPinned.filter(aiVideoOk),recent=s.videoRecent.filter(id=>aiVideoOk(id) && !pinned.includes(id)).slice(0,5);
+  const out=[...pinned.map(id=>item(AI_VIDEO_BY_ID.get(id),'pinned')),...recent.map(id=>item(AI_VIDEO_BY_ID.get(id),'recent')),...AI_VIDEO_SITES.map(v=>item(v,'all'))];
+  out.forEach((it,i)=>{
+    const prev=out[i-1];
+    it.first=i>0 && prev.section!==it.section;
+    it.group=!it.first && it.section==='all' && prev?.section==='all' && (prev.site.cat!==it.site.cat||prev.site.id==='youtube');
+  });
+  return out;
+}
+function aiVideoRender(host,it,el){
+  const p=host.p,q=aiFold(host.query()),v=it.site;
+  el.addClass('cnc-lang-item');
+  if(it.first)el.addClass('cnc-lang-first');
+  if(it.group)el.addClass('cnc-lang-group');
+  const name=el.createSpan({cls:'cnc-lang-name'});
+  aiHighlight(name,v.name,q);
+  const sub=el.createSpan({cls:'cnc-lang-sub'});
+  if(v.local){aiHighlight(sub,v.local,q);sub.appendText(' · ');}
+  aiHighlight(sub,v.hosts[0],q);
+  const m=el.createSpan({cls:'cnc-lang-meta'});
+  if(it.section==='recent')m.createSpan({cls:'cnc-lang-tag',text:aiT(p,'langRecent')});
+  if(v.cat && v.cat!=='global')m.createSpan({cls:'cnc-lang-cat',text:aiT(p,'vcat_'+v.cat)});
+  const pinned=p.s.ai.videoPinned.includes(v.id);
+  const b=m.createEl('button',{cls:'cnc-lang-pin clickable-icon'+(pinned?' is-pinned':''),attr:{type:'button','aria-label':aiT(p,pinned?'langUnpin':'langPin')}});
+  setIcon(b,'pin');
+  b.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();});
+  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();host.togglePin(v.id);});
+  if(it.section==='recent'){
+    const x=m.createEl('button',{cls:'cnc-lang-pin cnc-lang-forget clickable-icon',attr:{type:'button','aria-label':aiT(p,'langRemoveRecent')}});
+    setIcon(x,'x');
+    x.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();});
+    x.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();host.removeRecent(v.id);});
+  }
+  if(host.current===v.id){el.addClass('is-current');m.prepend(createSpan({cls:'cnc-lang-check',text:'✓'}));}
+}
+function aiVideoTogglePin(p,id){const s=p.s.ai,i=s.videoPinned.indexOf(id);if(i>=0)s.videoPinned.splice(i,1);else s.videoPinned.push(id);p.save();}
+function aiVideoForget(p,id){const s=p.s.ai;s.videoRecent=s.videoRecent.filter(x=>x!==id);p.save();}
+// A site used once becomes the default for the next video and for link cards of songs and videos.
+function aiVideoUse(p,id){
+  if(!aiVideoOk(id))return;
+  const s=p.s.ai;s.videoSite=id;s.videoRecent=[id,...s.videoRecent.filter(x=>x!==id)].slice(0,20);p.save();
+}
+class AIVideoSuggest extends AbstractInputSuggest{
+  constructor(host,inputEl){
+    super(host.p.app,inputEl);Object.assign(this,{host,p:host.p,field:inputEl});
+    this.limit=1000;
+    const sel=()=>{const c=this.suggestions;return c?.values?.[c.selectedItem];};
+    this.scope.register(['Mod'],'p',e=>{e.preventDefault();const it=sel();if(it)this.togglePin(it.id);return false;});
+    this.scope.register(['Mod'],'Backspace',e=>{const it=sel();if(it?.section!=='recent')return true;e.preventDefault();this.removeRecent(it.id);return false;});
+  }
+  get current(){return this.host.site;}
+  query(){return this.field.value.trim();}
+  refresh(){this.field.dispatchEvent(new Event('input'));}
+  removeRecent(id){aiVideoForget(this.p,id);this.refresh();}
+  togglePin(id){aiVideoTogglePin(this.p,id);this.refresh();}
+  getSuggestions(query){return aiVideoItems(this.p,query);}
+  renderSuggestion(it,el){aiVideoRender(this,it,el);}
+  open(){super.open();(this.suggestEl||this.containerEl)?.addClass?.('cnc-lang-pop');}
+  selectSuggestion(it){this.close();this.host.set(it.id);}
+}
+// The Embed video window: the video site, a drop-down list that starts at the site last used, and a button.
+class AIVideoModal extends Modal{
+  constructor(p,onRun){super(p.app);Object.assign(this,{p,onRun,site:aiVideoSite(p).id});}
+  label(){const v=AI_VIDEO_BY_ID.get(this.site);return v.name+(v.local?' ('+v.local+')':'');}
+  onOpen(){
+    const p=this.p,c=this.contentEl;
+    this.modalEl.addClass('cnc-tr-modal');
+    this.titleEl.setText(aiT(p,'video'));
+    const row=c.createDiv({cls:'cnc-tr-row'});
+    const box=row.createDiv({cls:'cnc-tr-side'});
+    const f=box.createEl('input',{cls:'cnc-tr-lang',attr:{type:'text',spellcheck:'false',autocomplete:'off','aria-label':aiT(p,'videoSite')}});
+    const caret=box.createSpan({cls:'cnc-tr-caret'});setIcon(caret,'chevron-down');
+    new AIVideoSuggest(this,f);
+    f.addEventListener('focus',()=>{f.placeholder=aiT(p,'videoSearch');f.value='';f.dispatchEvent(new Event('input'));});
+    f.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==f)this.paint();},150));
+    caret.addEventListener('mousedown',e=>{e.preventDefault();f.focus();});
+    this.field=f;
+    const foot=c.createDiv({cls:'modal-button-container'});
+    this.runBtn=foot.createEl('button',{cls:'mod-cta',text:aiT(p,'videoRun')});
+    this.runBtn.addEventListener('click',()=>this.run());
+    this.scope.register([],'Enter',e=>{if(e.isComposing)return true;e.preventDefault();this.run();return false;});
+    this.paint();
+    setTimeout(()=>this.runBtn.focus(),0);
+  }
+  set(id){if(aiVideoOk(id))this.site=id;this.runBtn?.focus();this.paint();}
+  paint(){const f=this.field;if(!f)return;f.placeholder=this.label();if(f.ownerDocument.activeElement!==f)f.value=this.label();}
+  run(){aiVideoUse(this.p,this.site);this.close();this.onRun(this.site);}
+  onClose(){this.contentEl.empty();}
+}
 class AILangInputModal extends Modal{
   constructor(p,value,onDone){super(p.app);Object.assign(this,{p,value,onDone});}
   onOpen(){
@@ -3999,6 +4217,10 @@ function aiMigrate(S){
   // Up to 1.7.7 the first choice switched between a pair of languages; the first of the pair becomes the target.
   if('pairA' in S||'pairB' in S){if(S.autoTarget===undefined)S.autoTarget=S.pairA||'';delete S.pairA;delete S.pairB;}
   if(!S.trPairs||typeof S.trPairs!=='object'||Array.isArray(S.trPairs))S.trPairs={};
+  const vok=x=>typeof x==='string' && aiVideoOk(x);
+  S.videoPinned=Array.isArray(S.videoPinned)?[...new Set(S.videoPinned.filter(vok))]:[];
+  S.videoRecent=Array.isArray(S.videoRecent)?[...new Set(S.videoRecent.filter(vok))]:[];
+  if(!vok(S.videoSite))S.videoSite='youtube';
   for(const [k,v] of Object.entries(S.trPairs))if(!ok(v))delete S.trPairs[k];
   for(const k of ['autoSource','autoTarget']){if(AI_LANG_OLD[S[k]])S[k]=AI_LANG_OLD[S[k]];if(S[k] && !ok(S[k]))S[k]='';}
   // 1.7.0 and 1.7.1 wrote plain Markdown links by default; from 1.7.2 the default is a card.
@@ -4106,6 +4328,14 @@ function aiSettings(tab,h){
   side('autoSource','trSource','trSourceDesc',()=>{const v=aiAutoSource(p);return v?aiLangLabel(p,v):T('detect');},'detect');
   side('autoTarget','trTarget','trTargetDesc',()=>aiLangLabel(p,aiAutoTarget(p)),'displayLang');
   new Setting(h).setName(T('linkFormat')).setDesc(T('linkFormatDesc')).addDropdown(x=>x.addOption('card',T('fmtLinkCard')).addOption('markdown',T('fmtMarkdown')).addOption('linkembed',T('fmtEmbed')).addOption('cardlink',T('fmtCard')).setValue(s.linkFormat).onChange(v=>{s.linkFormat=v;save();}));
+  new Setting(h).setName(T('videoSite')).setDesc(T('videoSiteDesc')).addDropdown(x=>{
+    const sel=x.selectEl;let grp=null,cat=null;
+    for(const v of AI_VIDEO_SITES){
+      if(v.cat!==cat){cat=v.cat;grp=v.cat && v.cat!=='global'?sel.createEl('optgroup',{attr:{label:T('vcat_'+v.cat)}}):sel;}
+      grp.createEl('option',{value:v.id,text:v.name+(v.local?' ('+v.local+')':'')});
+    }
+    x.setValue(aiVideoSite(p).id).onChange(v=>{if(aiVideoOk(v)){s.videoSite=v;save();}});
+  });
   new Setting(h).setName(T('modifier')).setDesc(T('modifierDesc')).addDropdown(x=>x.addOption('alt',process.platform==='darwin'?'Option':'Alt').addOption('mod',process.platform==='darwin'?'Command':'Ctrl').addOption('shift','Shift').setValue(s.modifier).onChange(v=>{s.modifier=v;save();}));
   new Setting(h).setName(T('defineSearch')).setDesc(T('defineSearchDesc')).addToggle(x=>x.setValue(!!s.defineSearch).onChange(v=>{s.defineSearch=v;save();}));
   const num=(key,label,desc,min,max)=>new Setting(h).setName(T(label)).setDesc(desc?T(desc):'').addText(x=>{
@@ -4127,7 +4357,7 @@ function aiSettings(tab,h){
 }
 
 // Pure helpers of the AI actions, for the tests in test/.
-ClaudeNoteCli.aiInternals={aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiCardMarkdown,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS};
+ClaudeNoteCli.aiInternals={aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiFitReplace,aiLinkCard,aiVideoSiteOf,aiVideoEmbed,aiVideoItems,aiVideoUse,AI_VIDEO_SITES,AIVideoModal,aiCardMarkdown,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS};
 ClaudeNoteCli.patchTurn=patchTurn;
 module.exports=ClaudeNoteCli;
 

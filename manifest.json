@@ -1,7 +1,7 @@
 {
   "id": "note-cli",
   "name": "Neurodian",
-  "version": "1.8.0",
+  "version": "1.8.2",
   "minAppVersion": "1.11.4",
   "description": "Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the window, run AI actions on selected text, attach files, and write the conversation into Markdown notes.",
   "author": "Matthew",
