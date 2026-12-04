@@ -445,27 +445,27 @@ test('Quick target check for the command palette agrees with the full one', () =
 });
 
 // ---------- 1.7.2: target languages, link cards, markers ----------
-const TABLE = ['国連公用語', ['英語（アメリカ）', '英語（イギリス）', '英語（インド）', '英語（パキスタン）', '英語（カナダ）', '中国語（中国大陸）', '中国語（台湾）', '中国語（香港）', 'スペイン語（ラテンアメリカ）', 'スペイン語（ヨーロッパ）', 'アラビア語', 'フランス語', 'ロシア語'],
-  '東アジア', ['日本語', '韓国語（韓国）', '韓国語（北朝鮮）', '広東語（粤語）', 'チベット語', 'モンゴル語'],
+const TABLE = ['国連公用語', ['英語（アメリカ）', '英語（イギリス）', '英語（インド）', '英語（パキスタン）', '英語（カナダ）', '中国語（中国大陸）', '中国語（台湾）', '中国語（香港）', '中国語（ピンイン）', 'スペイン語（ラテンアメリカ）', 'スペイン語（ヨーロッパ）', 'アラビア語', 'アラビア語（ラテン）', 'フランス語', 'ロシア語', 'ロシア語（ラテン）'],
+  '東アジア', ['日本語', '日本語（ローマ字）', '韓国語（韓国）', '韓国語（北朝鮮）', '韓国語（ローマ字）', '広東語（粤語）', 'チベット語', 'モンゴル語'],
   '東南アジア', ['インドネシア語', 'ベトナム語', 'タガログ語', 'タイ語', 'ジャワ語', 'ビルマ語', 'スンダ語', 'セブアノ語', 'マレー語', 'クメール語', 'イロカノ語', 'ヒリガイノン語', 'ミナンカバウ語', 'ラーオ語', 'ビコール語', 'アチェ語', 'バリ語', 'テトゥン語'],
   '南アジア', ['ヒンディー語', 'ベンガル語', 'ウルドゥー語', 'マラーティー語', 'テルグ語', 'タミル語', '西パンジャーブ語', 'グジャラート語', 'カンナダ語', '東パンジャーブ語', 'オリヤー語', 'マラヤーラム語', 'マイティリー語', 'シンド語', 'パシュトー語', 'ネパール語', 'シンハラ語', 'アッサム語', 'バローチー語', 'サンターリー語', 'カシミール語', 'コンカニ語'],
   '西アジア・中央アジア', ['トルコ語', 'ペルシャ語', 'ウズベク語', 'アゼルバイジャン語', 'クルド語（クルマンジー）', 'カザフ語', 'ウイグル語', 'ヘブライ語', 'タジク語', 'トルクメン語', 'クルド語（ソラニー）', 'キルギス語', 'アルメニア語', 'ジョージア語'],
   'アフリカ', ['スワヒリ語', 'ハウサ語', 'アムハラ語', 'ヨルバ語', 'リンガラ語', 'オロモ語', 'イボ語', 'ズールー語', 'マダガスカル語', 'フラニ語', 'ソマリ語', 'コーサ語', 'アフリカーンス語', 'キニヤルワンダ語', 'バンバラ語', 'チェワ語', 'ルンディ語', 'セソト語', 'ガンダ語', 'ウォロフ語', 'アカン語', 'ショナ語', 'ツワナ語', 'ティグリニャ語', 'ペディ語', 'ギクユ語', 'コンゴ語', 'チルバ語', 'カビール語', 'タシルハイト語', 'ツォンガ語', 'ベンバ語', 'エウェ語', 'ヤオ語（アフリカ）', 'ルオ語', 'スワジ語', 'ヴェンダ語', '南ンデベレ語'],
-  '西洋', ['ポルトガル語（ブラジル）', 'ポルトガル語（ヨーロッパ）', 'ドイツ語（標準ドイツ語）', 'ドイツ語（スイス）', 'イタリア語', 'ポーランド語', 'ウクライナ語', 'オランダ語', 'ルーマニア語', 'セルビア語（キリル）', 'セルビア語（ラテン）', 'ギリシャ語', 'ハンガリー語', 'スウェーデン語', 'チェコ語', 'ハイチ・クレオール語', 'カタルーニャ語', 'ケチュア語', 'ブルガリア語', 'グアラニー語', 'アルバニア語', 'ベラルーシ語', 'デンマーク語', 'フィンランド語', 'クロアチア語', 'スロバキア語', 'ノルウェー語', 'シチリア語', 'ロンバルド語', 'リトアニア語', 'ボスニア語', 'ラトビア語', 'アイルランド語', 'エストニア語', 'イディッシュ語', 'ルクセンブルク語', 'マルタ語', 'アイスランド語', 'オック語', 'エスペラント語', 'ロマンシュ語'],
+  '欧米', ['ポルトガル語（ブラジル）', 'ポルトガル語（ヨーロッパ）', 'ドイツ語（標準ドイツ語）', 'ドイツ語（スイス）', 'イタリア語', 'ポーランド語', 'ウクライナ語', 'オランダ語', 'ルーマニア語', 'セルビア語（キリル）', 'セルビア語（ラテン）', 'ギリシャ語', 'ハンガリー語', 'スウェーデン語', 'チェコ語', 'ハイチ・クレオール語', 'カタルーニャ語', 'ケチュア語', 'ブルガリア語', 'グアラニー語', 'アルバニア語', 'ベラルーシ語', 'デンマーク語', 'フィンランド語', 'クロアチア語', 'スロバキア語', 'ノルウェー語', 'シチリア語', 'ロンバルド語', 'リトアニア語', 'ボスニア語', 'ラトビア語', 'アイルランド語', 'エストニア語', 'イディッシュ語', 'ルクセンブルク語', 'マルタ語', 'アイスランド語', 'オック語', 'エスペラント語', 'ロマンシュ語'],
   '古典語', ['文言文', '日本語（古文）', '日本語（書き下し文）', '韓国語（古典）', 'サンスクリット語（デーヴァナーガリー）', 'サンスクリット語（ラテン）', 'パーリ語', 'ヘブライ語（聖書）', 'ギリシャ語（古典）', 'ラテン語（古典）', 'ラテン語（教会）']];
 const MAJOR = ['英語（アメリカ）', '英語（イギリス）', '英語（インド）', '英語（パキスタン）', '中国語（中国大陸）', 'スペイン語（ラテンアメリカ）', 'アラビア語', 'フランス語', 'ロシア語', '日本語', '韓国語（韓国）', '広東語（粤語）',
   'インドネシア語', 'ベトナム語', 'タガログ語', 'タイ語', 'ジャワ語', 'ヒンディー語', 'ベンガル語', 'ウルドゥー語', 'マラーティー語', 'テルグ語', 'タミル語', '西パンジャーブ語',
   'トルコ語', 'ペルシャ語', 'スワヒリ語', 'ハウサ語', 'ポルトガル語（ブラジル）', 'ドイツ語（標準ドイツ語）', 'イタリア語'];
 const jaP = (s = {}) => ({ lang: 'ja', locale: 'ja', save() {}, s: { ai: { autoSource: '', autoTarget: '', langPinned: [], langRecent: [], ...s } } });
 
-test('Target languages: the 163 languages of the table, in its order and categories', () => {
+test('Target languages: the 168 languages of the table, in its order and categories', () => {
   const L = ai.AI_LANGUAGES;
   const expected = [];
   for (let i = 0; i < TABLE.length; i += 2) for (const label of TABLE[i + 1]) expected.push([TABLE[i], label]);
-  assert.equal(L.length, 163);
+  assert.equal(L.length, 168);
   const cat = Object.fromEntries(ai.AI_LANG_CATEGORIES.map(([id, ja]) => [id, ja]));
   assert.deepEqual(L.map(l => [cat[l.category], l.label]), expected);
-  assert.equal(new Set(L.map(l => l.id)).size, 163);
+  assert.equal(new Set(L.map(l => l.id)).size, 168);
   for (const l of L) { assert.ok(l.en && l.promptName && l.id, l.label); assert.doesNotThrow(() => Intl.getCanonicalLocales(l.dn), l.dn); }
   assert.deepEqual(L.filter(l => l.major).map(l => l.label), MAJOR);
 });
@@ -482,6 +482,11 @@ test('Target languages: names given to the model say region, script and variety'
   assert.equal(name('kmr'), 'Kurdish (Kurmanji, Latin script)');
   assert.equal(name('ckb'), 'Kurdish (Sorani, Arabic script)');
   assert.equal(name('sa-Latn'), 'Sanskrit in IAST romanization');
+  assert.equal(ai.aiLangLabel(jaP(), 'zh-Latn'), '中国語（ピンイン）');
+  assert.equal(ai.aiLangLabel({ lang: 'en', locale: 'en' }, 'ja-Latn'), 'Japanese (Latin)');
+  assert.equal(ai.aiLangLabel({ lang: 'ko', locale: 'ko' }, 'ja-Latn'), '일본어(로마자)');
+  assert.equal(ai.aiLangLabel(jaP(), 'ko-Latn'), '韓国語（ローマ字）');
+  assert.equal(ai.aiLangLabel({ lang: 'ko', locale: 'ko' }, 'ko-Latn'), '한국어(로마자)');
   assert.equal(name('grc'), 'Ancient Greek (Attic), in polytonic orthography');
   assert.equal(name('hbo'), 'Biblical Hebrew, with vowel points (niqqud), without cantillation marks');
   assert.equal(name('custom:津軽弁'), 'the language the user named "津軽弁"');
@@ -499,7 +504,7 @@ test('Target languages: search by Japanese name, English name or code', () => {
   assert.equal(ids('ＪＡ')[0], 'ja');
   assert.ok(ids('cantonese').includes('yue'));
   assert.ok(ids('クルド').length === 2);
-  assert.equal(ai.aiLangSearch(p, '').length, 163);
+  assert.equal(ai.aiLangSearch(p, '').length, 168);
   assert.equal(ai.aiFold('せるびあＡ').length, 'せるびあＡ'.length);
 });
 
@@ -507,8 +512,8 @@ test('Target languages: names in every interface language are unique', () => {
   for (const lang of ['en', 'ja', 'de', 'es', 'fr', 'id', 'it', 'ko', 'pt-BR', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW']) {
     const m = ai.aiLangLabels({ lang, locale: lang });
     const names = [...m.values()];
-    assert.equal(names.length, 163, lang);
-    assert.equal(new Set(names.map(n => n.toLowerCase())).size, 163, lang);
+    assert.equal(names.length, 168, lang);
+    assert.equal(new Set(names.map(n => n.toLowerCase())).size, 168, lang);
     for (const l of ai.AI_LANGUAGES) { const n = m.get(l.id); assert.ok(n && (n === l.en || n === l.label || n.toLowerCase() !== l.dn.toLowerCase()), lang + ': ' + n); }
   }
   assert.equal(ai.aiLangLabel(jaP(), 'de-CH'), 'ドイツ語（スイス）');
@@ -714,8 +719,9 @@ test('Encodings: which languages have braille, Morse code and a spelling alphabe
   assert.deepEqual([by('en-GB').braille, by('en-GB').morse, by('en-GB').spelling], ['en-ueb-g2.ctb', 'itu', 'icao']);
   assert.deepEqual([by('ru').morse, by('ru').spelling], ['ru', undefined]);
   assert.equal(by('zh-CN').morse, undefined);
+  for (const id of ['zh-Latn', 'ar-Latn', 'ru-Latn', 'ja-Latn', 'ko-Latn']) assert.deepEqual([by(id).braille, by(id).morse, by(id).spelling], [undefined, 'itu', 'icao'], id);
   const n = e => L.filter(l => l[e]).length;
-  assert.deepEqual([n('braille'), n('morse'), n('spelling')], [67, 107, 98]);
+  assert.deepEqual([n('braille'), n('morse'), n('spelling')], [67, 112, 103]);
 });
 
 test('Encodings: known answers', () => {
