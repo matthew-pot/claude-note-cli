@@ -308,6 +308,8 @@
 .cnc-lang-pin.is-pinned svg { fill: currentColor; }
 .cnc-lang-pin svg { width: var(--icon-xs, 14px); height: var(--icon-xs, 14px); }
 .cnc-lang-first { box-shadow: inset 0 1px 0 var(--background-modifier-border); }
+/* Between groups of languages (UN official languages, East Asia, …): a thin line in the border colour. */
+.cnc-lang-group { box-shadow: inset 0 1px 0 var(--background-modifier-border); }
 .cnc-lang-input { width: 100%; }
 /* Encoding: one of four buttons under the search field; languages it cannot be used with are dimmed. */
 .cnc-enc-bar { display: flex; align-items: center; gap: var(--size-4-2); padding: var(--size-4-2) var(--size-4-3); border-bottom: 1px solid var(--background-modifier-border); }

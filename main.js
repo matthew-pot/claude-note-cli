@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.7.4';
+const VERSION='1.7.5';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -3755,12 +3755,15 @@ class AILangModal extends SuggestModal{
       out=[...typed.map(id=>item(id,'recent')),...aiLangSearch(p,q).map(l=>item(l.id,'all')),{type:'other',section:'other',query:q}];
     }
     out.forEach((it,i)=>{it.first=i>0 && out[i-1].section!==it.section;});
+    // In the full list, a thin line also separates one group of languages from the next.
+    if(!q)out.forEach((it,i)=>{const prev=out[i-1];it.group=!it.first && it.section==='all' && prev?.section==='all' && prev.lang?.category!==it.lang?.category;});
     return out;
   }
   renderSuggestion(it,el){
     const p=this.p,q=aiFold(this.inputEl.value.trim());
     el.addClass('cnc-lang-item');
     if(it.first)el.addClass('cnc-lang-first');
+    if(it.group)el.addClass('cnc-lang-group');
     const off=this.off(it);
     if(off){el.addClass('cnc-lang-off');el.setAttr('aria-disabled','true');}
     const name=el.createSpan({cls:'cnc-lang-name'});
@@ -3883,13 +3886,18 @@ function aiSetup(p){
   p.app.workspace.onLayoutReady(()=>{if(!p.dead)aiProbe(p);});
 }
 const aiMenuGroups=[['ai-prompt','ai-run-instruction'],['ai-translate','ai-proofread','ai-summarize','ai-define'],['ai-link-card','ai-map','ai-video','ai-diagram','ai-code']];
+function aiNativeMenus(p){
+  const v=p.app.vault.getConfig?.('nativeMenus');
+  return v==null?process.platform==='darwin':!!v;
+}
 function aiMenu(p,menu,editor,info){
   // The last check of claude is used only for the executable it was made for; a failed one is repeated.
   const tg=aiTarget(editor),known=p.ai.probe?.bin===executable('claude',p.s.claude)?p.ai.probe.result:null;
   const probe=known && !known.ok?known:null;
   if(!known||!known.ok)aiProbe(p);
   menu.addItem(item=>{
-    item.setTitle(aiT(p,'menu')).setIcon('sparkles');
+    // Native menus (the default on macOS) show no icons, so the title starts with an emoji there instead.
+    item.setTitle((aiNativeMenus(p)?'✨ ':'')+aiT(p,'menu')).setIcon('sparkles');
     // Submenus are not in the published API; without them the actions follow as a flat list.
     const sub=typeof item.setSubmenu==='function'?item.setSubmenu():null;
     const target=sub||menu;
