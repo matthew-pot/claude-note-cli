@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.7.5';
+const VERSION='1.7.6';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -1894,6 +1894,8 @@ const AI_LANG_CATEGORIES=[
   ['un','国連公用語',[
     ['en-US','英語（アメリカ）','English (United States)','American English',1],
     ['en-GB','英語（イギリス）','English (United Kingdom)','British English',1],
+    ['en-IN','英語（インド）','English (India)','Indian English',1],
+    ['en-PK','英語（パキスタン）','English (Pakistan)','Pakistani English',1],
     ['en-CA','英語（カナダ）','English (Canada)','Canadian English',1],
     ['zh-CN','中国語（中国大陸）','Chinese (Mainland China)','Simplified Chinese (Mainland China)',1,'zh-Hans-CN'],
     ['zh-TW','中国語（台湾）','Chinese (Taiwan)','Traditional Chinese (Taiwan)',0,'zh-Hant-TW'],
@@ -2070,7 +2072,7 @@ const AI_ENCODINGS=['none','braille','morse','spelling'];
 // Braille tables of liblouis 3.40.0 (LGPL-2.1+, https://github.com/liblouis/liblouis), chosen for the languages whose
 // test sentence translated and read back correctly (see tools/braille-check.js). Japanese uses aiBrailleJa below.
 const AI_BRAILLE_TABLES={
-  'en-US':'en-ueb-g2.ctb','en-GB':'en-ueb-g2.ctb','en-CA':'en-ueb-g2.ctb','es-419':'es-g1.ctb','es-ES':'es-g1.ctb','ar':'ar.tbl','fr':'fr-bfu-comp6.utb','ru':'ru-litbrl.ctb',
+  'en-US':'en-ueb-g2.ctb','en-GB':'en-ueb-g2.ctb','en-IN':'en-ueb-g2.ctb','en-PK':'en-ueb-g2.ctb','en-CA':'en-ueb-g2.ctb','es-419':'es-g1.ctb','es-ES':'es-g1.ctb','ar':'ar.tbl','fr':'fr-bfu-comp6.utb','ru':'ru-litbrl.ctb',
   'ko-KR':'ko-2006-g2.ctb','mn':'mn-MN-g1.utb','vi':'vi-vn-g0.utb','hi':'hi.tbl','ur':'ur-pk-g1.utb','mr':'mr.tbl','kn':'kn.tbl','pa-Guru':'pa.tbl','ml':'ml.tbl',
   'tr':'tr-g1.ctb','fa':'fa-ir-g1.utb','kmr':'kmr.tbl','he':'he-IL.utb','ky':'ky-g1.utb','ka':'ka.utb',
   'sw':'sw-ke-g1.utb','zu':'zu-za-g1.utb','xh':'xh-za-g1.utb','af':'afr-za-g1.ctb','rw':'rw-rw-g1.utb','ny':'ny-mw.utb','st':'sot-za-g1.ctb','lg':'lg-ug-g1.utb','tn':'tsn-za-g1.ctb','nso':'nso-za-g1.utb','ve':'ve-za-g1.utb',
@@ -2079,7 +2081,7 @@ const AI_BRAILLE_TABLES={
   'da':'da-dk-g16.ctb','fi':'fi.utb','hr':'hr-g1.tbl','sk':'sk-g1.ctb','nb':'no-no-g0.utb','lt':'lt-6dot.utb','ga':'ga-g1.utb','et':'et-6dot.utb','mt':'mt.tbl','is':'is.tbl','eo':'eo.tbl'
 };
 // Languages written in the Latin alphabet (the classical ones are left out: no encoding is offered for them).
-const AI_LATIN=new Set(('en-US en-GB en-CA es-419 es-ES fr id vi tl jv su ceb ms ilo hil min bik ace ban tet tr uz az kmr tk sw ha yo ln om ig zu mg ff so xh af rw bm ny rn st lg wo ak sn tn nso ki kg lua kab ts bem ee yao luo ss ve nr '
+const AI_LATIN=new Set(('en-US en-GB en-IN en-PK en-CA es-419 es-ES fr id vi tl jv su ceb ms ilo hil min bik ace ban tet tr uz az kmr tk sw ha yo ln om ig zu mg ff so xh af rw bm ny rn st lg wo ak sn tn nso ki kg lua kab ts bem ee yao luo ss ve nr '
   +'pt-BR pt-PT de-DE de-CH it pl nl ro sr-Latn hu sv cs ht ca qu gn sq da fi hr sk nb scn lmo lt bs lv ga et lb mt is oc eo rm').split(' '));
 const AI_MORSE_SCRIPT={ja:'wabun',ru:'ru',bg:'bg',uk:'uk',el:'el',he:'he',ar:'ar',fa:'fa','ko-KR':'ko','ko-KP':'ko'};
 function aiEncFor(id){
