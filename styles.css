@@ -319,5 +319,11 @@
 .cnc-enc-group .cnc-enc-btn + .cnc-enc-btn { border-left: 1px solid var(--background-modifier-border); }
 .cnc-enc-group .cnc-enc-btn:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
 .cnc-enc-group .cnc-enc-btn.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
+/* The source language: one button; while it is pressed the list shows source languages. */
+.cnc-src-bar { padding-bottom: 0; border-bottom: 0; }
+.cnc-src-bar .cnc-src-btn { font-size: var(--font-ui-small); padding: var(--size-2-2) var(--size-4-3); height: auto; }
+.cnc-src-bar .cnc-src-btn.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
+/* While a source language is being chosen, the encoding does not apply. */
+.cnc-src-on .cnc-enc-bar:not(.cnc-src-bar) { opacity: 0.4; pointer-events: none; }
 .cnc-lang-item.cnc-lang-off { opacity: 0.45; cursor: default; }
 .cnc-lang-tag.cnc-lang-na { color: var(--text-muted); }
