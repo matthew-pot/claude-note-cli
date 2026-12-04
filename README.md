@@ -1,4 +1,4 @@
-# Neurodian 1.7.2
+# Neurodian 1.7.3
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
@@ -13,7 +13,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Neurodian-1.7.2.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/1.7.2), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Neurodian-1.7.3.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/1.7.3), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Neurodian under **Community plugins**.
 4. Open a Markdown note, click the tab at the bottom, and choose a provider.
 
@@ -49,7 +49,7 @@ Run AI on the selected text (or the line with the cursor) from **AI actions ▸*
 | Run with instruction… | Runs an instruction you type on the selected text | Below |
 | Run selected instruction | Runs an instruction written in the note (for example “turn this paragraph into a table” or “map of Tokyo Station”). Instructions that ask for a translation, summary, proofreading, map, video or link card go through that action | Below (the instruction stays) |
 | Run selected instruction and replace | The same, replacing the instruction with the result. In the editor menu, holding Option (Alt) does the same | Replace |
-| Translate… | Into one of 159 languages (including classical ones such as Literary Chinese, Classical Japanese and Ancient Greek) and regional varieties (for example British English, Traditional Chinese for Hong Kong, Swiss Standard German, Serbian in Cyrillic or Latin script), or a language you type. “Automatic” switches between Obsidian’s language and English. Can also write the translation in braille, Morse code or a spelling alphabet (see below) | Below, as `> [!quote]` |
+| Translate… | Into one of 160 languages (including classical ones such as Literary Chinese, Classical Japanese and Ancient Greek) and regional varieties (for example British English, Traditional Chinese for Hong Kong, Swiss Standard German, Serbian in Cyrillic or Latin script), or a language you type. “Automatic” switches between Obsidian’s language and English. Can also write the translation in braille, Morse code or a spelling alphabet (see below) | Below, as `> [!quote]` |
 | Proofread | Fixes typos and awkward sentences | Replace |
 | Summarize | 3 to 5 bullet points | Below, as `> [!summary]` |
 | Look up meaning | Definition and examples, marked AI-generated | Below, as `> [!info]` |
@@ -60,7 +60,7 @@ Run AI on the selected text (or the line with the cursor) from **AI actions ▸*
 | Make link card | Finds the official site for keywords (or takes a URL), checks that it responds and makes a card with the page’s title, description and image. A word inside a sentence stays where it is as a link, and the card goes below the paragraph | Replace |
 
 - Nothing is written into the note while an action runs. The range is highlighted and followed by a spinner and the time so far (“AI is working… 5s”, or “Waiting for its turn…”); the status bar shows how many actions are running. The × next to it cancels that action, and **Cancel AI actions** cancels all of them.
-- The language picker of Translate… lists pinned languages, the last five you used, then all languages by region; search by name, English name or language code (for example “serbian” or “sr”). Pin a language with its pin button or ⌘P (Ctrl+P). The most widely spoken languages are in bold.
+- The language picker of Translate… lists pinned languages, the last five you used, then all languages by region; search by name, English name or language code (for example “serbian” or “sr”). Pin a language with its pin button or ⌘P (Ctrl+P), and remove one from the recent languages with its × button or ⌘⌫ (Ctrl+Backspace). The most widely spoken languages are in bold.
 - Above the list, **Encode as** chooses None, Braille, Morse code or Spelling alphabet (Tab steps through them; it is None each time the picker opens). The translation is then written in that code, under a line that names it, such as “Braille (English, UEB grade 2)”, “Morse code (Wabun)” or “Spelling alphabet (ICAO)”. The model only translates (and, for Japanese, writes the reading in kana); the code is applied by the plugin from its tables. Languages that cannot be written in the chosen code are dimmed and marked “Not available”, as are the classical languages and a typed language.
   - Braille, in Unicode braille: Japanese braille (日本点字), Unified English Braille grade 2, and 63 more languages through the tables of [liblouis](https://github.com/liblouis/liblouis) (uncontracted where there is a choice). Chinese and Cantonese are not offered, because their characters can be read more than one way. Machine braille should be checked by someone who knows braille transcription before it is given to a braille reader.
   - Morse code, as `.` and `-` with a space between letters and ` / ` between words: Wabun code for Japanese, International Morse code (ITU-R M.1677-1, with the usual signs for letters such as ä and ñ) for languages in the Latin alphabet, and the Russian, Ukrainian, Bulgarian, Greek, Hebrew, Arabic, Persian and Korean codes. A letter without a sign is sent without its accent, and the result says so.
