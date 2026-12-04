@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.7.9';
+const VERSION='1.8.0';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -2099,7 +2099,7 @@ const AI_LANG_BY_ID=new Map(AI_LANGUAGES.map(l=>[l.id,l]));
 const AI_CUSTOM='custom:';
 // Languages kept by version 1.7 (target language and translation pair) under their old ids.
 const AI_LANG_OLD={en:'en-US',ko:'ko-KR',de:'de-DE',es:'es-ES'};
-const aiDefaults={autoSource:'',autoTarget:'',linkFormat:'card',langPinned:[],langRecent:[],applyModes:{},models:{},modifier:'alt',defineSearch:false,contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
+const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],applyModes:{},models:{},modifier:'alt',defineSearch:false,contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
 const aiCodeLangs=[['python','Python'],['javascript','JavaScript'],['typescript','TypeScript'],['java','Java'],['c','C'],['cpp','C++'],['csharp','C#'],['go','Go'],['rust','Rust'],['swift','Swift'],['kotlin','Kotlin'],['ruby','Ruby'],['php','PHP'],['bash','Shell (bash)'],['powershell','PowerShell'],['sql','SQL'],['html','HTML'],['css','CSS']];
 
 const aiText={
@@ -2114,7 +2114,7 @@ noClaude:'AI actions need Claude Code (claude)',authHint:'Sign in by running cla
 failed:'{action}: {reason}',badJson:'Claude Code returned an answer that could not be read.',noStructured:'The answer did not have the expected form, so nothing was written.',
 timeout:'Stopped after {s} seconds (time limit).',cancelled:'Cancelled.',cancelledAll:'Cancelled AI actions: {n}',nothingRunning:'No AI action is running.',
 queueFull:'Too many AI actions are waiting. Try again when some have finished.',busy:'An AI action is already running on this text.',
-edited:'The text changed while waiting, so the result was added below it instead of replacing it.',stale:'The text changed while waiting. The result below it was made from the text as it was before.',cat_un:'UN official languages',cat_eastAsia:'East Asia',cat_southeastAsia:'Southeast Asia',cat_southAsia:'South Asia',cat_westCentralAsia:'West and Central Asia',cat_africa:'Africa',cat_western:'Europe and the Americas',langSearch:'Search by name, English name or language code',langPinned:'Pinned',langRecent:'Recent',langOther:'Other (type a language)…',langCustomTitle:'Language to translate into',langCustomPlaceholder:'For example: Japanese (Kansai)',langPin:'Pin',langUnpin:'Unpin',instrMove:'to move',instrChoose:'to choose',instrPin:'to pin or unpin',resetDefault:'Reset to default',working:'AI is working… {s}s',waitingTurn:'Waiting for its turn…',statusRunning:'AI actions: {n} running',fmtLinkCard:'Link card',linkFormatDesc:'A link card shows the page’s title, description and image. A line of its own becomes a card; words inside a sentence become an ordinary link.',untranslated:'The text came back untranslated, so nothing was written.',cat_classical:'Classical languages',enc_none:'None',enc_braille:'Braille',enc_morse:'Morse code',enc_spelling:'Spelling alphabet',encLabel:'Encode as',encUnsupported:'Not available',instrEnc:'to change the encoding',encTitleBraille:'Braille ({x})',encTitleMorse:'Morse code ({x})',encTitleSpelling:'Spelling alphabet ({x})',encSep:', ',ueb2:'UEB grade 2',morseWabun:'Wabun',morseIntl:'International',spellJa:'Japanese',encSubst:'Sent as other letters: {x}',encDropped:'Left out (no sign for them): {x}',brailleNote:'Converted by machine. Before giving it to someone who reads braille, have it checked by someone who knows braille transcription.',langRemoveRecent:'Remove from recent',detect:'Detect language',trSource:'Source language',trSourceDesc:'Used by the first choice in Translate. By default the language of the text is detected; choose a language to always translate from it.',trTarget:'Target language',trTargetDesc:'The language the first choice in Translate translates into.',dirFrom:'From',instrFrom:'to choose the source language',langSearchFrom:'Search for the source language',gone:'The text was deleted while waiting, so the result was not written.',
+edited:'The text changed while waiting, so the result was added below it instead of replacing it.',stale:'The text changed while waiting. The result below it was made from the text as it was before.',cat_un:'UN official languages',cat_eastAsia:'East Asia',cat_southeastAsia:'Southeast Asia',cat_southAsia:'South Asia',cat_westCentralAsia:'West and Central Asia',cat_africa:'Africa',cat_western:'Europe and the Americas',langSearch:'Search by name, English name or language code',langPinned:'Pinned',langRecent:'Recent',langOther:'Other (type a language)…',langCustomTitle:'Language to translate into',langCustomPlaceholder:'For example: Japanese (Kansai)',langPin:'Pin',langUnpin:'Unpin',instrMove:'to move',instrChoose:'to choose',instrPin:'to pin or unpin',resetDefault:'Reset to default',working:'AI is working… {s}s',waitingTurn:'Waiting for its turn…',statusRunning:'AI actions: {n} running',fmtLinkCard:'Link card',linkFormatDesc:'A link card shows the page’s title, description and image. A line of its own becomes a card; words inside a sentence become an ordinary link.',untranslated:'The text came back untranslated, so nothing was written.',cat_classical:'Classical languages',enc_none:'None',enc_braille:'Braille',enc_morse:'Morse code',enc_spelling:'Spelling alphabet',encLabel:'Encode as',encUnsupported:'Not available',encTitleBraille:'Braille ({x})',encTitleMorse:'Morse code ({x})',encTitleSpelling:'Spelling alphabet ({x})',encSep:', ',ueb2:'UEB grade 2',morseWabun:'Wabun',morseIntl:'International',spellJa:'Japanese',encSubst:'Sent as other letters: {x}',encDropped:'Left out (no sign for them): {x}',brailleNote:'Converted by machine. Before giving it to someone who reads braille, have it checked by someone who knows braille transcription.',langRemoveRecent:'Remove from recent',detect:'Detect language',trSource:'Source language',trTarget:'Target language',dirFrom:'From',dirTo:'To',trRun:'Translate',trSwap:'Swap languages',trSourceDesc:'The source language Translate starts with. Detect language works out the language of the text.',trTargetDesc:'The target language for a source language that has not been translated yet. For the others, Translate starts with the target last used for that language (English → Japanese, Chinese → French, …).',gone:'The text was deleted while waiting, so the result was not written.',
 fileGone:'The note was deleted while waiting, so the result was not written.',ambiguous:'The note was closed and the original text was not found in exactly one place, so the result was not written.',
 copy:'Copy result',copied:'Copied',empty:'The answer was empty.',unknownAction:'The instruction was matched to an action that is not available.',
 badUrl:'This URL cannot be used: {url}',blockedUrl:'Addresses on this computer or the local network are not opened: {url}',unreachable:'The page did not respond: {url}',
@@ -2144,7 +2144,7 @@ noClaude:'AIアクションには Claude Code（claude）が必要です',authHi
 failed:'{action}：{reason}',badJson:'Claude Code の応答を読み取れませんでした。',noStructured:'応答が期待した形ではなかったため、何も書きませんでした。',
 timeout:'{s}秒の制限時間を超えたため中断しました。',cancelled:'中断しました。',cancelledAll:'AIアクションを中断しました：{n}件',nothingRunning:'実行中のAIアクションはありません。',
 queueFull:'順番待ちのAIアクションが多すぎます。終わってからもう一度実行してください。',busy:'この範囲では、すでにAIアクションを実行中です。',
-edited:'待つ間に対象の文が編集されたため、置き換えずに直下へ追記しました。',stale:'待つ間に対象の文が編集されました。直下の結果は、編集前の文をもとにしています。',cat_un:'国連公用語',cat_eastAsia:'東アジア',cat_southeastAsia:'東南アジア',cat_southAsia:'南アジア',cat_westCentralAsia:'西アジア・中央アジア',cat_africa:'アフリカ',cat_western:'西洋',langSearch:'言語名・英語名・言語コードで検索',langPinned:'ピン留め',langRecent:'最近',langOther:'その他（自由入力）…',langCustomTitle:'翻訳先の言語',langCustomPlaceholder:'例：日本語（関西）',langPin:'ピン留めする',langUnpin:'ピン留めを外す',instrMove:'移動',instrChoose:'選ぶ',instrPin:'ピン留めの切り替え',resetDefault:'既定に戻す',working:'AIが処理中… {s}秒',waitingTurn:'順番待ち…',statusRunning:'AIアクション：{n}件 処理中',fmtLinkCard:'リンクカード',linkFormatDesc:'リンクカードには、ページの題名・説明・画像が表示されます。独立した行はカードになり、文中の語句は通常のリンクになります。',untranslated:'翻訳されないまま返ってきたため、何も書きませんでした。',cat_classical:'古典語',enc_none:'なし',enc_braille:'点字',enc_morse:'モールス信号',enc_spelling:'通話表',encLabel:'符号化',encUnsupported:'未対応',instrEnc:'符号化の切り替え',encTitleBraille:'点字（{x}）',encTitleMorse:'モールス信号（{x}）',encTitleSpelling:'通話表（{x}）',encSep:'・',ueb2:'UEB 2級',morseWabun:'和文',morseIntl:'欧文',spellJa:'和文',encSubst:'代用した文字：{x}',encDropped:'符号がないため省いた文字：{x}',brailleNote:'機械による変換です。点字を使う方に渡す前に、点訳に詳しい人の確認をおすすめします。',langRemoveRecent:'最近から削除',detect:'自動検出',trSource:'翻訳元の言語',trSourceDesc:'「翻訳する…」の一番上の選択肢で使います。既定では元の文の言語を自動で判別します。言語を選ぶと、常にその言語から翻訳します。',trTarget:'翻訳先の言語',trTargetDesc:'「翻訳する…」の一番上の選択肢で翻訳する先の言語です。',dirFrom:'翻訳元',instrFrom:'翻訳元を選ぶ',langSearchFrom:'翻訳元の言語を検索',gone:'待つ間に対象の文が削除されたため、結果を書きませんでした。',
+edited:'待つ間に対象の文が編集されたため、置き換えずに直下へ追記しました。',stale:'待つ間に対象の文が編集されました。直下の結果は、編集前の文をもとにしています。',cat_un:'国連公用語',cat_eastAsia:'東アジア',cat_southeastAsia:'東南アジア',cat_southAsia:'南アジア',cat_westCentralAsia:'西アジア・中央アジア',cat_africa:'アフリカ',cat_western:'西洋',langSearch:'言語名・英語名・言語コードで検索',langPinned:'ピン留め',langRecent:'最近',langOther:'その他（自由入力）…',langCustomTitle:'翻訳先の言語',langCustomPlaceholder:'例：日本語（関西）',langPin:'ピン留めする',langUnpin:'ピン留めを外す',instrMove:'移動',instrChoose:'選ぶ',instrPin:'ピン留めの切り替え',resetDefault:'既定に戻す',working:'AIが処理中… {s}秒',waitingTurn:'順番待ち…',statusRunning:'AIアクション：{n}件 処理中',fmtLinkCard:'リンクカード',linkFormatDesc:'リンクカードには、ページの題名・説明・画像が表示されます。独立した行はカードになり、文中の語句は通常のリンクになります。',untranslated:'翻訳されないまま返ってきたため、何も書きませんでした。',cat_classical:'古典語',enc_none:'なし',enc_braille:'点字',enc_morse:'モールス信号',enc_spelling:'通話表',encLabel:'符号化',encUnsupported:'未対応',encTitleBraille:'点字（{x}）',encTitleMorse:'モールス信号（{x}）',encTitleSpelling:'通話表（{x}）',encSep:'・',ueb2:'UEB 2級',morseWabun:'和文',morseIntl:'欧文',spellJa:'和文',encSubst:'代用した文字：{x}',encDropped:'符号がないため省いた文字：{x}',brailleNote:'機械による変換です。点字を使う方に渡す前に、点訳に詳しい人の確認をおすすめします。',langRemoveRecent:'最近から削除',detect:'自動検出',trSource:'翻訳元の言語',trTarget:'翻訳先の言語',dirFrom:'翻訳元',dirTo:'翻訳先',trRun:'翻訳',trSwap:'翻訳元と翻訳先を入れ替える',trSourceDesc:'「翻訳する…」を開いたときの翻訳元です。「自動検出」は元の文の言語を判別します。',trTargetDesc:'まだ翻訳したことのない言語の翻訳先です。翻訳したことのある言語は、その言語で前回使った翻訳先（英語→日本語、中国語→フランス語など）から始まります。',gone:'待つ間に対象の文が削除されたため、結果を書きませんでした。',
 fileGone:'待つ間にノートが削除されたため、結果を書きませんでした。',ambiguous:'ノートが閉じられ、元の文を一か所に特定できなかったため、結果を書きませんでした。',
 copy:'結果をコピー',copied:'コピーしました',empty:'応答が空でした。',unknownAction:'指示が、使えないアクションに振り分けられました。',
 badUrl:'このURLは使えません：{url}',blockedUrl:'このパソコンやローカルネットワーク内のアドレスには接続しません：{url}',unreachable:'ページが応答しませんでした：{url}',
@@ -2174,7 +2174,7 @@ noClaude:'KI-Aktionen benötigen Claude Code (claude)',authHint:'Melden Sie sich
 failed:'{action}: {reason}',badJson:'Die Antwort von Claude Code konnte nicht gelesen werden.',noStructured:'Die Antwort hatte nicht die erwartete Form, daher wurde nichts geschrieben.',
 timeout:'Nach {s} Sekunden abgebrochen (Zeitlimit).',cancelled:'Abgebrochen.',cancelledAll:'Abgebrochene KI-Aktionen: {n}',nothingRunning:'Es läuft keine KI-Aktion.',
 queueFull:'Zu viele KI-Aktionen warten. Versuchen Sie es erneut, wenn einige fertig sind.',busy:'Für diesen Text läuft bereits eine KI-Aktion.',
-edited:'Der Text wurde während des Wartens geändert, daher wurde das Ergebnis darunter eingefügt statt ihn zu ersetzen.',stale:'Der Text wurde während des Wartens geändert. Das Ergebnis darunter beruht auf dem Text vor der Änderung.',cat_un:'Amtssprachen der UN',cat_eastAsia:'Ostasien',cat_southeastAsia:'Südostasien',cat_southAsia:'Südasien',cat_westCentralAsia:'West- und Zentralasien',cat_africa:'Afrika',cat_western:'Europa und Amerika',langSearch:'Nach Name, englischem Namen oder Sprachcode suchen',langPinned:'Angeheftet',langRecent:'Zuletzt',langOther:'Andere (Sprache eingeben)…',langCustomTitle:'Zielsprache',langCustomPlaceholder:'Zum Beispiel: Japanisch (Kansai)',langPin:'Anheften',langUnpin:'Lösen',instrMove:'bewegen',instrChoose:'auswählen',instrPin:'anheften oder lösen',resetDefault:'Auf Standard zurücksetzen',working:'KI arbeitet… {s} s',waitingTurn:'Wartet, bis es an der Reihe ist…',statusRunning:'KI-Aktionen: {n} laufen',fmtLinkCard:'Linkkarte',linkFormatDesc:'Eine Linkkarte zeigt Titel, Beschreibung und Bild der Seite. Eine eigene Zeile wird zur Karte; Wörter mitten im Satz werden zu einem gewöhnlichen Link.',untranslated:'Der Text kam unübersetzt zurück, daher wurde nichts geschrieben.',cat_classical:'Klassische Sprachen',enc_none:'Keine',enc_braille:'Braille',enc_morse:'Morsecode',enc_spelling:'Buchstabieralphabet',encLabel:'Kodierung',encUnsupported:'Nicht verfügbar',instrEnc:'Kodierung wechseln',encTitleBraille:'Braille ({x})',encTitleMorse:'Morsecode ({x})',encTitleSpelling:'Buchstabieralphabet ({x})',encSep:', ',ueb2:'UEB Grad 2',morseWabun:'Wabun',morseIntl:'International',spellJa:'Japanisch',encSubst:'Durch andere Buchstaben ersetzt: {x}',encDropped:'Ausgelassen (kein Zeichen dafür): {x}',brailleNote:'Maschinell übertragen. Bevor Sie es einer Person geben, die Braille liest, lassen Sie es von jemandem prüfen, der sich mit Brailleübertragung auskennt.',langRemoveRecent:'Aus Zuletzt entfernen',detect:'Sprache erkennen',trSource:'Ausgangssprache',trSourceDesc:'Gilt für die erste Auswahl beim Übersetzen. Standardmäßig wird die Sprache des Textes erkannt; wähle eine Sprache, um immer aus ihr zu übersetzen.',trTarget:'Zielsprache',trTargetDesc:'Die Sprache, in die die erste Auswahl beim Übersetzen übersetzt.',dirFrom:'Von',instrFrom:'Ausgangssprache wählen',langSearchFrom:'Ausgangssprache suchen',gone:'Der Text wurde während des Wartens gelöscht, daher wurde das Ergebnis nicht geschrieben.',
+edited:'Der Text wurde während des Wartens geändert, daher wurde das Ergebnis darunter eingefügt statt ihn zu ersetzen.',stale:'Der Text wurde während des Wartens geändert. Das Ergebnis darunter beruht auf dem Text vor der Änderung.',cat_un:'Amtssprachen der UN',cat_eastAsia:'Ostasien',cat_southeastAsia:'Südostasien',cat_southAsia:'Südasien',cat_westCentralAsia:'West- und Zentralasien',cat_africa:'Afrika',cat_western:'Europa und Amerika',langSearch:'Nach Name, englischem Namen oder Sprachcode suchen',langPinned:'Angeheftet',langRecent:'Zuletzt',langOther:'Andere (Sprache eingeben)…',langCustomTitle:'Zielsprache',langCustomPlaceholder:'Zum Beispiel: Japanisch (Kansai)',langPin:'Anheften',langUnpin:'Lösen',instrMove:'bewegen',instrChoose:'auswählen',instrPin:'anheften oder lösen',resetDefault:'Auf Standard zurücksetzen',working:'KI arbeitet… {s} s',waitingTurn:'Wartet, bis es an der Reihe ist…',statusRunning:'KI-Aktionen: {n} laufen',fmtLinkCard:'Linkkarte',linkFormatDesc:'Eine Linkkarte zeigt Titel, Beschreibung und Bild der Seite. Eine eigene Zeile wird zur Karte; Wörter mitten im Satz werden zu einem gewöhnlichen Link.',untranslated:'Der Text kam unübersetzt zurück, daher wurde nichts geschrieben.',cat_classical:'Klassische Sprachen',enc_none:'Keine',enc_braille:'Braille',enc_morse:'Morsecode',enc_spelling:'Buchstabieralphabet',encLabel:'Kodierung',encUnsupported:'Nicht verfügbar',encTitleBraille:'Braille ({x})',encTitleMorse:'Morsecode ({x})',encTitleSpelling:'Buchstabieralphabet ({x})',encSep:', ',ueb2:'UEB Grad 2',morseWabun:'Wabun',morseIntl:'International',spellJa:'Japanisch',encSubst:'Durch andere Buchstaben ersetzt: {x}',encDropped:'Ausgelassen (kein Zeichen dafür): {x}',brailleNote:'Maschinell übertragen. Bevor Sie es einer Person geben, die Braille liest, lassen Sie es von jemandem prüfen, der sich mit Brailleübertragung auskennt.',langRemoveRecent:'Aus Zuletzt entfernen',detect:'Sprache erkennen',trSource:'Ausgangssprache',trTarget:'Zielsprache',dirFrom:'Von',dirTo:'Nach',trRun:'Übersetzen',trSwap:'Sprachen tauschen',trSourceDesc:'Die Ausgangssprache, mit der Übersetzen beginnt. „Sprache erkennen“ ermittelt die Sprache des Textes.',trTargetDesc:'Die Zielsprache für eine Ausgangssprache, die noch nicht übersetzt wurde. Bei den anderen beginnt Übersetzen mit der zuletzt dafür verwendeten Zielsprache (Englisch → Japanisch, Chinesisch → Französisch, …).',gone:'Der Text wurde während des Wartens gelöscht, daher wurde das Ergebnis nicht geschrieben.',
 fileGone:'Die Notiz wurde während des Wartens gelöscht, daher wurde das Ergebnis nicht geschrieben.',ambiguous:'Die Notiz wurde geschlossen und der ursprüngliche Text nicht an genau einer Stelle gefunden, daher wurde das Ergebnis nicht geschrieben.',
 copy:'Ergebnis kopieren',copied:'Kopiert',empty:'Die Antwort war leer.',unknownAction:'Die Anweisung wurde einer nicht verfügbaren Aktion zugeordnet.',
 badUrl:'Diese URL kann nicht verwendet werden: {url}',blockedUrl:'Adressen auf diesem Computer oder im lokalen Netzwerk werden nicht geöffnet: {url}',unreachable:'Die Seite hat nicht geantwortet: {url}',
@@ -2204,7 +2204,7 @@ noClaude:'Las acciones de IA necesitan Claude Code (claude)',authHint:'Inicia se
 failed:'{action}: {reason}',badJson:'No se pudo leer la respuesta de Claude Code.',noStructured:'La respuesta no tenía la forma esperada, así que no se escribió nada.',
 timeout:'Detenido tras {s} segundos (límite de tiempo).',cancelled:'Cancelado.',cancelledAll:'Acciones de IA canceladas: {n}',nothingRunning:'No hay ninguna acción de IA en curso.',
 queueFull:'Hay demasiadas acciones de IA en espera. Inténtalo de nuevo cuando terminen algunas.',busy:'Ya hay una acción de IA en curso sobre este texto.',
-edited:'El texto cambió mientras se esperaba, así que el resultado se añadió debajo en lugar de reemplazarlo.',stale:'El texto cambió mientras se esperaba. El resultado de debajo se hizo a partir del texto anterior al cambio.',cat_un:'Idiomas oficiales de la ONU',cat_eastAsia:'Asia oriental',cat_southeastAsia:'Sudeste asiático',cat_southAsia:'Asia meridional',cat_westCentralAsia:'Asia occidental y central',cat_africa:'África',cat_western:'Europa y América',langSearch:'Buscar por nombre, nombre en inglés o código de idioma',langPinned:'Fijado',langRecent:'Reciente',langOther:'Otro (escribir un idioma)…',langCustomTitle:'Idioma de destino',langCustomPlaceholder:'Por ejemplo: japonés (Kansai)',langPin:'Fijar',langUnpin:'Dejar de fijar',instrMove:'para moverse',instrChoose:'para elegir',instrPin:'para fijar o dejar de fijar',resetDefault:'Restablecer',working:'La IA está trabajando… {s} s',waitingTurn:'Esperando su turno…',statusRunning:'Acciones de IA: {n} en curso',fmtLinkCard:'Tarjeta de enlace',linkFormatDesc:'La tarjeta de enlace muestra el título, la descripción y la imagen de la página. Una línea independiente se convierte en tarjeta; las palabras dentro de una frase, en un enlace normal.',untranslated:'El texto volvió sin traducir, así que no se escribió nada.',cat_classical:'Lenguas clásicas',enc_none:'Ninguna',enc_braille:'Braille',enc_morse:'Código morse',enc_spelling:'Alfabeto de deletreo',encLabel:'Codificar como',encUnsupported:'No disponible',instrEnc:'para cambiar la codificación',encTitleBraille:'Braille ({x})',encTitleMorse:'Código morse ({x})',encTitleSpelling:'Alfabeto de deletreo ({x})',encSep:', ',ueb2:'UEB grado 2',morseWabun:'Wabun',morseIntl:'Internacional',spellJa:'Japonés',encSubst:'Enviadas como otras letras: {x}',encDropped:'Omitidos (sin signo propio): {x}',brailleNote:'Conversión automática. Antes de dársela a una persona que lea braille, pide que la revise alguien que conozca la transcripción al braille.',langRemoveRecent:'Quitar de recientes',detect:'Detectar idioma',trSource:'Idioma de origen',trSourceDesc:'Se usa en la primera opción de Traducir. De forma predeterminada se detecta el idioma del texto; elige un idioma para traducir siempre desde él.',trTarget:'Idioma de destino',trTargetDesc:'El idioma al que traduce la primera opción de Traducir.',dirFrom:'De',instrFrom:'para elegir el idioma de origen',langSearchFrom:'Buscar el idioma de origen',gone:'El texto se eliminó mientras se esperaba, así que no se escribió el resultado.',
+edited:'El texto cambió mientras se esperaba, así que el resultado se añadió debajo en lugar de reemplazarlo.',stale:'El texto cambió mientras se esperaba. El resultado de debajo se hizo a partir del texto anterior al cambio.',cat_un:'Idiomas oficiales de la ONU',cat_eastAsia:'Asia oriental',cat_southeastAsia:'Sudeste asiático',cat_southAsia:'Asia meridional',cat_westCentralAsia:'Asia occidental y central',cat_africa:'África',cat_western:'Europa y América',langSearch:'Buscar por nombre, nombre en inglés o código de idioma',langPinned:'Fijado',langRecent:'Reciente',langOther:'Otro (escribir un idioma)…',langCustomTitle:'Idioma de destino',langCustomPlaceholder:'Por ejemplo: japonés (Kansai)',langPin:'Fijar',langUnpin:'Dejar de fijar',instrMove:'para moverse',instrChoose:'para elegir',instrPin:'para fijar o dejar de fijar',resetDefault:'Restablecer',working:'La IA está trabajando… {s} s',waitingTurn:'Esperando su turno…',statusRunning:'Acciones de IA: {n} en curso',fmtLinkCard:'Tarjeta de enlace',linkFormatDesc:'La tarjeta de enlace muestra el título, la descripción y la imagen de la página. Una línea independiente se convierte en tarjeta; las palabras dentro de una frase, en un enlace normal.',untranslated:'El texto volvió sin traducir, así que no se escribió nada.',cat_classical:'Lenguas clásicas',enc_none:'Ninguna',enc_braille:'Braille',enc_morse:'Código morse',enc_spelling:'Alfabeto de deletreo',encLabel:'Codificar como',encUnsupported:'No disponible',encTitleBraille:'Braille ({x})',encTitleMorse:'Código morse ({x})',encTitleSpelling:'Alfabeto de deletreo ({x})',encSep:', ',ueb2:'UEB grado 2',morseWabun:'Wabun',morseIntl:'Internacional',spellJa:'Japonés',encSubst:'Enviadas como otras letras: {x}',encDropped:'Omitidos (sin signo propio): {x}',brailleNote:'Conversión automática. Antes de dársela a una persona que lea braille, pide que la revise alguien que conozca la transcripción al braille.',langRemoveRecent:'Quitar de recientes',detect:'Detectar idioma',trSource:'Idioma de origen',trTarget:'Idioma de destino',dirFrom:'De',dirTo:'A',trRun:'Traducir',trSwap:'Intercambiar idiomas',trSourceDesc:'El idioma de origen con el que se abre Traducir. «Detectar idioma» reconoce el idioma del texto.',trTargetDesc:'El idioma de destino para un idioma de origen que aún no se ha traducido. Para los demás, Traducir empieza con el último destino usado para ese idioma (inglés → japonés, chino → francés, …).',gone:'El texto se eliminó mientras se esperaba, así que no se escribió el resultado.',
 fileGone:'La nota se eliminó mientras se esperaba, así que no se escribió el resultado.',ambiguous:'La nota se cerró y el texto original no se encontró en un único lugar, así que no se escribió el resultado.',
 copy:'Copiar resultado',copied:'Copiado',empty:'La respuesta estaba vacía.',unknownAction:'La instrucción se asignó a una acción que no está disponible.',
 badUrl:'Esta URL no se puede usar: {url}',blockedUrl:'No se abren direcciones de este equipo ni de la red local: {url}',unreachable:'La página no respondió: {url}',
@@ -2234,7 +2234,7 @@ noClaude:'Les actions IA nécessitent Claude Code (claude)',authHint:'Connectez-
 failed:'{action} : {reason}',badJson:'La réponse de Claude Code n’a pas pu être lue.',noStructured:'La réponse n’avait pas la forme attendue ; rien n’a été écrit.',
 timeout:'Arrêté après {s} secondes (délai maximal).',cancelled:'Annulé.',cancelledAll:'Actions IA annulées : {n}',nothingRunning:'Aucune action IA n’est en cours.',
 queueFull:'Trop d’actions IA sont en attente. Réessayez quand certaines seront terminées.',busy:'Une action IA est déjà en cours sur ce texte.',
-edited:'Le texte a changé pendant l’attente ; le résultat a été ajouté en dessous au lieu de le remplacer.',stale:'Le texte a changé pendant l’attente. Le résultat ajouté en dessous repose sur le texte d’avant la modification.',cat_un:'Langues officielles de l’ONU',cat_eastAsia:'Asie de l’Est',cat_southeastAsia:'Asie du Sud-Est',cat_southAsia:'Asie du Sud',cat_westCentralAsia:'Asie occidentale et centrale',cat_africa:'Afrique',cat_western:'Europe et Amériques',langSearch:'Rechercher par nom, nom anglais ou code de langue',langPinned:'Épinglée',langRecent:'Récente',langOther:'Autre (saisir une langue)…',langCustomTitle:'Langue cible',langCustomPlaceholder:'Par exemple : japonais (Kansai)',langPin:'Épingler',langUnpin:'Désépingler',instrMove:'pour se déplacer',instrChoose:'pour choisir',instrPin:'pour épingler ou désépingler',resetDefault:'Rétablir la valeur par défaut',working:'L’IA travaille… {s} s',waitingTurn:'En attente de son tour…',statusRunning:'Actions IA : {n} en cours',fmtLinkCard:'Carte de lien',linkFormatDesc:'Une carte de lien affiche le titre, la description et l’image de la page. Une ligne à part devient une carte ; des mots au milieu d’une phrase deviennent un lien ordinaire.',untranslated:'Le texte est revenu sans être traduit : rien n’a été écrit.',cat_classical:'Langues classiques',enc_none:'Aucun',enc_braille:'Braille',enc_morse:'Code Morse',enc_spelling:'Alphabet d’épellation',encLabel:'Encoder en',encUnsupported:'Non disponible',instrEnc:'pour changer l’encodage',encTitleBraille:'Braille ({x})',encTitleMorse:'Code Morse ({x})',encTitleSpelling:'Alphabet d’épellation ({x})',encSep:', ',ueb2:'UEB niveau 2',morseWabun:'Wabun',morseIntl:'International',spellJa:'Japonais',encSubst:'Remplacées par d’autres lettres : {x}',encDropped:'Omis (aucun signe) : {x}',brailleNote:'Conversion automatique. Avant de la remettre à une personne qui lit le braille, faites-la vérifier par quelqu’un qui connaît la transcription braille.',langRemoveRecent:'Retirer des récentes',detect:'Détecter la langue',trSource:'Langue source',trSourceDesc:'Utilisée par le premier choix de Traduire. Par défaut, la langue du texte est détectée ; choisissez une langue pour toujours traduire depuis celle-ci.',trTarget:'Langue cible',trTargetDesc:'La langue dans laquelle traduit le premier choix de Traduire.',dirFrom:'De',instrFrom:'pour choisir la langue source',langSearchFrom:'Rechercher la langue source',gone:'Le texte a été supprimé pendant l’attente ; le résultat n’a pas été écrit.',
+edited:'Le texte a changé pendant l’attente ; le résultat a été ajouté en dessous au lieu de le remplacer.',stale:'Le texte a changé pendant l’attente. Le résultat ajouté en dessous repose sur le texte d’avant la modification.',cat_un:'Langues officielles de l’ONU',cat_eastAsia:'Asie de l’Est',cat_southeastAsia:'Asie du Sud-Est',cat_southAsia:'Asie du Sud',cat_westCentralAsia:'Asie occidentale et centrale',cat_africa:'Afrique',cat_western:'Europe et Amériques',langSearch:'Rechercher par nom, nom anglais ou code de langue',langPinned:'Épinglée',langRecent:'Récente',langOther:'Autre (saisir une langue)…',langCustomTitle:'Langue cible',langCustomPlaceholder:'Par exemple : japonais (Kansai)',langPin:'Épingler',langUnpin:'Désépingler',instrMove:'pour se déplacer',instrChoose:'pour choisir',instrPin:'pour épingler ou désépingler',resetDefault:'Rétablir la valeur par défaut',working:'L’IA travaille… {s} s',waitingTurn:'En attente de son tour…',statusRunning:'Actions IA : {n} en cours',fmtLinkCard:'Carte de lien',linkFormatDesc:'Une carte de lien affiche le titre, la description et l’image de la page. Une ligne à part devient une carte ; des mots au milieu d’une phrase deviennent un lien ordinaire.',untranslated:'Le texte est revenu sans être traduit : rien n’a été écrit.',cat_classical:'Langues classiques',enc_none:'Aucun',enc_braille:'Braille',enc_morse:'Code Morse',enc_spelling:'Alphabet d’épellation',encLabel:'Encoder en',encUnsupported:'Non disponible',encTitleBraille:'Braille ({x})',encTitleMorse:'Code Morse ({x})',encTitleSpelling:'Alphabet d’épellation ({x})',encSep:', ',ueb2:'UEB niveau 2',morseWabun:'Wabun',morseIntl:'International',spellJa:'Japonais',encSubst:'Remplacées par d’autres lettres : {x}',encDropped:'Omis (aucun signe) : {x}',brailleNote:'Conversion automatique. Avant de la remettre à une personne qui lit le braille, faites-la vérifier par quelqu’un qui connaît la transcription braille.',langRemoveRecent:'Retirer des récentes',detect:'Détecter la langue',trSource:'Langue source',trTarget:'Langue cible',dirFrom:'De',dirTo:'Vers',trRun:'Traduire',trSwap:'Inverser les langues',trSourceDesc:'La langue source à l’ouverture de Traduire. « Détecter la langue » reconnaît la langue du texte.',trTargetDesc:'La langue cible pour une langue source pas encore traduite. Pour les autres, Traduire commence par la dernière cible utilisée pour cette langue (anglais → japonais, chinois → français, …).',gone:'Le texte a été supprimé pendant l’attente ; le résultat n’a pas été écrit.',
 fileGone:'La note a été supprimée pendant l’attente ; le résultat n’a pas été écrit.',ambiguous:'La note a été fermée et le texte d’origine n’a pas été trouvé à un seul endroit ; le résultat n’a pas été écrit.',
 copy:'Copier le résultat',copied:'Copié',empty:'La réponse était vide.',unknownAction:'L’instruction a été associée à une action indisponible.',
 badUrl:'Cette URL n’est pas utilisable : {url}',blockedUrl:'Les adresses de cet ordinateur ou du réseau local ne sont pas ouvertes : {url}',unreachable:'La page n’a pas répondu : {url}',
@@ -2264,7 +2264,7 @@ noClaude:'Aksi AI memerlukan Claude Code (claude)',authHint:'Masuk dengan menjal
 failed:'{action}: {reason}',badJson:'Jawaban dari Claude Code tidak dapat dibaca.',noStructured:'Jawaban tidak berbentuk seperti yang diharapkan, jadi tidak ada yang ditulis.',
 timeout:'Dihentikan setelah {s} detik (batas waktu).',cancelled:'Dibatalkan.',cancelledAll:'Aksi AI dibatalkan: {n}',nothingRunning:'Tidak ada aksi AI yang berjalan.',
 queueFull:'Terlalu banyak aksi AI yang menunggu. Coba lagi setelah beberapa selesai.',busy:'Aksi AI sudah berjalan pada teks ini.',
-edited:'Teks berubah selama menunggu, jadi hasilnya ditambahkan di bawahnya alih-alih menggantinya.',stale:'Teks berubah selama menunggu. Hasil di bawahnya dibuat dari teks sebelum diubah.',cat_un:'Bahasa resmi PBB',cat_eastAsia:'Asia Timur',cat_southeastAsia:'Asia Tenggara',cat_southAsia:'Asia Selatan',cat_westCentralAsia:'Asia Barat dan Tengah',cat_africa:'Afrika',cat_western:'Eropa dan Amerika',langSearch:'Cari menurut nama, nama Inggris, atau kode bahasa',langPinned:'Disematkan',langRecent:'Terbaru',langOther:'Lainnya (ketik bahasa)…',langCustomTitle:'Bahasa tujuan',langCustomPlaceholder:'Misalnya: Jepang (Kansai)',langPin:'Sematkan',langUnpin:'Lepas sematan',instrMove:'untuk berpindah',instrChoose:'untuk memilih',instrPin:'untuk menyematkan atau melepas',resetDefault:'Kembalikan ke bawaan',working:'AI sedang bekerja… {s} dtk',waitingTurn:'Menunggu giliran…',statusRunning:'Aksi AI: {n} berjalan',fmtLinkCard:'Kartu tautan',linkFormatDesc:'Kartu tautan menampilkan judul, deskripsi, dan gambar halaman. Baris tersendiri menjadi kartu; kata di tengah kalimat menjadi tautan biasa.',untranslated:'Teks kembali tanpa diterjemahkan, jadi tidak ada yang ditulis.',cat_classical:'Bahasa klasik',enc_none:'Tidak ada',enc_braille:'Braille',enc_morse:'Kode Morse',enc_spelling:'Alfabet ejaan',encLabel:'Kodekan sebagai',encUnsupported:'Tidak tersedia',instrEnc:'untuk mengganti pengodean',encTitleBraille:'Braille ({x})',encTitleMorse:'Kode Morse ({x})',encTitleSpelling:'Alfabet ejaan ({x})',encSep:', ',ueb2:'UEB tingkat 2',morseWabun:'Wabun',morseIntl:'Internasional',spellJa:'Jepang',encSubst:'Dikirim sebagai huruf lain: {x}',encDropped:'Dilewati (tidak ada tandanya): {x}',brailleNote:'Hasil konversi mesin. Sebelum diberikan kepada pembaca braille, mintalah orang yang memahami transkripsi braille untuk memeriksanya.',langRemoveRecent:'Hapus dari terbaru',detect:'Deteksi bahasa',trSource:'Bahasa sumber',trSourceDesc:'Dipakai oleh pilihan pertama di Terjemahkan. Secara bawaan bahasa teks dideteksi; pilih bahasa agar selalu menerjemahkan dari bahasa itu.',trTarget:'Bahasa tujuan',trTargetDesc:'Bahasa tujuan pilihan pertama di Terjemahkan.',dirFrom:'Dari',instrFrom:'untuk memilih bahasa sumber',langSearchFrom:'Cari bahasa sumber',gone:'Teks dihapus selama menunggu, jadi hasilnya tidak ditulis.',
+edited:'Teks berubah selama menunggu, jadi hasilnya ditambahkan di bawahnya alih-alih menggantinya.',stale:'Teks berubah selama menunggu. Hasil di bawahnya dibuat dari teks sebelum diubah.',cat_un:'Bahasa resmi PBB',cat_eastAsia:'Asia Timur',cat_southeastAsia:'Asia Tenggara',cat_southAsia:'Asia Selatan',cat_westCentralAsia:'Asia Barat dan Tengah',cat_africa:'Afrika',cat_western:'Eropa dan Amerika',langSearch:'Cari menurut nama, nama Inggris, atau kode bahasa',langPinned:'Disematkan',langRecent:'Terbaru',langOther:'Lainnya (ketik bahasa)…',langCustomTitle:'Bahasa tujuan',langCustomPlaceholder:'Misalnya: Jepang (Kansai)',langPin:'Sematkan',langUnpin:'Lepas sematan',instrMove:'untuk berpindah',instrChoose:'untuk memilih',instrPin:'untuk menyematkan atau melepas',resetDefault:'Kembalikan ke bawaan',working:'AI sedang bekerja… {s} dtk',waitingTurn:'Menunggu giliran…',statusRunning:'Aksi AI: {n} berjalan',fmtLinkCard:'Kartu tautan',linkFormatDesc:'Kartu tautan menampilkan judul, deskripsi, dan gambar halaman. Baris tersendiri menjadi kartu; kata di tengah kalimat menjadi tautan biasa.',untranslated:'Teks kembali tanpa diterjemahkan, jadi tidak ada yang ditulis.',cat_classical:'Bahasa klasik',enc_none:'Tidak ada',enc_braille:'Braille',enc_morse:'Kode Morse',enc_spelling:'Alfabet ejaan',encLabel:'Kodekan sebagai',encUnsupported:'Tidak tersedia',encTitleBraille:'Braille ({x})',encTitleMorse:'Kode Morse ({x})',encTitleSpelling:'Alfabet ejaan ({x})',encSep:', ',ueb2:'UEB tingkat 2',morseWabun:'Wabun',morseIntl:'Internasional',spellJa:'Jepang',encSubst:'Dikirim sebagai huruf lain: {x}',encDropped:'Dilewati (tidak ada tandanya): {x}',brailleNote:'Hasil konversi mesin. Sebelum diberikan kepada pembaca braille, mintalah orang yang memahami transkripsi braille untuk memeriksanya.',langRemoveRecent:'Hapus dari terbaru',detect:'Deteksi bahasa',trSource:'Bahasa sumber',trTarget:'Bahasa tujuan',dirFrom:'Dari',dirTo:'Ke',trRun:'Terjemahkan',trSwap:'Tukar bahasa',trSourceDesc:'Bahasa sumber saat Terjemahkan dibuka. “Deteksi bahasa” mengenali bahasa teks.',trTargetDesc:'Bahasa tujuan untuk bahasa sumber yang belum pernah diterjemahkan. Untuk yang lain, Terjemahkan dimulai dengan tujuan terakhir untuk bahasa itu (Inggris → Jepang, Tionghoa → Prancis, …).',gone:'Teks dihapus selama menunggu, jadi hasilnya tidak ditulis.',
 fileGone:'Catatan dihapus selama menunggu, jadi hasilnya tidak ditulis.',ambiguous:'Catatan ditutup dan teks asli tidak ditemukan tepat di satu tempat, jadi hasilnya tidak ditulis.',
 copy:'Salin hasil',copied:'Disalin',empty:'Jawabannya kosong.',unknownAction:'Instruksi dicocokkan dengan aksi yang tidak tersedia.',
 badUrl:'URL ini tidak dapat digunakan: {url}',blockedUrl:'Alamat di komputer ini atau jaringan lokal tidak dibuka: {url}',unreachable:'Halaman tidak merespons: {url}',
@@ -2294,7 +2294,7 @@ noClaude:'Le azioni IA richiedono Claude Code (claude)',authHint:'Accedi eseguen
 failed:'{action}: {reason}',badJson:'Non è stato possibile leggere la risposta di Claude Code.',noStructured:'La risposta non aveva la forma prevista, quindi non è stato scritto nulla.',
 timeout:'Interrotto dopo {s} secondi (limite di tempo).',cancelled:'Annullato.',cancelledAll:'Azioni IA annullate: {n}',nothingRunning:'Nessuna azione IA in corso.',
 queueFull:'Troppe azioni IA in attesa. Riprova quando alcune saranno terminate.',busy:'Su questo testo è già in corso un’azione IA.',
-edited:'Il testo è cambiato durante l’attesa, quindi il risultato è stato aggiunto sotto invece di sostituirlo.',stale:'Il testo è cambiato durante l’attesa. Il risultato sotto si basa sul testo prima della modifica.',cat_un:'Lingue ufficiali dell’ONU',cat_eastAsia:'Asia orientale',cat_southeastAsia:'Sud-est asiatico',cat_southAsia:'Asia meridionale',cat_westCentralAsia:'Asia occidentale e centrale',cat_africa:'Africa',cat_western:'Europa e Americhe',langSearch:'Cerca per nome, nome inglese o codice della lingua',langPinned:'Fissata',langRecent:'Recente',langOther:'Altra (scrivi una lingua)…',langCustomTitle:'Lingua di destinazione',langCustomPlaceholder:'Per esempio: giapponese (Kansai)',langPin:'Fissa',langUnpin:'Rimuovi',instrMove:'per spostarti',instrChoose:'per scegliere',instrPin:'per fissare o rimuovere',resetDefault:'Ripristina predefinito',working:'L’IA sta lavorando… {s} s',waitingTurn:'In attesa del proprio turno…',statusRunning:'Azioni IA: {n} in corso',fmtLinkCard:'Scheda link',linkFormatDesc:'La scheda link mostra titolo, descrizione e immagine della pagina. Una riga a sé diventa una scheda; le parole dentro una frase diventano un link normale.',untranslated:'Il testo è tornato senza traduzione, quindi non è stato scritto nulla.',cat_classical:'Lingue classiche',enc_none:'Nessuna',enc_braille:'Braille',enc_morse:'Codice Morse',enc_spelling:'Alfabeto fonetico',encLabel:'Codifica',encUnsupported:'Non disponibile',instrEnc:'per cambiare la codifica',encTitleBraille:'Braille ({x})',encTitleMorse:'Codice Morse ({x})',encTitleSpelling:'Alfabeto fonetico ({x})',encSep:', ',ueb2:'UEB grado 2',morseWabun:'Wabun',morseIntl:'Internazionale',spellJa:'Giapponese',encSubst:'Sostituite da altre lettere: {x}',encDropped:'Omessi (senza segno): {x}',brailleNote:'Conversione automatica. Prima di consegnarla a chi legge il braille, falla controllare da una persona esperta di trascrizione braille.',langRemoveRecent:'Rimuovi dai recenti',detect:'Rileva lingua',trSource:'Lingua di partenza',trSourceDesc:'Usata dalla prima scelta di Traduci. Per impostazione predefinita la lingua del testo viene rilevata; scegli una lingua per tradurre sempre da essa.',trTarget:'Lingua di destinazione',trTargetDesc:'La lingua in cui traduce la prima scelta di Traduci.',dirFrom:'Da',instrFrom:'per scegliere la lingua di partenza',langSearchFrom:'Cerca la lingua di partenza',gone:'Il testo è stato eliminato durante l’attesa, quindi il risultato non è stato scritto.',
+edited:'Il testo è cambiato durante l’attesa, quindi il risultato è stato aggiunto sotto invece di sostituirlo.',stale:'Il testo è cambiato durante l’attesa. Il risultato sotto si basa sul testo prima della modifica.',cat_un:'Lingue ufficiali dell’ONU',cat_eastAsia:'Asia orientale',cat_southeastAsia:'Sud-est asiatico',cat_southAsia:'Asia meridionale',cat_westCentralAsia:'Asia occidentale e centrale',cat_africa:'Africa',cat_western:'Europa e Americhe',langSearch:'Cerca per nome, nome inglese o codice della lingua',langPinned:'Fissata',langRecent:'Recente',langOther:'Altra (scrivi una lingua)…',langCustomTitle:'Lingua di destinazione',langCustomPlaceholder:'Per esempio: giapponese (Kansai)',langPin:'Fissa',langUnpin:'Rimuovi',instrMove:'per spostarti',instrChoose:'per scegliere',instrPin:'per fissare o rimuovere',resetDefault:'Ripristina predefinito',working:'L’IA sta lavorando… {s} s',waitingTurn:'In attesa del proprio turno…',statusRunning:'Azioni IA: {n} in corso',fmtLinkCard:'Scheda link',linkFormatDesc:'La scheda link mostra titolo, descrizione e immagine della pagina. Una riga a sé diventa una scheda; le parole dentro una frase diventano un link normale.',untranslated:'Il testo è tornato senza traduzione, quindi non è stato scritto nulla.',cat_classical:'Lingue classiche',enc_none:'Nessuna',enc_braille:'Braille',enc_morse:'Codice Morse',enc_spelling:'Alfabeto fonetico',encLabel:'Codifica',encUnsupported:'Non disponibile',encTitleBraille:'Braille ({x})',encTitleMorse:'Codice Morse ({x})',encTitleSpelling:'Alfabeto fonetico ({x})',encSep:', ',ueb2:'UEB grado 2',morseWabun:'Wabun',morseIntl:'Internazionale',spellJa:'Giapponese',encSubst:'Sostituite da altre lettere: {x}',encDropped:'Omessi (senza segno): {x}',brailleNote:'Conversione automatica. Prima di consegnarla a chi legge il braille, falla controllare da una persona esperta di trascrizione braille.',langRemoveRecent:'Rimuovi dai recenti',detect:'Rileva lingua',trSource:'Lingua di partenza',trTarget:'Lingua di destinazione',dirFrom:'Da',dirTo:'A',trRun:'Traduci',trSwap:'Scambia le lingue',trSourceDesc:'La lingua di partenza all’apertura di Traduci. «Rileva lingua» riconosce la lingua del testo.',trTargetDesc:'La lingua di destinazione per una lingua di partenza non ancora tradotta. Per le altre, Traduci parte dall’ultima destinazione usata per quella lingua (inglese → giapponese, cinese → francese, …).',gone:'Il testo è stato eliminato durante l’attesa, quindi il risultato non è stato scritto.',
 fileGone:'La nota è stata eliminata durante l’attesa, quindi il risultato non è stato scritto.',ambiguous:'La nota è stata chiusa e il testo originale non è stato trovato in un solo punto, quindi il risultato non è stato scritto.',
 copy:'Copia risultato',copied:'Copiato',empty:'La risposta era vuota.',unknownAction:'L’istruzione è stata associata a un’azione non disponibile.',
 badUrl:'Questo URL non è utilizzabile: {url}',blockedUrl:'Gli indirizzi di questo computer o della rete locale non vengono aperti: {url}',unreachable:'La pagina non ha risposto: {url}',
@@ -2324,7 +2324,7 @@ noClaude:'AI 작업에는 Claude Code(claude)가 필요합니다',authHint:'터�
 failed:'{action}: {reason}',badJson:'Claude Code의 응답을 읽을 수 없습니다.',noStructured:'응답이 예상한 형식이 아니어서 아무것도 쓰지 않았습니다.',
 timeout:'{s}초 제한 시간을 넘어 중단했습니다.',cancelled:'중단했습니다.',cancelledAll:'AI 작업을 중단했습니다: {n}개',nothingRunning:'실행 중인 AI 작업이 없습니다.',
 queueFull:'대기 중인 AI 작업이 너무 많습니다. 일부가 끝난 뒤 다시 시도하세요.',busy:'이 텍스트에서 이미 AI 작업이 실행 중입니다.',
-edited:'기다리는 동안 텍스트가 바뀌어, 바꾸지 않고 바로 아래에 결과를 추가했습니다.',stale:'기다리는 동안 텍스트가 바뀌었습니다. 아래의 결과는 바뀌기 전 텍스트를 바탕으로 한 것입니다.',cat_un:'유엔 공용어',cat_eastAsia:'동아시아',cat_southeastAsia:'동남아시아',cat_southAsia:'남아시아',cat_westCentralAsia:'서아시아·중앙아시아',cat_africa:'아프리카',cat_western:'유럽·아메리카',langSearch:'이름, 영어 이름, 언어 코드로 검색',langPinned:'고정됨',langRecent:'최근',langOther:'기타(언어 직접 입력)…',langCustomTitle:'번역할 언어',langCustomPlaceholder:'예: 일본어(간사이)',langPin:'고정',langUnpin:'고정 해제',instrMove:'이동',instrChoose:'선택',instrPin:'고정 전환',resetDefault:'기본값으로 되돌리기',working:'AI 처리 중… {s}초',waitingTurn:'차례를 기다리는 중…',statusRunning:'AI 작업: {n}개 처리 중',fmtLinkCard:'링크 카드',linkFormatDesc:'링크 카드에는 페이지의 제목, 설명, 이미지가 표시됩니다. 따로 떨어진 줄은 카드가 되고, 문장 속 단어는 일반 링크가 됩니다.',untranslated:'번역되지 않은 채 돌아와서 아무것도 쓰지 않았습니다.',cat_classical:'고전어',enc_none:'없음',enc_braille:'점자',enc_morse:'모스 부호',enc_spelling:'통화표',encLabel:'부호화',encUnsupported:'지원 안 함',instrEnc:'부호화 전환',encTitleBraille:'점자 ({x})',encTitleMorse:'모스 부호 ({x})',encTitleSpelling:'통화표 ({x})',encSep:', ',ueb2:'UEB 2급',morseWabun:'와분',morseIntl:'국제',spellJa:'일본어',encSubst:'다른 글자로 바꾼 문자: {x}',encDropped:'부호가 없어 뺀 문자: {x}',brailleNote:'기계로 변환한 결과입니다. 점자를 읽는 분께 드리기 전에 점역에 밝은 사람의 확인을 받으시기를 권합니다.',langRemoveRecent:'최근 목록에서 삭제',detect:'언어 감지',trSource:'원본 언어',trSourceDesc:'번역의 첫 번째 선택지에 쓰입니다. 기본값은 원문의 언어를 자동으로 감지하며, 언어를 고르면 항상 그 언어에서 번역합니다.',trTarget:'번역 대상 언어',trTargetDesc:'번역의 첫 번째 선택지가 번역할 언어입니다.',dirFrom:'원본',instrFrom:'원본 언어 선택',langSearchFrom:'원본 언어 검색',gone:'기다리는 동안 텍스트가 삭제되어 결과를 쓰지 않았습니다.',
+edited:'기다리는 동안 텍스트가 바뀌어, 바꾸지 않고 바로 아래에 결과를 추가했습니다.',stale:'기다리는 동안 텍스트가 바뀌었습니다. 아래의 결과는 바뀌기 전 텍스트를 바탕으로 한 것입니다.',cat_un:'유엔 공용어',cat_eastAsia:'동아시아',cat_southeastAsia:'동남아시아',cat_southAsia:'남아시아',cat_westCentralAsia:'서아시아·중앙아시아',cat_africa:'아프리카',cat_western:'유럽·아메리카',langSearch:'이름, 영어 이름, 언어 코드로 검색',langPinned:'고정됨',langRecent:'최근',langOther:'기타(언어 직접 입력)…',langCustomTitle:'번역할 언어',langCustomPlaceholder:'예: 일본어(간사이)',langPin:'고정',langUnpin:'고정 해제',instrMove:'이동',instrChoose:'선택',instrPin:'고정 전환',resetDefault:'기본값으로 되돌리기',working:'AI 처리 중… {s}초',waitingTurn:'차례를 기다리는 중…',statusRunning:'AI 작업: {n}개 처리 중',fmtLinkCard:'링크 카드',linkFormatDesc:'링크 카드에는 페이지의 제목, 설명, 이미지가 표시됩니다. 따로 떨어진 줄은 카드가 되고, 문장 속 단어는 일반 링크가 됩니다.',untranslated:'번역되지 않은 채 돌아와서 아무것도 쓰지 않았습니다.',cat_classical:'고전어',enc_none:'없음',enc_braille:'점자',enc_morse:'모스 부호',enc_spelling:'통화표',encLabel:'부호화',encUnsupported:'지원 안 함',encTitleBraille:'점자 ({x})',encTitleMorse:'모스 부호 ({x})',encTitleSpelling:'통화표 ({x})',encSep:', ',ueb2:'UEB 2급',morseWabun:'와분',morseIntl:'국제',spellJa:'일본어',encSubst:'다른 글자로 바꾼 문자: {x}',encDropped:'부호가 없어 뺀 문자: {x}',brailleNote:'기계로 변환한 결과입니다. 점자를 읽는 분께 드리기 전에 점역에 밝은 사람의 확인을 받으시기를 권합니다.',langRemoveRecent:'최근 목록에서 삭제',detect:'언어 감지',trSource:'원본 언어',trTarget:'번역 대상 언어',dirFrom:'원본',dirTo:'번역',trRun:'번역',trSwap:'언어 바꾸기',trSourceDesc:'번역을 열 때의 원본 언어입니다. “언어 감지”는 원문의 언어를 알아냅니다.',trTargetDesc:'아직 번역한 적 없는 원본 언어의 번역 대상 언어입니다. 번역한 적 있는 언어는 그 언어에 마지막으로 쓴 번역 대상(영어 → 일본어, 중국어 → 프랑스어 등)에서 시작합니다.',gone:'기다리는 동안 텍스트가 삭제되어 결과를 쓰지 않았습니다.',
 fileGone:'기다리는 동안 노트가 삭제되어 결과를 쓰지 않았습니다.',ambiguous:'노트가 닫혔고 원래 텍스트를 한 곳으로 특정할 수 없어 결과를 쓰지 않았습니다.',
 copy:'결과 복사',copied:'복사됨',empty:'응답이 비어 있습니다.',unknownAction:'지시가 사용할 수 없는 작업에 배정되었습니다.',
 badUrl:'이 URL은 사용할 수 없습니다: {url}',blockedUrl:'이 컴퓨터나 로컬 네트워크의 주소는 열지 않습니다: {url}',unreachable:'페이지가 응답하지 않았습니다: {url}',
@@ -2354,7 +2354,7 @@ noClaude:'As ações de IA precisam do Claude Code (claude)',authHint:'Entre exe
 failed:'{action}: {reason}',badJson:'Não foi possível ler a resposta do Claude Code.',noStructured:'A resposta não tinha o formato esperado, então nada foi escrito.',
 timeout:'Interrompido após {s} segundos (limite de tempo).',cancelled:'Cancelado.',cancelledAll:'Ações de IA canceladas: {n}',nothingRunning:'Nenhuma ação de IA em andamento.',
 queueFull:'Há ações de IA demais aguardando. Tente de novo quando algumas terminarem.',busy:'Já há uma ação de IA em andamento neste texto.',
-edited:'O texto mudou durante a espera, então o resultado foi adicionado abaixo em vez de substituí-lo.',stale:'O texto mudou durante a espera. O resultado abaixo foi feito a partir do texto anterior à mudança.',cat_un:'Idiomas oficiais da ONU',cat_eastAsia:'Leste Asiático',cat_southeastAsia:'Sudeste Asiático',cat_southAsia:'Sul da Ásia',cat_westCentralAsia:'Ásia Ocidental e Central',cat_africa:'África',cat_western:'Europa e Américas',langSearch:'Pesquisar por nome, nome em inglês ou código do idioma',langPinned:'Fixado',langRecent:'Recente',langOther:'Outro (digitar um idioma)…',langCustomTitle:'Idioma de destino',langCustomPlaceholder:'Por exemplo: japonês (Kansai)',langPin:'Fixar',langUnpin:'Desafixar',instrMove:'para mover',instrChoose:'para escolher',instrPin:'para fixar ou desafixar',resetDefault:'Restaurar padrão',working:'A IA está trabalhando… {s} s',waitingTurn:'Aguardando a vez…',statusRunning:'Ações de IA: {n} em andamento',fmtLinkCard:'Cartão de link',linkFormatDesc:'O cartão de link mostra o título, a descrição e a imagem da página. Uma linha própria vira um cartão; palavras no meio de uma frase viram um link comum.',untranslated:'O texto voltou sem tradução, então nada foi escrito.',cat_classical:'Línguas clássicas',enc_none:'Nenhuma',enc_braille:'Braille',enc_morse:'Código Morse',enc_spelling:'Alfabeto fonético',encLabel:'Codificar como',encUnsupported:'Indisponível',instrEnc:'para trocar a codificação',encTitleBraille:'Braille ({x})',encTitleMorse:'Código Morse ({x})',encTitleSpelling:'Alfabeto fonético ({x})',encSep:', ',ueb2:'UEB grau 2',morseWabun:'Wabun',morseIntl:'Internacional',spellJa:'Japonês',encSubst:'Enviadas como outras letras: {x}',encDropped:'Omitidos (sem sinal próprio): {x}',brailleNote:'Conversão automática. Antes de entregá-la a quem lê braille, peça a alguém que conheça transcrição braille para revisá-la.',langRemoveRecent:'Remover dos recentes',detect:'Detectar idioma',trSource:'Idioma de origem',trSourceDesc:'Usado na primeira opção de Traduzir. Por padrão, o idioma do texto é detectado; escolha um idioma para traduzir sempre a partir dele.',trTarget:'Idioma de destino',trTargetDesc:'O idioma para o qual a primeira opção de Traduzir traduz.',dirFrom:'De',instrFrom:'para escolher o idioma de origem',langSearchFrom:'Pesquisar o idioma de origem',gone:'O texto foi excluído durante a espera, então o resultado não foi escrito.',
+edited:'O texto mudou durante a espera, então o resultado foi adicionado abaixo em vez de substituí-lo.',stale:'O texto mudou durante a espera. O resultado abaixo foi feito a partir do texto anterior à mudança.',cat_un:'Idiomas oficiais da ONU',cat_eastAsia:'Leste Asiático',cat_southeastAsia:'Sudeste Asiático',cat_southAsia:'Sul da Ásia',cat_westCentralAsia:'Ásia Ocidental e Central',cat_africa:'África',cat_western:'Europa e Américas',langSearch:'Pesquisar por nome, nome em inglês ou código do idioma',langPinned:'Fixado',langRecent:'Recente',langOther:'Outro (digitar um idioma)…',langCustomTitle:'Idioma de destino',langCustomPlaceholder:'Por exemplo: japonês (Kansai)',langPin:'Fixar',langUnpin:'Desafixar',instrMove:'para mover',instrChoose:'para escolher',instrPin:'para fixar ou desafixar',resetDefault:'Restaurar padrão',working:'A IA está trabalhando… {s} s',waitingTurn:'Aguardando a vez…',statusRunning:'Ações de IA: {n} em andamento',fmtLinkCard:'Cartão de link',linkFormatDesc:'O cartão de link mostra o título, a descrição e a imagem da página. Uma linha própria vira um cartão; palavras no meio de uma frase viram um link comum.',untranslated:'O texto voltou sem tradução, então nada foi escrito.',cat_classical:'Línguas clássicas',enc_none:'Nenhuma',enc_braille:'Braille',enc_morse:'Código Morse',enc_spelling:'Alfabeto fonético',encLabel:'Codificar como',encUnsupported:'Indisponível',encTitleBraille:'Braille ({x})',encTitleMorse:'Código Morse ({x})',encTitleSpelling:'Alfabeto fonético ({x})',encSep:', ',ueb2:'UEB grau 2',morseWabun:'Wabun',morseIntl:'Internacional',spellJa:'Japonês',encSubst:'Enviadas como outras letras: {x}',encDropped:'Omitidos (sem sinal próprio): {x}',brailleNote:'Conversão automática. Antes de entregá-la a quem lê braille, peça a alguém que conheça transcrição braille para revisá-la.',langRemoveRecent:'Remover dos recentes',detect:'Detectar idioma',trSource:'Idioma de origem',trTarget:'Idioma de destino',dirFrom:'De',dirTo:'Para',trRun:'Traduzir',trSwap:'Inverter idiomas',trSourceDesc:'O idioma de origem ao abrir Traduzir. “Detectar idioma” reconhece o idioma do texto.',trTargetDesc:'O idioma de destino para um idioma de origem ainda não traduzido. Para os demais, Traduzir começa com o último destino usado para esse idioma (inglês → japonês, chinês → francês, …).',gone:'O texto foi excluído durante a espera, então o resultado não foi escrito.',
 fileGone:'A nota foi excluída durante a espera, então o resultado não foi escrito.',ambiguous:'A nota foi fechada e o texto original não foi encontrado em um único lugar, então o resultado não foi escrito.',
 copy:'Copiar resultado',copied:'Copiado',empty:'A resposta veio vazia.',unknownAction:'A instrução foi associada a uma ação indisponível.',
 badUrl:'Esta URL não pode ser usada: {url}',blockedUrl:'Endereços deste computador ou da rede local não são abertos: {url}',unreachable:'A página não respondeu: {url}',
@@ -2384,7 +2384,7 @@ noClaude:'Yapay zekâ eylemleri için Claude Code (claude) gerekir',authHint:'Te
 failed:'{action}: {reason}',badJson:'Claude Code’un yanıtı okunamadı.',noStructured:'Yanıt beklenen biçimde değildi, bu yüzden hiçbir şey yazılmadı.',
 timeout:'{s} saniye sonra durduruldu (süre sınırı).',cancelled:'İptal edildi.',cancelledAll:'İptal edilen yapay zekâ eylemleri: {n}',nothingRunning:'Çalışan yapay zekâ eylemi yok.',
 queueFull:'Bekleyen yapay zekâ eylemi çok fazla. Bazıları bitince yeniden deneyin.',busy:'Bu metinde zaten bir yapay zekâ eylemi çalışıyor.',
-edited:'Beklerken metin değişti, bu yüzden sonuç metnin yerine değil altına eklendi.',stale:'Beklerken metin değişti. Altındaki sonuç, metnin değişmeden önceki hâline dayanıyor.',cat_un:'BM resmî dilleri',cat_eastAsia:'Doğu Asya',cat_southeastAsia:'Güneydoğu Asya',cat_southAsia:'Güney Asya',cat_westCentralAsia:'Batı ve Orta Asya',cat_africa:'Afrika',cat_western:'Avrupa ve Amerika',langSearch:'Ad, İngilizce ad veya dil koduyla ara',langPinned:'Sabitlendi',langRecent:'Son kullanılan',langOther:'Diğer (dili yazın)…',langCustomTitle:'Hedef dil',langCustomPlaceholder:'Örneğin: Japonca (Kansai)',langPin:'Sabitle',langUnpin:'Sabitlemeyi kaldır',instrMove:'gezinmek için',instrChoose:'seçmek için',instrPin:'sabitlemek veya kaldırmak için',resetDefault:'Varsayılana döndür',working:'Yapay zekâ çalışıyor… {s} sn',waitingTurn:'Sırasını bekliyor…',statusRunning:'Yapay zekâ eylemleri: {n} çalışıyor',fmtLinkCard:'Bağlantı kartı',linkFormatDesc:'Bağlantı kartı sayfanın başlığını, açıklamasını ve görselini gösterir. Tek başına bir satır karta dönüşür; cümle içindeki sözcükler sıradan bir bağlantı olur.',untranslated:'Metin çevrilmeden geri döndü, bu yüzden hiçbir şey yazılmadı.',cat_classical:'Klasik diller',enc_none:'Yok',enc_braille:'Braille',enc_morse:'Mors alfabesi',enc_spelling:'Fonetik alfabe',encLabel:'Kodla',encUnsupported:'Kullanılamaz',instrEnc:'kodlamayı değiştirmek için',encTitleBraille:'Braille ({x})',encTitleMorse:'Mors alfabesi ({x})',encTitleSpelling:'Fonetik alfabe ({x})',encSep:', ',ueb2:'UEB 2. derece',morseWabun:'Wabun',morseIntl:'Uluslararası',spellJa:'Japonca',encSubst:'Başka harflerle gönderildi: {x}',encDropped:'Atlandı (işareti yok): {x}',brailleNote:'Makine ile dönüştürüldü. Braille okuyan birine vermeden önce braille dönüştürmeyi bilen birine kontrol ettirmenizi öneririz.',langRemoveRecent:'Son kullanılanlardan kaldır',detect:'Dili algıla',trSource:'Kaynak dil',trSourceDesc:'Çevir’deki ilk seçenekte kullanılır. Varsayılan olarak metnin dili algılanır; her zaman o dilden çevirmek için bir dil seçin.',trTarget:'Hedef dil',trTargetDesc:'Çevir’deki ilk seçeneğin çevirdiği dil.',dirFrom:'Kaynak',instrFrom:'kaynak dili seçmek için',langSearchFrom:'Kaynak dili ara',gone:'Beklerken metin silindi, bu yüzden sonuç yazılmadı.',
+edited:'Beklerken metin değişti, bu yüzden sonuç metnin yerine değil altına eklendi.',stale:'Beklerken metin değişti. Altındaki sonuç, metnin değişmeden önceki hâline dayanıyor.',cat_un:'BM resmî dilleri',cat_eastAsia:'Doğu Asya',cat_southeastAsia:'Güneydoğu Asya',cat_southAsia:'Güney Asya',cat_westCentralAsia:'Batı ve Orta Asya',cat_africa:'Afrika',cat_western:'Avrupa ve Amerika',langSearch:'Ad, İngilizce ad veya dil koduyla ara',langPinned:'Sabitlendi',langRecent:'Son kullanılan',langOther:'Diğer (dili yazın)…',langCustomTitle:'Hedef dil',langCustomPlaceholder:'Örneğin: Japonca (Kansai)',langPin:'Sabitle',langUnpin:'Sabitlemeyi kaldır',instrMove:'gezinmek için',instrChoose:'seçmek için',instrPin:'sabitlemek veya kaldırmak için',resetDefault:'Varsayılana döndür',working:'Yapay zekâ çalışıyor… {s} sn',waitingTurn:'Sırasını bekliyor…',statusRunning:'Yapay zekâ eylemleri: {n} çalışıyor',fmtLinkCard:'Bağlantı kartı',linkFormatDesc:'Bağlantı kartı sayfanın başlığını, açıklamasını ve görselini gösterir. Tek başına bir satır karta dönüşür; cümle içindeki sözcükler sıradan bir bağlantı olur.',untranslated:'Metin çevrilmeden geri döndü, bu yüzden hiçbir şey yazılmadı.',cat_classical:'Klasik diller',enc_none:'Yok',enc_braille:'Braille',enc_morse:'Mors alfabesi',enc_spelling:'Fonetik alfabe',encLabel:'Kodla',encUnsupported:'Kullanılamaz',encTitleBraille:'Braille ({x})',encTitleMorse:'Mors alfabesi ({x})',encTitleSpelling:'Fonetik alfabe ({x})',encSep:', ',ueb2:'UEB 2. derece',morseWabun:'Wabun',morseIntl:'Uluslararası',spellJa:'Japonca',encSubst:'Başka harflerle gönderildi: {x}',encDropped:'Atlandı (işareti yok): {x}',brailleNote:'Makine ile dönüştürüldü. Braille okuyan birine vermeden önce braille dönüştürmeyi bilen birine kontrol ettirmenizi öneririz.',langRemoveRecent:'Son kullanılanlardan kaldır',detect:'Dili algıla',trSource:'Kaynak dil',trTarget:'Hedef dil',dirFrom:'Kaynak',dirTo:'Hedef',trRun:'Çevir',trSwap:'Dilleri değiştir',trSourceDesc:'Çevir açıldığında kullanılan kaynak dil. “Dili algıla”, metnin dilini tanır.',trTargetDesc:'Henüz çevrilmemiş bir kaynak dil için hedef dil. Diğerlerinde Çevir, o dil için en son kullanılan hedefle başlar (İngilizce → Japonca, Çince → Fransızca, …).',gone:'Beklerken metin silindi, bu yüzden sonuç yazılmadı.',
 fileGone:'Beklerken not silindi, bu yüzden sonuç yazılmadı.',ambiguous:'Not kapatıldı ve özgün metin tek bir yerde bulunamadı, bu yüzden sonuç yazılmadı.',
 copy:'Sonucu kopyala',copied:'Kopyalandı',empty:'Yanıt boştu.',unknownAction:'Talimat, kullanılamayan bir eyleme eşlendi.',
 badUrl:'Bu URL kullanılamaz: {url}',blockedUrl:'Bu bilgisayardaki veya yerel ağdaki adresler açılmaz: {url}',unreachable:'Sayfa yanıt vermedi: {url}',
@@ -2414,7 +2414,7 @@ noClaude:'Для дій ШІ потрібен Claude Code (claude)',authHint:'У
 failed:'{action}: {reason}',badJson:'Не вдалося прочитати відповідь Claude Code.',noStructured:'Відповідь мала неочікувану форму, тому нічого не записано.',
 timeout:'Зупинено через {s} с (обмеження часу).',cancelled:'Скасовано.',cancelledAll:'Скасовано дій ШІ: {n}',nothingRunning:'Жодна дія ШІ не виконується.',
 queueFull:'Забагато дій ШІ в черзі. Спробуйте знову, коли деякі завершаться.',busy:'Для цього тексту вже виконується дія ШІ.',
-edited:'Поки ви чекали, текст змінився, тому результат додано під ним замість заміни.',stale:'Поки ви чекали, текст змінився. Результат під ним створено з тексту до зміни.',cat_un:'Офіційні мови ООН',cat_eastAsia:'Східна Азія',cat_southeastAsia:'Південно-Східна Азія',cat_southAsia:'Південна Азія',cat_westCentralAsia:'Західна та Центральна Азія',cat_africa:'Африка',cat_western:'Європа та Америка',langSearch:'Пошук за назвою, англійською назвою або кодом мови',langPinned:'Закріплено',langRecent:'Нещодавні',langOther:'Інша (ввести мову)…',langCustomTitle:'Мова перекладу',langCustomPlaceholder:'Наприклад: японська (Кансай)',langPin:'Закріпити',langUnpin:'Відкріпити',instrMove:'переміститися',instrChoose:'вибрати',instrPin:'закріпити або відкріпити',resetDefault:'Скинути до типового',working:'ШІ працює… {s} с',waitingTurn:'Очікує своєї черги…',statusRunning:'Дії ШІ: виконується {n}',fmtLinkCard:'Картка посилання',linkFormatDesc:'Картка посилання показує назву, опис і зображення сторінки. Окремий рядок стає карткою, а слова всередині речення — звичайним посиланням.',untranslated:'Текст повернувся неперекладеним, тому нічого не записано.',cat_classical:'Класичні мови',enc_none:'Немає',enc_braille:'Брайль',enc_morse:'Азбука Морзе',enc_spelling:'Фонетичний алфавіт',encLabel:'Кодувати як',encUnsupported:'Недоступно',instrEnc:'змінити кодування',encTitleBraille:'Брайль ({x})',encTitleMorse:'Азбука Морзе ({x})',encTitleSpelling:'Фонетичний алфавіт ({x})',encSep:', ',ueb2:'UEB 2-го ступеня',morseWabun:'Вабун',morseIntl:'Міжнародна',spellJa:'Японська',encSubst:'Передано іншими літерами: {x}',encDropped:'Пропущено (немає знака): {x}',brailleNote:'Перетворено автоматично. Перш ніж передати текст людині, яка читає шрифтом Брайля, попросіть фахівця з брайлівського транскрибування його перевірити.',langRemoveRecent:'Прибрати з нещодавніх',detect:'Визначити мову',trSource:'Мова оригіналу',trSourceDesc:'Використовується першим варіантом у Перекласти. Типово мову тексту визначено автоматично; виберіть мову, щоб завжди перекладати з неї.',trTarget:'Мова перекладу',trTargetDesc:'Мова, якою перекладає перший варіант у Перекласти.',dirFrom:'З мови',instrFrom:'вибрати мову оригіналу',langSearchFrom:'Шукати мову оригіналу',gone:'Поки ви чекали, текст видалено, тому результат не записано.',
+edited:'Поки ви чекали, текст змінився, тому результат додано під ним замість заміни.',stale:'Поки ви чекали, текст змінився. Результат під ним створено з тексту до зміни.',cat_un:'Офіційні мови ООН',cat_eastAsia:'Східна Азія',cat_southeastAsia:'Південно-Східна Азія',cat_southAsia:'Південна Азія',cat_westCentralAsia:'Західна та Центральна Азія',cat_africa:'Африка',cat_western:'Європа та Америка',langSearch:'Пошук за назвою, англійською назвою або кодом мови',langPinned:'Закріплено',langRecent:'Нещодавні',langOther:'Інша (ввести мову)…',langCustomTitle:'Мова перекладу',langCustomPlaceholder:'Наприклад: японська (Кансай)',langPin:'Закріпити',langUnpin:'Відкріпити',instrMove:'переміститися',instrChoose:'вибрати',instrPin:'закріпити або відкріпити',resetDefault:'Скинути до типового',working:'ШІ працює… {s} с',waitingTurn:'Очікує своєї черги…',statusRunning:'Дії ШІ: виконується {n}',fmtLinkCard:'Картка посилання',linkFormatDesc:'Картка посилання показує назву, опис і зображення сторінки. Окремий рядок стає карткою, а слова всередині речення — звичайним посиланням.',untranslated:'Текст повернувся неперекладеним, тому нічого не записано.',cat_classical:'Класичні мови',enc_none:'Немає',enc_braille:'Брайль',enc_morse:'Азбука Морзе',enc_spelling:'Фонетичний алфавіт',encLabel:'Кодувати як',encUnsupported:'Недоступно',encTitleBraille:'Брайль ({x})',encTitleMorse:'Азбука Морзе ({x})',encTitleSpelling:'Фонетичний алфавіт ({x})',encSep:', ',ueb2:'UEB 2-го ступеня',morseWabun:'Вабун',morseIntl:'Міжнародна',spellJa:'Японська',encSubst:'Передано іншими літерами: {x}',encDropped:'Пропущено (немає знака): {x}',brailleNote:'Перетворено автоматично. Перш ніж передати текст людині, яка читає шрифтом Брайля, попросіть фахівця з брайлівського транскрибування його перевірити.',langRemoveRecent:'Прибрати з нещодавніх',detect:'Визначити мову',trSource:'Мова оригіналу',trTarget:'Мова перекладу',dirFrom:'З мови',dirTo:'На мову',trRun:'Перекласти',trSwap:'Поміняти мови місцями',trSourceDesc:'Мова оригіналу, з якою відкривається Перекласти. «Визначити мову» розпізнає мову тексту.',trTargetDesc:'Мова перекладу для мови оригіналу, з якої ще не перекладали. Для інших Перекласти починає з мови, востаннє використаної для неї (англійська → японська, китайська → французька, …).',gone:'Поки ви чекали, текст видалено, тому результат не записано.',
 fileGone:'Поки ви чекали, нотатку видалено, тому результат не записано.',ambiguous:'Нотатку закрито, а початковий текст не знайдено рівно в одному місці, тому результат не записано.',
 copy:'Копіювати результат',copied:'Скопійовано',empty:'Відповідь порожня.',unknownAction:'Інструкцію зіставлено з недоступною дією.',
 badUrl:'Цю URL-адресу не можна використати: {url}',blockedUrl:'Адреси цього комп’ютера чи локальної мережі не відкриваються: {url}',unreachable:'Сторінка не відповіла: {url}',
@@ -2444,7 +2444,7 @@ noClaude:'Thao tác AI cần Claude Code (claude)',authHint:'Hãy đăng nhập 
 failed:'{action}: {reason}',badJson:'Không đọc được câu trả lời của Claude Code.',noStructured:'Câu trả lời không đúng dạng mong đợi nên không ghi gì.',
 timeout:'Đã dừng sau {s} giây (giới hạn thời gian).',cancelled:'Đã hủy.',cancelledAll:'Đã hủy thao tác AI: {n}',nothingRunning:'Không có thao tác AI nào đang chạy.',
 queueFull:'Có quá nhiều thao tác AI đang chờ. Hãy thử lại khi một số đã xong.',busy:'Một thao tác AI đang chạy trên văn bản này.',
-edited:'Văn bản đã thay đổi trong lúc chờ, nên kết quả được thêm bên dưới thay vì thay thế.',stale:'Văn bản đã thay đổi trong lúc chờ. Kết quả bên dưới được tạo từ văn bản trước khi thay đổi.',cat_un:'Ngôn ngữ chính thức của LHQ',cat_eastAsia:'Đông Á',cat_southeastAsia:'Đông Nam Á',cat_southAsia:'Nam Á',cat_westCentralAsia:'Tây Á và Trung Á',cat_africa:'Châu Phi',cat_western:'Châu Âu và châu Mỹ',langSearch:'Tìm theo tên, tên tiếng Anh hoặc mã ngôn ngữ',langPinned:'Đã ghim',langRecent:'Gần đây',langOther:'Khác (nhập ngôn ngữ)…',langCustomTitle:'Ngôn ngữ đích',langCustomPlaceholder:'Ví dụ: tiếng Nhật (Kansai)',langPin:'Ghim',langUnpin:'Bỏ ghim',instrMove:'để di chuyển',instrChoose:'để chọn',instrPin:'để ghim hoặc bỏ ghim',resetDefault:'Đặt lại mặc định',working:'AI đang xử lý… {s} giây',waitingTurn:'Đang chờ đến lượt…',statusRunning:'Thao tác AI: {n} đang chạy',fmtLinkCard:'Thẻ liên kết',linkFormatDesc:'Thẻ liên kết hiển thị tiêu đề, mô tả và hình ảnh của trang. Một dòng riêng sẽ thành thẻ; từ ở giữa câu sẽ thành liên kết thông thường.',untranslated:'Văn bản được trả về mà chưa dịch, nên không ghi gì cả.',cat_classical:'Ngôn ngữ cổ điển',enc_none:'Không',enc_braille:'Chữ nổi',enc_morse:'Mã Morse',enc_spelling:'Bảng chữ cái đánh vần',encLabel:'Mã hóa thành',encUnsupported:'Không hỗ trợ',instrEnc:'để đổi kiểu mã hóa',encTitleBraille:'Chữ nổi ({x})',encTitleMorse:'Mã Morse ({x})',encTitleSpelling:'Bảng chữ cái đánh vần ({x})',encSep:', ',ueb2:'UEB cấp 2',morseWabun:'Wabun',morseIntl:'Quốc tế',spellJa:'Tiếng Nhật',encSubst:'Đã thay bằng chữ khác: {x}',encDropped:'Đã bỏ qua (không có ký hiệu): {x}',brailleNote:'Đây là kết quả chuyển đổi bằng máy. Trước khi đưa cho người đọc chữ nổi, hãy nhờ người am hiểu chuyển ngữ chữ nổi kiểm tra.',langRemoveRecent:'Xóa khỏi gần đây',detect:'Phát hiện ngôn ngữ',trSource:'Ngôn ngữ nguồn',trSourceDesc:'Dùng cho lựa chọn đầu tiên trong Dịch. Mặc định, ngôn ngữ của văn bản được tự động phát hiện; chọn một ngôn ngữ để luôn dịch từ ngôn ngữ đó.',trTarget:'Ngôn ngữ đích',trTargetDesc:'Ngôn ngữ mà lựa chọn đầu tiên trong Dịch dịch sang.',dirFrom:'Từ',instrFrom:'để chọn ngôn ngữ nguồn',langSearchFrom:'Tìm ngôn ngữ nguồn',gone:'Văn bản đã bị xóa trong lúc chờ, nên không ghi kết quả.',
+edited:'Văn bản đã thay đổi trong lúc chờ, nên kết quả được thêm bên dưới thay vì thay thế.',stale:'Văn bản đã thay đổi trong lúc chờ. Kết quả bên dưới được tạo từ văn bản trước khi thay đổi.',cat_un:'Ngôn ngữ chính thức của LHQ',cat_eastAsia:'Đông Á',cat_southeastAsia:'Đông Nam Á',cat_southAsia:'Nam Á',cat_westCentralAsia:'Tây Á và Trung Á',cat_africa:'Châu Phi',cat_western:'Châu Âu và châu Mỹ',langSearch:'Tìm theo tên, tên tiếng Anh hoặc mã ngôn ngữ',langPinned:'Đã ghim',langRecent:'Gần đây',langOther:'Khác (nhập ngôn ngữ)…',langCustomTitle:'Ngôn ngữ đích',langCustomPlaceholder:'Ví dụ: tiếng Nhật (Kansai)',langPin:'Ghim',langUnpin:'Bỏ ghim',instrMove:'để di chuyển',instrChoose:'để chọn',instrPin:'để ghim hoặc bỏ ghim',resetDefault:'Đặt lại mặc định',working:'AI đang xử lý… {s} giây',waitingTurn:'Đang chờ đến lượt…',statusRunning:'Thao tác AI: {n} đang chạy',fmtLinkCard:'Thẻ liên kết',linkFormatDesc:'Thẻ liên kết hiển thị tiêu đề, mô tả và hình ảnh của trang. Một dòng riêng sẽ thành thẻ; từ ở giữa câu sẽ thành liên kết thông thường.',untranslated:'Văn bản được trả về mà chưa dịch, nên không ghi gì cả.',cat_classical:'Ngôn ngữ cổ điển',enc_none:'Không',enc_braille:'Chữ nổi',enc_morse:'Mã Morse',enc_spelling:'Bảng chữ cái đánh vần',encLabel:'Mã hóa thành',encUnsupported:'Không hỗ trợ',encTitleBraille:'Chữ nổi ({x})',encTitleMorse:'Mã Morse ({x})',encTitleSpelling:'Bảng chữ cái đánh vần ({x})',encSep:', ',ueb2:'UEB cấp 2',morseWabun:'Wabun',morseIntl:'Quốc tế',spellJa:'Tiếng Nhật',encSubst:'Đã thay bằng chữ khác: {x}',encDropped:'Đã bỏ qua (không có ký hiệu): {x}',brailleNote:'Đây là kết quả chuyển đổi bằng máy. Trước khi đưa cho người đọc chữ nổi, hãy nhờ người am hiểu chuyển ngữ chữ nổi kiểm tra.',langRemoveRecent:'Xóa khỏi gần đây',detect:'Phát hiện ngôn ngữ',trSource:'Ngôn ngữ nguồn',trTarget:'Ngôn ngữ đích',dirFrom:'Từ',dirTo:'Sang',trRun:'Dịch',trSwap:'Đổi chiều ngôn ngữ',trSourceDesc:'Ngôn ngữ nguồn khi mở Dịch. “Phát hiện ngôn ngữ” sẽ nhận ra ngôn ngữ của văn bản.',trTargetDesc:'Ngôn ngữ đích cho ngôn ngữ nguồn chưa từng được dịch. Với các ngôn ngữ khác, Dịch bắt đầu bằng ngôn ngữ đích dùng lần trước cho ngôn ngữ đó (Anh → Nhật, Trung → Pháp, …).',gone:'Văn bản đã bị xóa trong lúc chờ, nên không ghi kết quả.',
 fileGone:'Ghi chú đã bị xóa trong lúc chờ, nên không ghi kết quả.',ambiguous:'Ghi chú đã đóng và không tìm thấy văn bản gốc ở đúng một chỗ, nên không ghi kết quả.',
 copy:'Sao chép kết quả',copied:'Đã sao chép',empty:'Câu trả lời trống.',unknownAction:'Chỉ dẫn được gán cho một thao tác không khả dụng.',
 badUrl:'Không dùng được URL này: {url}',blockedUrl:'Không mở địa chỉ trên máy này hoặc mạng nội bộ: {url}',unreachable:'Trang không phản hồi: {url}',
@@ -2474,7 +2474,7 @@ noClaude:'AI 操作需要 Claude Code（claude）',authHint:'请在终端运行 
 failed:'{action}：{reason}',badJson:'无法读取 Claude Code 的回答。',noStructured:'回答不是预期的格式，因此没有写入任何内容。',
 timeout:'超过 {s} 秒的时间限制，已中止。',cancelled:'已中止。',cancelledAll:'已中止 AI 操作：{n} 个',nothingRunning:'没有正在执行的 AI 操作。',
 queueFull:'等待中的 AI 操作过多。请在部分完成后重试。',busy:'此文本上已有 AI 操作正在执行。',
-edited:'等待期间文本被修改，因此结果已添加在其下方，而未替换。',stale:'等待期间文本被修改。下方的结果基于修改前的文本。',cat_un:'联合国官方语言',cat_eastAsia:'东亚',cat_southeastAsia:'东南亚',cat_southAsia:'南亚',cat_westCentralAsia:'西亚和中亚',cat_africa:'非洲',cat_western:'欧洲和美洲',langSearch:'按名称、英文名称或语言代码搜索',langPinned:'已置顶',langRecent:'最近',langOther:'其他（手动输入语言）…',langCustomTitle:'目标语言',langCustomPlaceholder:'例如：日语（关西）',langPin:'置顶',langUnpin:'取消置顶',instrMove:'移动',instrChoose:'选择',instrPin:'置顶或取消置顶',resetDefault:'恢复默认',working:'AI 处理中… {s} 秒',waitingTurn:'排队等待中…',statusRunning:'AI 操作：{n} 个处理中',fmtLinkCard:'链接卡片',linkFormatDesc:'链接卡片显示页面的标题、说明和图片。单独一行会变成卡片，句子中的词语则变成普通链接。',untranslated:'文本未经翻译就返回了，因此没有写入任何内容。',cat_classical:'古典语言',enc_none:'无',enc_braille:'盲文',enc_morse:'摩尔斯电码',enc_spelling:'拼读字母表',encLabel:'编码为',encUnsupported:'不支持',instrEnc:'切换编码',encTitleBraille:'盲文（{x}）',encTitleMorse:'摩尔斯电码（{x}）',encTitleSpelling:'拼读字母表（{x}）',encSep:'，',ueb2:'UEB 二级',morseWabun:'和文',morseIntl:'国际',spellJa:'日语',encSubst:'以其他字母代替：{x}',encDropped:'因无对应符号而省略：{x}',brailleNote:'此为机器转换结果。交给盲文读者之前，建议请熟悉盲文转写的人检查。',langRemoveRecent:'从最近中移除',detect:'检测语言',trSource:'源语言',trSourceDesc:'用于“翻译”的第一个选项。默认自动检测原文的语言；选择一种语言后，将始终从该语言翻译。',trTarget:'目标语言',trTargetDesc:'“翻译”的第一个选项译成的语言。',dirFrom:'源语言',instrFrom:'选择源语言',langSearchFrom:'搜索源语言',gone:'等待期间文本被删除，因此未写入结果。',
+edited:'等待期间文本被修改，因此结果已添加在其下方，而未替换。',stale:'等待期间文本被修改。下方的结果基于修改前的文本。',cat_un:'联合国官方语言',cat_eastAsia:'东亚',cat_southeastAsia:'东南亚',cat_southAsia:'南亚',cat_westCentralAsia:'西亚和中亚',cat_africa:'非洲',cat_western:'欧洲和美洲',langSearch:'按名称、英文名称或语言代码搜索',langPinned:'已置顶',langRecent:'最近',langOther:'其他（手动输入语言）…',langCustomTitle:'目标语言',langCustomPlaceholder:'例如：日语（关西）',langPin:'置顶',langUnpin:'取消置顶',instrMove:'移动',instrChoose:'选择',instrPin:'置顶或取消置顶',resetDefault:'恢复默认',working:'AI 处理中… {s} 秒',waitingTurn:'排队等待中…',statusRunning:'AI 操作：{n} 个处理中',fmtLinkCard:'链接卡片',linkFormatDesc:'链接卡片显示页面的标题、说明和图片。单独一行会变成卡片，句子中的词语则变成普通链接。',untranslated:'文本未经翻译就返回了，因此没有写入任何内容。',cat_classical:'古典语言',enc_none:'无',enc_braille:'盲文',enc_morse:'摩尔斯电码',enc_spelling:'拼读字母表',encLabel:'编码为',encUnsupported:'不支持',encTitleBraille:'盲文（{x}）',encTitleMorse:'摩尔斯电码（{x}）',encTitleSpelling:'拼读字母表（{x}）',encSep:'，',ueb2:'UEB 二级',morseWabun:'和文',morseIntl:'国际',spellJa:'日语',encSubst:'以其他字母代替：{x}',encDropped:'因无对应符号而省略：{x}',brailleNote:'此为机器转换结果。交给盲文读者之前，建议请熟悉盲文转写的人检查。',langRemoveRecent:'从最近中移除',detect:'检测语言',trSource:'源语言',trTarget:'目标语言',dirFrom:'源语言',dirTo:'目标语言',trRun:'翻译',trSwap:'交换语言',trSourceDesc:'打开“翻译”时的源语言。“检测语言”会识别原文的语言。',trTargetDesc:'尚未翻译过的源语言所用的目标语言。翻译过的语言会从上次为该语言使用的目标语言开始（英语 → 日语、中文 → 法语等）。',gone:'等待期间文本被删除，因此未写入结果。',
 fileGone:'等待期间笔记被删除，因此未写入结果。',ambiguous:'笔记已关闭，且无法在唯一位置找到原文，因此未写入结果。',
 copy:'复制结果',copied:'已复制',empty:'回答为空。',unknownAction:'指令被分配到了不可用的操作。',
 badUrl:'无法使用此 URL：{url}',blockedUrl:'不会打开本机或局域网内的地址：{url}',unreachable:'页面没有响应：{url}',
@@ -2504,7 +2504,7 @@ noClaude:'AI 動作需要 Claude Code（claude）',authHint:'請在終端機執�
 failed:'{action}：{reason}',badJson:'無法讀取 Claude Code 的回答。',noStructured:'回答不是預期的格式，因此沒有寫入任何內容。',
 timeout:'超過 {s} 秒的時間限制，已中止。',cancelled:'已中止。',cancelledAll:'已中止 AI 動作：{n} 個',nothingRunning:'沒有正在執行的 AI 動作。',
 queueFull:'等待中的 AI 動作過多。請在部分完成後再試。',busy:'此段文字已有 AI 動作正在執行。',
-edited:'等待期間文字被修改，因此結果已加在其下方，而未取代。',stale:'等待期間文字被修改。下方的結果是根據修改前的文字產生的。',cat_un:'聯合國官方語言',cat_eastAsia:'東亞',cat_southeastAsia:'東南亞',cat_southAsia:'南亞',cat_westCentralAsia:'西亞與中亞',cat_africa:'非洲',cat_western:'歐洲與美洲',langSearch:'依名稱、英文名稱或語言代碼搜尋',langPinned:'已釘選',langRecent:'最近',langOther:'其他（自行輸入語言）…',langCustomTitle:'目標語言',langCustomPlaceholder:'例如：日文（關西）',langPin:'釘選',langUnpin:'取消釘選',instrMove:'移動',instrChoose:'選擇',instrPin:'釘選或取消釘選',resetDefault:'還原為預設',working:'AI 處理中… {s} 秒',waitingTurn:'排隊等待中…',statusRunning:'AI 動作：{n} 個處理中',fmtLinkCard:'連結卡片',linkFormatDesc:'連結卡片會顯示頁面的標題、說明和圖片。單獨一行會變成卡片，句子中的詞語則變成一般連結。',untranslated:'文字未經翻譯就傳回，因此沒有寫入任何內容。',cat_classical:'古典語言',enc_none:'無',enc_braille:'點字',enc_morse:'摩斯電碼',enc_spelling:'拼讀字母表',encLabel:'編碼為',encUnsupported:'不支援',instrEnc:'切換編碼',encTitleBraille:'點字（{x}）',encTitleMorse:'摩斯電碼（{x}）',encTitleSpelling:'拼讀字母表（{x}）',encSep:'，',ueb2:'UEB 二級',morseWabun:'和文',morseIntl:'國際',spellJa:'日文',encSubst:'以其他字母代替：{x}',encDropped:'因無對應符號而省略：{x}',brailleNote:'此為機器轉換結果。交給點字讀者之前，建議請熟悉點字轉譯的人檢查。',langRemoveRecent:'從最近中移除',detect:'偵測語言',trSource:'來源語言',trSourceDesc:'用於「翻譯」的第一個選項。預設會自動偵測原文的語言；選擇一種語言後，將一律從該語言翻譯。',trTarget:'目標語言',trTargetDesc:'「翻譯」的第一個選項譯成的語言。',dirFrom:'來源語言',instrFrom:'選擇來源語言',langSearchFrom:'搜尋來源語言',gone:'等待期間文字被刪除，因此未寫入結果。',
+edited:'等待期間文字被修改，因此結果已加在其下方，而未取代。',stale:'等待期間文字被修改。下方的結果是根據修改前的文字產生的。',cat_un:'聯合國官方語言',cat_eastAsia:'東亞',cat_southeastAsia:'東南亞',cat_southAsia:'南亞',cat_westCentralAsia:'西亞與中亞',cat_africa:'非洲',cat_western:'歐洲與美洲',langSearch:'依名稱、英文名稱或語言代碼搜尋',langPinned:'已釘選',langRecent:'最近',langOther:'其他（自行輸入語言）…',langCustomTitle:'目標語言',langCustomPlaceholder:'例如：日文（關西）',langPin:'釘選',langUnpin:'取消釘選',instrMove:'移動',instrChoose:'選擇',instrPin:'釘選或取消釘選',resetDefault:'還原為預設',working:'AI 處理中… {s} 秒',waitingTurn:'排隊等待中…',statusRunning:'AI 動作：{n} 個處理中',fmtLinkCard:'連結卡片',linkFormatDesc:'連結卡片會顯示頁面的標題、說明和圖片。單獨一行會變成卡片，句子中的詞語則變成一般連結。',untranslated:'文字未經翻譯就傳回，因此沒有寫入任何內容。',cat_classical:'古典語言',enc_none:'無',enc_braille:'點字',enc_morse:'摩斯電碼',enc_spelling:'拼讀字母表',encLabel:'編碼為',encUnsupported:'不支援',encTitleBraille:'點字（{x}）',encTitleMorse:'摩斯電碼（{x}）',encTitleSpelling:'拼讀字母表（{x}）',encSep:'，',ueb2:'UEB 二級',morseWabun:'和文',morseIntl:'國際',spellJa:'日文',encSubst:'以其他字母代替：{x}',encDropped:'因無對應符號而省略：{x}',brailleNote:'此為機器轉換結果。交給點字讀者之前，建議請熟悉點字轉譯的人檢查。',langRemoveRecent:'從最近中移除',detect:'偵測語言',trSource:'來源語言',trTarget:'目標語言',dirFrom:'來源語言',dirTo:'目標語言',trRun:'翻譯',trSwap:'交換語言',trSourceDesc:'開啟「翻譯」時的來源語言。「偵測語言」會辨識原文的語言。',trTargetDesc:'尚未翻譯過的來源語言所用的目標語言。翻譯過的語言會從上次為該語言使用的目標語言開始（英文 → 日文、中文 → 法文等）。',gone:'等待期間文字被刪除，因此未寫入結果。',
 fileGone:'等待期間筆記被刪除，因此未寫入結果。',ambiguous:'筆記已關閉，且無法在唯一位置找到原文，因此未寫入結果。',
 copy:'複製結果',copied:'已複製',empty:'回答為空。',unknownAction:'指令被分配到無法使用的動作。',
 badUrl:'無法使用此 URL：{url}',blockedUrl:'不會開啟本機或區域網路內的位址：{url}',unreachable:'頁面沒有回應：{url}',
@@ -2707,7 +2707,38 @@ function aiUiLang(p){const id={en:'en-US',ko:'ko-KR',de:'de-DE',es:'es-ES',zh:'z
 // target is the language set for it (Obsidian's language by default).
 const aiAutoSource=p=>aiLangOk(p.s.ai.autoSource)?p.s.ai.autoSource:'';
 const aiAutoTarget=p=>aiLangOk(p.s.ai.autoTarget)?p.s.ai.autoTarget:aiUiLang(p);
-const aiAutoLabel=p=>{const src=aiAutoSource(p);return (src?aiLangLabel(p,src):aiT(p,'detect'))+' → '+aiLangLabel(p,aiAutoTarget(p));};
+// The target language last used for each source language (English → Japanese, Chinese → French, …), keyed by the
+// language without its region or script, since a detected language has none; a typed language is its own key.
+function aiPairKey(id){
+  id=String(id||'').trim();
+  if(!id)return '';
+  if(id.startsWith(AI_CUSTOM)||id.includes('-x-'))return id;
+  return id.split('-')[0].toLowerCase();
+}
+function aiPairTarget(p,source){
+  const t=p.s.ai.trPairs?.[aiPairKey(source)];
+  return aiLangOk(t)?t:'';
+}
+function aiPairSave(p,source,target){
+  const k=aiPairKey(source);
+  if(!k||!aiLangOk(target))return;
+  const s=p.s.ai;s.trPairs={...(s.trPairs||{}),[k]:target};p.save();
+}
+// The language of a text: kana and hangul are told at once; anything else is asked of the model, quickly.
+async function aiDetectLang(p,text,signal){
+  const t=String(text||'').slice(0,1500);
+  if(/[\u3040-\u30ff]/.test(t))return 'ja';
+  if(/[\uac00-\ud7af]/.test(t))return 'ko';
+  const out=await aiCallCli(p,{model:'haiku',tools:'none',system:'Tell which language the material is written in. Put its BCP 47 language tag in "lang" (for example en, ja, zh-Hant, pt-BR, la), or "" if it cannot be told. '+AI_RULES,stdin:aiMaterial(t),schema:aiSchema({lang:{type:'string'}})},signal);
+  const tag=String(out?.lang||'').trim();
+  try{return tag?Intl.getCanonicalLocales(tag)[0]:'';}catch{return '';}
+}
+// The name of a detected language in Obsidian's language ("English"), or the tag when it has none.
+function aiTagLabel(p,tag){
+  if(AI_LANG_BY_ID.has(tag))return aiLangLabel(p,tag);
+  try{const n=new Intl.DisplayNames([p.locale||p.lang],{type:'language'}).of(tag.split('-')[0]);if(n)return n;}catch{}
+  return tag;
+}
 // Names in the interface language: the table's names in Japanese, the English names in English, and
 // otherwise the runtime's own names; a name it does not know, or one shared by two languages, is given in English.
 const aiLabelCache=new Map();
@@ -2734,7 +2765,10 @@ function aiLangLabel(p,id){
 // The name given to the model: region, script and variety spelled out, so it can be read only one way.
 function aiLangPrompt(id){
   if(typeof id==='string' && id.startsWith(AI_CUSTOM))return 'the language the user named '+JSON.stringify(id.slice(AI_CUSTOM.length).trim());
-  return AI_LANG_BY_ID.get(id)?.promptName||String(id);
+  const l=AI_LANG_BY_ID.get(id);if(l)return l.promptName;
+  // A language without region or script (a remembered source language): its English name and tag.
+  try{const n=new Intl.DisplayNames(['en'],{type:'language'}).of(id);if(n && n!==id)return n+' ('+id+')';}catch{}
+  return String(id);
 }
 function aiLangUse(p,id){
   const s=p.s.ai;s.langRecent=[id,...s.langRecent.filter(x=>x!==id)].slice(0,20);p.save();
@@ -3029,7 +3063,7 @@ function aiEncTitle(p,enc,lang){
   return aiT(p,'encTitleSpelling',{x:e==='ja'?aiT(p,'spellJa'):'ICAO'});
 }
 // The translate action's option: a language id (or "auto"), or {lang, enc} when the result is to be encoded.
-const aiTrOpt=o=>o && typeof o==='object'?{lang:o.lang,enc:AI_ENCODINGS.includes(o.enc)?o.enc:'none',from:typeof o.from==='string' && aiLangOk(o.from)?o.from:''}:{lang:o||'auto',enc:'none',from:''};
+const aiTrOpt=o=>o && typeof o==='object'?{lang:o.lang,enc:AI_ENCODINGS.includes(o.enc)?o.enc:'none',from:typeof o.from==='string' && aiLangOk(o.from)?o.from:'',pairs:!!o.pairs}:{lang:o||'auto',enc:'none',from:'',pairs:false};
 async function aiEncodeResult(p,o,text){
   if(!String(text).trim())return aiFail(aiT(p,'empty'));
   const r=await aiEncode(o.enc,o.lang,text);
@@ -3053,11 +3087,22 @@ const AI_ACTIONS=[
   {id:'ai-translate',key:'translate',labelKey:'translate',icon:'languages',category:'text',stage:1,applyMode:'append',tools:'none',model:'haiku',routable:true,outputSchema:AI_TEXT,
     langPicker:true,
     routeHint:'"translate": the instruction asks for a translation. Put the translation in "text" and the target language in "option".',
-    outputSchema:option=>{const o=aiTrOpt(option);return o.enc!=='none' && o.lang==='ja'?aiSchema({text:{type:'string'},reading:{type:'string'}}):AI_TEXT;},
+    outputSchema:option=>{
+      const o=aiTrOpt(option),props={text:{type:'string'}};
+      if(o.enc!=='none' && o.lang==='ja')props.reading={type:'string'};
+      // When the source language is detected, the model also names it, so that its target can be remembered.
+      if(!o.from)props.source={type:'string'};
+      return aiSchema(props);
+    },
     buildPrompt:(input,ctx,option)=>{
       const o=aiTrOpt(option),auto=!o.lang || o.lang==='auto' || !aiLangOk(o.lang);
       const lang=auto?aiAutoTarget(ctx.plugin):o.lang,from=auto?aiAutoSource(ctx.plugin):o.from;
-      const how=(from?'The material is written in '+aiLangPrompt(from)+'. ':'')+'Translate the material into '+aiLangPrompt(lang)+'.';
+      let how=(from?'The material is written in '+aiLangPrompt(from)+'. ':'')+'Translate the material into '+aiLangPrompt(lang)+'.';
+      // Chosen before the language was detected: the target remembered for the detected language applies.
+      if(!from && o.pairs && o.enc==='none'){
+        const rules=Object.entries(ctx.plugin.s.ai.trPairs||{}).filter(([,t])=>aiLangOk(t)).map(([k,t])=>'If the material is written in '+aiLangPrompt(k)+', translate it into '+aiLangPrompt(t)+'.');
+        if(rules.length)how=rules.join(' ')+' Otherwise translate the material into '+aiLangPrompt(lang)+'.';
+      }
       let more='';
       if(o.enc!=='none'){
         more=' If the material is already written in the target language, put it in "text" as it is.';
@@ -3065,12 +3110,18 @@ const AI_ACTIONS=[
           ?' Also put in "reading" the whole translation in katakana as Japanese braille writes it: as pronounced (the particles は and へ as ワ and エ, を as ヲ, and the long vowels of the う and お rows with ー, as in オトーサン and コーコー), numbers in Arabic digits, words in Latin letters left in Latin letters, the punctuation 。、？！「」 kept, and a space between 文節 following the word-division rules of 日本点字表記法: particles and auxiliary verbs stay joined to the word before them, as in キョーワ イー テンキデス。 and ワタシワ ガッコーエ イキマス。'
           :' Also put in "reading" the whole translation in katakana in standard kana spelling (the particles は, へ and を as ハ, ヘ and ヲ, long vowels spelled with kana, and ー only where the word itself is written with ー), numbers in Arabic digits, words in Latin letters as their katakana reading, 、 and 。 kept, and a space between 文節, with particles and auxiliary verbs joined to the word before them, as in キヨウハ イイ テンキデス。';
       }
-      return {system:how+' Follow the region, script, spelling and written standard named in the target language exactly. Keep the Markdown formatting, line breaks, links and code as they are. Put only the translation in "text".'+more+' '+AI_RULES,stdin:aiMaterial(input)};
+      return {system:how+' Follow the region, script, spelling and written standard named in the target language exactly. Keep the Markdown formatting, line breaks, links and code as they are. Put only the translation in "text".'+(from?'':' Put the BCP 47 tag of the language the material is written in (for example en, zh-Hant) in "source".')+more+' '+AI_RULES,stdin:aiMaterial(input)};
     },
     fromRoute:r=>({text:r.text}),
     finalize:async(out,ctx)=>{
       let text=out.text;
       const o=aiTrOpt(ctx.option);
+      // The pair of languages is remembered: the target for this source language next time.
+      if(!ctx.routed){
+        const src=o.from||String(out.source||'').trim();
+        const used=o.pairs && !o.from?aiPairTarget(ctx.plugin,src)||o.lang:o.lang;
+        aiPairSave(ctx.plugin,src,used);
+      }
       if(o.enc!=='none' && !ctx.routed)return aiEncodeResult(ctx.plugin,o,o.lang==='ja'?out.reading||'':text);
       // The material came back as it was (Japanese read as Chinese because both use kanji, for example): asked once
       // more, with a stronger model unless the user chose one. If it comes back unchanged again, nothing is written.
@@ -3580,12 +3631,7 @@ function aiStart(p,a,editor,info,target){
     tg={...tg,tracker:t};
   }
   if(a.askPrompt){new AIPromptModal(p,text=>aiRun(p,a,editor,info,tg,text)).open();return;}
-  if(a.langPicker){new AILangModal(p,{auto:true,encoding:true,source:true,onChoose:(id,enc,from)=>{
-    enc=enc && enc!=='none'?enc:'none';from=from||'';
-    const lang=id==='auto'?aiAutoTarget(p):id;
-    const opt=enc!=='none'||from||id==='auto'?{lang,enc,from}:id;
-    aiRun(p,a,editor,info,tg,opt);
-  }}).open();return;}
+  if(a.langPicker){new AITranslateModal(p,tg.text,opt=>aiRun(p,a,editor,info,tg,opt)).open();return;}
   if(a.options){new AIOptionModal(p,a.options(p),aiT(p,a.optionTitle),o=>aiRun(p,a,editor,info,tg,o.id)).open();return;}
   aiRun(p,a,editor,info,tg);
 }
@@ -3693,159 +3739,227 @@ function aiHighlight(el,text,q){
 // Target language: automatic pair, pinned, recent (5 at most), every language in the table's order, then one typed in.
 // With encoding, a row of buttons under the search field chooses braille, Morse code or a spelling alphabet (Tab
 // steps through them); languages that cannot be encoded that way are shown dimmed and cannot be chosen.
+// ---- Language lists ----
+// The items of a language list: pinned, recent, then every language by group (with "Detect language" first in a
+// list of source languages); a search shows the matches. The same items fill the picker in the settings and the
+// drop-down lists of the Translate window.
+function aiLangItems(p,query,detect){
+  const s=p.s.ai,q=query.trim();
+  const item=(id,section)=>({type:id.startsWith(AI_CUSTOM)?'custom':'lang',id,section,lang:AI_LANG_BY_ID.get(id)||null});
+  const pinned=s.langPinned.filter(aiLangOk),recent=s.langRecent.filter(id=>aiLangOk(id) && !pinned.includes(id)).slice(0,5);
+  let out;
+  if(!q){
+    out=[];
+    if(detect)out.push({type:'detect',id:'',section:'detect',text:aiT(p,'detect')});
+    out.push(...pinned.map(id=>item(id,'pinned')),...recent.map(id=>item(id,'recent')),...AI_LANGUAGES.map(l=>item(l.id,'all')),{type:'other',section:'other',query:''});
+  }else{
+    const f=aiFold(q),typed=[...new Set([...pinned,...s.langRecent])].filter(id=>id.startsWith(AI_CUSTOM) && aiFold(id.slice(AI_CUSTOM.length)).includes(f));
+    out=[...typed.map(id=>item(id,'recent')),...aiLangSearch(p,q).map(l=>item(l.id,'all')),{type:'other',section:'other',query:q}];
+  }
+  out.forEach((it,i)=>{it.first=i>0 && out[i-1].section!==it.section;});
+  // In the full list, a thin line also separates one group of languages from the next.
+  if(!q)out.forEach((it,i)=>{const prev=out[i-1];it.group=!it.first && it.section==='all' && prev?.section==='all' && prev.lang?.category!==it.lang?.category;});
+  return out;
+}
+// Not choosable as the target with this encoding: typed languages and languages without that encoding.
+const aiLangOff=(enc,it)=>enc!=='none' && (it.type!=='lang' || !it.lang?.[enc]);
+// One row. host gives p, the search text (query), off(item), the chosen id (current), togglePin and removeRecent.
+function aiLangRender(host,it,el){
+  const p=host.p,q=aiFold(host.query());
+  el.addClass('cnc-lang-item');
+  if(it.first)el.addClass('cnc-lang-first');
+  if(it.group)el.addClass('cnc-lang-group');
+  const off=host.off(it);
+  if(off){el.addClass('cnc-lang-off');el.setAttr('aria-disabled','true');}
+  const name=el.createSpan({cls:'cnc-lang-name'});
+  const meta=()=>el.querySelector('.cnc-lang-meta')||el.createSpan({cls:'cnc-lang-meta'});
+  const current=()=>{if(it.type!=='other' && host.current===it.id){el.addClass('is-current');const m=meta();m.prepend(createSpan({cls:'cnc-lang-check',text:'✓'}));}};
+  const offTag=()=>{if(off)meta().prepend(createSpan({cls:'cnc-lang-tag cnc-lang-na',text:aiT(p,'encUnsupported')}));};
+  if(it.type==='detect'){name.setText(it.text);current();return;}
+  if(it.type==='other'){name.setText(aiT(p,'langOther'));offTag();return;}
+  const l=it.lang;
+  if(l?.major)name.addClass('cnc-lang-major');
+  aiHighlight(name,aiLangLabel(p,it.id),q);
+  if(l){
+    const sub=el.createSpan({cls:'cnc-lang-sub'});
+    if(p.lang!=='en'){aiHighlight(sub,l.en,q);sub.appendText(' · ');}
+    aiHighlight(sub,l.id,q);
+  }
+  const m=meta();
+  if(off)m.createSpan({cls:'cnc-lang-tag cnc-lang-na',text:aiT(p,'encUnsupported')});
+  if(it.section==='recent')m.createSpan({cls:'cnc-lang-tag',text:aiT(p,'langRecent')});
+  if(l)m.createSpan({cls:'cnc-lang-cat',text:aiT(p,'cat_'+l.category)});
+  const pinned=p.s.ai.langPinned.includes(it.id);
+  const b=m.createEl('button',{cls:'cnc-lang-pin clickable-icon'+(pinned?' is-pinned':''),attr:{type:'button','aria-label':aiT(p,pinned?'langUnpin':'langPin')}});
+  setIcon(b,'pin');
+  b.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();});
+  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();host.togglePin(it.id);});
+  if(it.section==='recent'){
+    const x=m.createEl('button',{cls:'cnc-lang-pin cnc-lang-forget clickable-icon',attr:{type:'button','aria-label':aiT(p,'langRemoveRecent')}});
+    setIcon(x,'x');
+    x.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();});
+    x.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();host.removeRecent(it.id);});
+  }
+  current();
+}
+function aiTogglePin(p,id){const s=p.s.ai,i=s.langPinned.indexOf(id);if(i>=0)s.langPinned.splice(i,1);else s.langPinned.push(id);p.save();}
+function aiForget(p,id){const s=p.s.ai;s.langRecent=s.langRecent.filter(x=>x!==id);p.save();}
+// The picker in the settings: a whole window of languages.
 class AILangModal extends SuggestModal{
-  constructor(p,{auto,record=true,encoding=false,source=false,onChoose}){
-    super(p.app);Object.assign(this,{p,auto,record,onChoose,enc:'none',from:source?aiAutoSource(p):'',side:'to'});
+  constructor(p,{detect=false,current,onChoose}){
+    super(p.app);Object.assign(this,{p,detect,current,onChoose});
     this.limit=1000;this.modalEl.addClass('cnc-lang-modal');
     this.setPlaceholder(aiT(p,'langSearch'));
     const mac=process.platform==='darwin';
-    const ins=[{command:'↑↓',purpose:aiT(p,'instrMove')},{command:'↵',purpose:aiT(p,'instrChoose')},{command:(mac?'⌘':'Ctrl+')+'P',purpose:aiT(p,'instrPin')},{command:mac?'⌘⌫':'Ctrl+Backspace',purpose:aiT(p,'langRemoveRecent')}];
-    // The source language: detected unless one is chosen; the button (or ⌘L) turns the list into a list of source languages.
-    if(source){
-      ins.push({command:(mac?'⌘':'Ctrl+')+'L',purpose:aiT(p,'instrFrom')});
-      const bar=createDiv({cls:'cnc-enc-bar cnc-src-bar'});
-      bar.createSpan({cls:'cnc-enc-label',text:aiT(p,'dirFrom')});
-      this.srcBtn=bar.createEl('button',{cls:'cnc-src-btn',attr:{type:'button','aria-pressed':'false'}});
-      this.srcBtn.addEventListener('mousedown',ev=>ev.preventDefault());
-      this.srcBtn.addEventListener('click',ev=>{ev.preventDefault();this.setSide(this.side==='from'?'to':'from');});
-      (this.inputEl.closest('.prompt-input-container')||this.inputEl).insertAdjacentElement('afterend',bar);
-      this.paintFrom();
-      this.scope.register(['Mod'],'l',e=>{e.preventDefault();this.setSide(this.side==='from'?'to':'from');return false;});
-    }
-    if(encoding){
-      ins.push({command:'Tab',purpose:aiT(p,'instrEnc')});
-      const bar=createDiv({cls:'cnc-enc-bar'});
-      const label=bar.createSpan({cls:'cnc-enc-label',text:aiT(p,'encLabel'),attr:{id:'cnc-enc-label'}});
-      const group=bar.createDiv({cls:'cnc-enc-group',attr:{role:'radiogroup','aria-labelledby':label.id}});
-      this.encButtons=AI_ENCODINGS.map(e=>{
-        const b=group.createEl('button',{cls:'cnc-enc-btn',text:aiT(p,'enc_'+e),attr:{type:'button',role:'radio',tabindex:'-1','data-enc':e}});
-        b.addEventListener('mousedown',ev=>ev.preventDefault());
-        b.addEventListener('click',ev=>{ev.preventDefault();this.setEnc(e);});
-        return b;
-      });
-      (this.modalEl.querySelector('.cnc-src-bar')||this.inputEl.closest('.prompt-input-container')||this.inputEl).insertAdjacentElement('afterend',bar);
-      this.setEnc('none',true);
-      const step=d=>e=>{e.preventDefault();this.setEnc(AI_ENCODINGS[(AI_ENCODINGS.indexOf(this.enc)+d+AI_ENCODINGS.length)%AI_ENCODINGS.length]);return false;};
-      this.scope.register([],'Tab',step(1));this.scope.register(['Shift'],'Tab',step(-1));
-    }
-    this.setInstructions(ins);
+    this.setInstructions([{command:'↑↓',purpose:aiT(p,'instrMove')},{command:'↵',purpose:aiT(p,'instrChoose')},{command:(mac?'⌘':'Ctrl+')+'P',purpose:aiT(p,'instrPin')},{command:mac?'⌘⌫':'Ctrl+Backspace',purpose:aiT(p,'langRemoveRecent')}]);
     // chooser is not in the published API; without it the pin buttons still work.
-    // ⌘⌫ (Ctrl+Backspace) removes the selected recent language; elsewhere the key edits the search text as usual.
-    this.scope.register(['Mod'],'Backspace',e=>{const c=this.chooser,it=c?.values?.[c.selectedItem];if(it?.section!=='recent')return true;e.preventDefault();this.removeRecent(it.id);return false;});
-    this.scope.register(['Mod'],'p',e=>{e.preventDefault();const c=this.chooser,it=c?.values?.[c.selectedItem];if(it && (it.type==='lang'||it.type==='custom'))this.togglePin(it.id);return false;});
+    const sel=()=>{const c=this.chooser;return c?.values?.[c.selectedItem];};
+    this.scope.register(['Mod'],'Backspace',e=>{const it=sel();if(it?.section!=='recent')return true;e.preventDefault();this.removeRecent(it.id);return false;});
+    this.scope.register(['Mod'],'p',e=>{e.preventDefault();const it=sel();if(it && (it.type==='lang'||it.type==='custom'))this.togglePin(it.id);return false;});
   }
-  paintFrom(){
-    if(!this.srcBtn)return;
-    this.srcBtn.setText((this.from?aiLangLabel(this.p,this.from):aiT(this.p,'detect'))+' ▾');
-    const on=this.side==='from';
-    this.srcBtn.toggleClass('is-active',on);this.srcBtn.setAttr('aria-pressed',String(on));
-    this.modalEl.toggleClass('cnc-src-on',on);
-  }
-  setSide(side){
-    this.side=side;
-    this.setPlaceholder(aiT(this.p,side==='from'?'langSearchFrom':'langSearch'));
-    this.paintFrom();
-    this.inputEl.value='';this.inputEl.focus();
-    this.refresh();
-  }
-  setFrom(id){this.from=id;this.setSide('to');}
-  // Escape while choosing the source language goes back to the target languages instead of closing.
-  // onEscapeKey is not in the published API; where it is missing, Escape closes the picker as before.
-  onEscapeKey(evt){if(this.side==='from'){evt?.preventDefault?.();this.setSide('to');return;}super.onEscapeKey?.(evt);}
-  setEnc(e,quiet){
-    this.enc=e;
-    for(const b of this.encButtons||[]){const on=b.dataset.enc===e;b.toggleClass('is-active',on);b.setAttr('aria-checked',String(on));}
-    this.modalEl.toggleClass('cnc-enc-on',e!=='none');
-    if(!quiet)this.refresh();
-  }
+  query(){return this.inputEl.value.trim();}
+  off(){return false;}
   refresh(){
     const sel=this.chooser?.selectedItem;
     this.inputEl.dispatchEvent(new Event('input'));
     try{if(sel!=null)this.chooser.setSelectedItem(Math.min(sel,this.chooser.values.length-1),null);}catch{}
   }
-  // Not choosable with the current encoding: the automatic pair, typed languages, and languages without that encoding.
-  // The first choice can be encoded when its target language can.
-  off(it){return this.side!=='from' && this.enc!=='none' && (!['lang','auto'].includes(it.type) || !it.lang?.[this.enc]);}
-  selectSuggestion(it,evt){
-    // Choosing a source language keeps the picker open, back on the target languages.
-    if(this.side==='from'){
-      if(it.type==='detect')this.setFrom('');
-      else if(it.type==='other')new AILangInputModal(this.p,it.query,name=>this.setFrom(AI_CUSTOM+name)).open();
-      else this.setFrom(it.id);
-      return;
-    }
-    if(this.off(it))return;super.selectSuggestion(it,evt);
-  }
-  removeRecent(id){
-    const s=this.p.s.ai;s.langRecent=s.langRecent.filter(x=>x!==id);this.p.save();this.refresh();
-  }
-  togglePin(id){
-    const s=this.p.s.ai,i=s.langPinned.indexOf(id);
-    if(i>=0)s.langPinned.splice(i,1);else s.langPinned.push(id);
-    this.p.save();
-    this.refresh();
-  }
-  getSuggestions(query){
-    const p=this.p,s=p.s.ai,q=query.trim();
-    const item=(id,section)=>({type:id.startsWith(AI_CUSTOM)?'custom':'lang',id,section,lang:AI_LANG_BY_ID.get(id)||null});
-    const pinned=s.langPinned.filter(aiLangOk),recent=s.langRecent.filter(id=>aiLangOk(id) && !pinned.includes(id)).slice(0,5);
-    let out;
-    if(!q){
-      out=[];
-      if(this.side==='from')out.push({type:'detect',id:'',section:'auto',text:aiT(p,'detect')});
-      else if(this.auto)out.push({type:'auto',id:'auto',section:'auto',text:(this.from?aiLangLabel(p,this.from):aiT(p,'detect'))+' → '+aiLangLabel(p,aiAutoTarget(p)),lang:AI_LANG_BY_ID.get(aiAutoTarget(p))||null});
-      out.push(...pinned.map(id=>item(id,'pinned')),...recent.map(id=>item(id,'recent')),...AI_LANGUAGES.map(l=>item(l.id,'all')),{type:'other',section:'other',query:''});
-    }else{
-      const f=aiFold(q),typed=[...new Set([...pinned,...s.langRecent])].filter(id=>id.startsWith(AI_CUSTOM) && aiFold(id.slice(AI_CUSTOM.length)).includes(f));
-      out=[...typed.map(id=>item(id,'recent')),...aiLangSearch(p,q).map(l=>item(l.id,'all')),{type:'other',section:'other',query:q}];
-    }
-    out.forEach((it,i)=>{it.first=i>0 && out[i-1].section!==it.section;});
-    // In the full list, a thin line also separates one group of languages from the next.
-    if(!q)out.forEach((it,i)=>{const prev=out[i-1];it.group=!it.first && it.section==='all' && prev?.section==='all' && prev.lang?.category!==it.lang?.category;});
-    return out;
-  }
-  renderSuggestion(it,el){
-    const p=this.p,q=aiFold(this.inputEl.value.trim());
-    el.addClass('cnc-lang-item');
-    if(it.first)el.addClass('cnc-lang-first');
-    if(it.group)el.addClass('cnc-lang-group');
-    const off=this.off(it);
-    if(off){el.addClass('cnc-lang-off');el.setAttr('aria-disabled','true');}
-    const name=el.createSpan({cls:'cnc-lang-name'});
-    const offTag=()=>{if(off)(el.querySelector('.cnc-lang-meta')||el.createSpan({cls:'cnc-lang-meta'})).prepend(createSpan({cls:'cnc-lang-tag cnc-lang-na',text:aiT(p,'encUnsupported')}));};
-    if(it.type==='auto'||it.type==='detect'){name.setText(it.text);offTag();return;}
-    if(it.type==='other'){name.setText(aiT(p,'langOther'));offTag();return;}
-    const l=it.lang;
-    if(l?.major)name.addClass('cnc-lang-major');
-    aiHighlight(name,aiLangLabel(p,it.id),q);
-    if(l){
-      const sub=el.createSpan({cls:'cnc-lang-sub'});
-      if(p.lang!=='en'){aiHighlight(sub,l.en,q);sub.appendText(' · ');}
-      aiHighlight(sub,l.id,q);
-    }
-    const meta=el.createSpan({cls:'cnc-lang-meta'});
-    if(off)meta.createSpan({cls:'cnc-lang-tag cnc-lang-na',text:aiT(p,'encUnsupported')});
-    if(it.section==='recent')meta.createSpan({cls:'cnc-lang-tag',text:aiT(p,'langRecent')});
-    if(l)meta.createSpan({cls:'cnc-lang-cat',text:aiT(p,'cat_'+l.category)});
-    const pinned=p.s.ai.langPinned.includes(it.id);
-    const b=meta.createEl('button',{cls:'cnc-lang-pin clickable-icon'+(pinned?' is-pinned':''),attr:{type:'button','aria-label':aiT(p,pinned?'langUnpin':'langPin')}});
-    setIcon(b,'pin');
-    b.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();});
-    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();this.togglePin(it.id);});
-    if(it.section==='recent'){
-      const x=meta.createEl('button',{cls:'cnc-lang-pin cnc-lang-forget clickable-icon',attr:{type:'button','aria-label':aiT(p,'langRemoveRecent')}});
-      setIcon(x,'x');
-      x.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();});
-      x.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();this.removeRecent(it.id);});
-    }
-  }
+  removeRecent(id){aiForget(this.p,id);this.refresh();}
+  togglePin(id){aiTogglePin(this.p,id);this.refresh();}
+  getSuggestions(query){return aiLangItems(this.p,query,this.detect);}
+  renderSuggestion(it,el){aiLangRender(this,it,el);}
   onChooseSuggestion(it){
-    if(it.type==='auto'){this.onChoose('auto',this.enc,this.from);return;}
-    if(it.type==='other'){new AILangInputModal(this.p,it.query,name=>this.done(AI_CUSTOM+name)).open();return;}
-    this.done(it.id);
+    if(it.type==='other'){new AILangInputModal(this.p,it.query,name=>this.onChoose(AI_CUSTOM+name)).open();return;}
+    this.onChoose(it.type==='detect'?'':it.id);
   }
-  // Recent languages are recorded without the encoding.
-  done(id){if(this.record)aiLangUse(this.p,id);this.onChoose(id,this.enc,this.from);}
+}
+// A drop-down list of languages under a field of the Translate window; typing in the field searches.
+class AILangSuggest extends AbstractInputSuggest{
+  constructor(host,inputEl,side){
+    super(host.p.app,inputEl);Object.assign(this,{host,p:host.p,side,field:inputEl});
+    this.limit=1000;
+    // suggestions is not in the published API; without it the pin buttons still work.
+    const sel=()=>{const c=this.suggestions;return c?.values?.[c.selectedItem];};
+    this.scope.register(['Mod'],'p',e=>{e.preventDefault();const it=sel();if(it && (it.type==='lang'||it.type==='custom'))this.togglePin(it.id);return false;});
+    this.scope.register(['Mod'],'Backspace',e=>{const it=sel();if(it?.section!=='recent')return true;e.preventDefault();this.removeRecent(it.id);return false;});
+  }
+  get current(){return this.host[this.side];}
+  query(){return this.field.value.trim();}
+  off(it){return this.side==='to' && aiLangOff(this.host.enc,it);}
+  refresh(){this.field.dispatchEvent(new Event('input'));}
+  removeRecent(id){aiForget(this.p,id);this.refresh();}
+  togglePin(id){aiTogglePin(this.p,id);this.refresh();}
+  getSuggestions(query){return aiLangItems(this.p,query,this.side==='from');}
+  renderSuggestion(it,el){aiLangRender(this,it,el);}
+  open(){super.open();(this.suggestEl||this.containerEl)?.addClass?.('cnc-lang-pop');}
+  selectSuggestion(it){
+    if(this.off(it))return;
+    this.close();
+    if(it.type==='other'){new AILangInputModal(this.p,it.query,name=>this.host.set(this.side,AI_CUSTOM+name)).open();return;}
+    this.host.set(this.side,it.type==='detect'?'':it.id);
+  }
+}
+// The Translate window, as in DeepL: the source language (Detect language or a language) ⇄ the target language,
+// each a drop-down list, the encoding, and a button. The target starts as the one last used for the source language
+// (detected in the background), or the target language of the settings.
+class AITranslateModal extends Modal{
+  constructor(p,text,onRun){
+    super(p.app);
+    Object.assign(this,{p,text,onRun,from:aiAutoSource(p),enc:'none',detected:'',detecting:false,chosenTo:false,ctrl:new AbortController()});
+    this.to=this.targetFor(this.from);
+  }
+  targetFor(source){return (source && aiPairTarget(this.p,source))||aiAutoTarget(this.p);}
+  label(side){
+    const v=this[side],p=this.p;
+    if(side==='to'||v)return aiLangLabel(p,v);
+    const d=this.detected?aiTagLabel(p,this.detected):this.detecting?'…':'';
+    return aiT(p,'detect')+(d?' ('+d+')':'');
+  }
+  detect(){
+    if(this.from||this.detected||this.detecting||!String(this.text||'').trim())return;
+    this.detecting=true;this.paint();
+    aiDetectLang(this.p,this.text,this.ctrl.signal).then(tag=>{
+      this.detecting=false;this.detected=tag||'';
+      if(tag && !this.from && !this.chosenTo){const t=aiPairTarget(this.p,tag);if(t)this.to=t;this.check();}
+      this.paint();
+    },()=>{this.detecting=false;this.paint();});
+  }
+  check(){if(this.enc!=='none' && !AI_LANG_BY_ID.get(this.to)?.[this.enc])this.enc='none';}
+  onOpen(){
+    const p=this.p,c=this.contentEl;
+    this.modalEl.addClass('cnc-tr-modal');
+    this.titleEl.setText(aiT(p,'translate').replace(/(…|\.\.\.)$/,''));
+    const row=c.createDiv({cls:'cnc-tr-row'});
+    this.fields={};
+    const field=side=>{
+      const box=row.createDiv({cls:'cnc-tr-side'});
+      const f=box.createEl('input',{cls:'cnc-tr-lang',attr:{type:'text',spellcheck:'false',autocomplete:'off','aria-label':aiT(p,side==='from'?'dirFrom':'dirTo')}});
+      const caret=box.createSpan({cls:'cnc-tr-caret'});setIcon(caret,'chevron-down');
+      new AILangSuggest(this,f,side);
+      // While the list is open the field is a search box, with the chosen language as its placeholder.
+      f.addEventListener('focus',()=>{f.placeholder=this.label(side);f.value='';f.dispatchEvent(new Event('input'));});
+      f.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==f)this.paint();},150));
+      caret.addEventListener('mousedown',e=>{e.preventDefault();f.focus();});
+      this.fields[side]=f;
+    };
+    field('from');
+    this.swapBtn=row.createEl('button',{cls:'cnc-tr-swap clickable-icon',attr:{type:'button','aria-label':aiT(p,'trSwap')}});
+    setIcon(this.swapBtn,'arrow-left-right');
+    this.swapBtn.addEventListener('click',()=>this.swap());
+    field('to');
+    const bar=c.createDiv({cls:'cnc-enc-bar cnc-tr-enc'});
+    const label=bar.createSpan({cls:'cnc-enc-label',text:aiT(p,'encLabel'),attr:{id:'cnc-enc-label'}});
+    const group=bar.createDiv({cls:'cnc-enc-group',attr:{role:'radiogroup','aria-labelledby':label.id}});
+    this.encButtons=AI_ENCODINGS.map(e=>{
+      const b=group.createEl('button',{cls:'cnc-enc-btn',text:aiT(p,'enc_'+e),attr:{type:'button',role:'radio','data-enc':e}});
+      b.addEventListener('click',ev=>{ev.preventDefault();if(!b.disabled){this.enc=e;this.paint();}});
+      return b;
+    });
+    const foot=c.createDiv({cls:'modal-button-container'});
+    this.runBtn=foot.createEl('button',{cls:'mod-cta',text:aiT(p,'trRun')});
+    this.runBtn.addEventListener('click',()=>this.run());
+    // Enter translates, unless a drop-down list is open (it then chooses the highlighted language).
+    this.scope.register([],'Enter',e=>{if(e.isComposing)return true;e.preventDefault();this.run();return false;});
+    this.paint();
+    this.detect();
+    setTimeout(()=>this.runBtn.focus(),0);
+  }
+  set(side,id){
+    this[side]=id;
+    if(side==='to')this.chosenTo=true;
+    // A new source language brings the target last used for it, unless a target has been chosen here.
+    else if(!this.chosenTo)this.to=id?this.targetFor(id):(this.detected && aiPairTarget(this.p,this.detected))||aiAutoTarget(this.p);
+    this.check();
+    this.runBtn?.focus();
+    this.paint();
+    if(side==='from' && !id)this.detect();
+  }
+  swap(){
+    const from=this.from||(AI_LANG_BY_ID.has(this.detected)?this.detected:'');
+    if(!from)return;
+    [this.from,this.to]=[this.to,from];this.chosenTo=true;
+    this.check();this.paint();
+  }
+  paint(){
+    for(const side of ['from','to']){const f=this.fields?.[side];if(!f)continue;f.placeholder=this.label(side);if(f.ownerDocument.activeElement!==f)f.value=this.label(side);}
+    const canSwap=!!(this.from||AI_LANG_BY_ID.has(this.detected));
+    if(this.swapBtn){this.swapBtn.disabled=!canSwap;this.swapBtn.toggleClass('is-disabled',!canSwap);}
+    const lang=AI_LANG_BY_ID.get(this.to);
+    for(const b of this.encButtons||[]){
+      const e=b.dataset.enc,on=e===this.enc;
+      b.disabled=e!=='none' && !lang?.[e];
+      b.toggleClass('is-active',on);b.setAttr('aria-checked',String(on));
+    }
+  }
+  run(){
+    if(this.enc!=='none' && !AI_LANG_BY_ID.get(this.to)?.[this.enc])return;
+    aiLangUse(this.p,this.to);
+    // Not detected yet and no target chosen here: the model applies the remembered pairs itself.
+    const pairs=!this.from && !this.detected && !this.chosenTo;
+    this.close();
+    this.onRun({lang:this.to,enc:this.enc,from:this.from,pairs});
+  }
+  onClose(){this.ctrl.abort();this.contentEl.empty();}
 }
 class AILangInputModal extends Modal{
   constructor(p,value,onDone){super(p.app);Object.assign(this,{p,value,onDone});}
@@ -3884,6 +3998,8 @@ function aiMigrate(S){
   S.langRecent=Array.isArray(S.langRecent)?[...new Set(S.langRecent.filter(ok))]:[];
   // Up to 1.7.7 the first choice switched between a pair of languages; the first of the pair becomes the target.
   if('pairA' in S||'pairB' in S){if(S.autoTarget===undefined)S.autoTarget=S.pairA||'';delete S.pairA;delete S.pairB;}
+  if(!S.trPairs||typeof S.trPairs!=='object'||Array.isArray(S.trPairs))S.trPairs={};
+  for(const [k,v] of Object.entries(S.trPairs))if(!ok(v))delete S.trPairs[k];
   for(const k of ['autoSource','autoTarget']){if(AI_LANG_OLD[S[k]])S[k]=AI_LANG_OLD[S[k]];if(S[k] && !ok(S[k]))S[k]='';}
   // 1.7.0 and 1.7.1 wrote plain Markdown links by default; from 1.7.2 the default is a card.
   if(!(S.v>=2)){if(S.linkFormat==='markdown')S.linkFormat='card';S.v=2;}
@@ -3983,7 +4099,7 @@ function aiSettings(tab,h){
     let btn,reset;
     const row=new Setting(h).setName(T(name)).setDesc(T(desc));
     const paint=()=>{btn.setButtonText(shown());btn.setTooltip(s[k]?'':T(fallback));reset.extraSettingsEl.toggleClass('cnc-hidden',!s[k]);};
-    row.addButton(x=>{btn=x;x.onClick(()=>new AILangModal(p,{auto:false,record:false,onChoose:id=>{s[k]=id;save();paint();}}).open());});
+    row.addButton(x=>{btn=x;x.onClick(()=>new AILangModal(p,{detect:k==='autoSource',current:s[k]||(k==='autoSource'?'':aiAutoTarget(p)),onChoose:id=>{s[k]=id;save();paint();}}).open());});
     row.addExtraButton(x=>{reset=x;x.setIcon('rotate-ccw').setTooltip(T('resetDefault')).onClick(()=>{s[k]='';save();paint();});});
     paint();
   };
@@ -4011,7 +4127,7 @@ function aiSettings(tab,h){
 }
 
 // Pure helpers of the AI actions, for the tests in test/.
-ClaudeNoteCli.aiInternals={aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiAutoLabel,aiFold,aiInline,aiCardMarkdown,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS};
+ClaudeNoteCli.aiInternals={aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiCardMarkdown,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS};
 ClaudeNoteCli.patchTurn=patchTurn;
 module.exports=ClaudeNoteCli;
 

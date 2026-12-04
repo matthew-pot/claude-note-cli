@@ -1,4 +1,4 @@
-# Neurodian 1.7.9
+# Neurodian 1.8.0
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
@@ -13,7 +13,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Neurodian-1.7.9.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/1.7.9), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Neurodian-1.8.0.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/1.8.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Neurodian under **Community plugins**.
 4. Open a Markdown note, click the tab at the bottom, and choose a provider.
 
@@ -49,7 +49,7 @@ Run AI on the selected text (or the line with the cursor) from **AI actions ▸*
 | Run with instruction… | Runs an instruction you type on the selected text | Below |
 | Run selected instruction | Runs an instruction written in the note (for example “turn this paragraph into a table” or “map of Tokyo Station”). Instructions that ask for a translation, summary, proofreading, map, video or link card go through that action | Below (the instruction stays) |
 | Run selected instruction and replace | The same, replacing the instruction with the result. In the editor menu, holding Option (Alt) does the same | Replace |
-| Translate… | Into one of 163 languages (including classical ones such as Literary Chinese, Classical Japanese and Ancient Greek) and regional varieties (for example British English, Traditional Chinese for Hong Kong, Swiss Standard German, Serbian in Cyrillic or Latin script), or a language you type. The first choice, “Detect language”, works out the language of the text and translates it into Obsidian’s language; both languages can be set in the settings, and the source language can also be chosen from the list in the picker with its From button or ⌘L (Ctrl+L). Can also write the translation in braille, Morse code or a spelling alphabet (see below) | Below, as `> [!quote]` |
+| Translate… | Into one of 163 languages (including classical ones such as Literary Chinese, Classical Japanese and Ancient Greek) and regional varieties (for example British English, Traditional Chinese for Hong Kong, Swiss Standard German, Serbian in Cyrillic or Latin script), or a language you type. As in DeepL, the window has two drop-down lists, the source language (“Detect language” by default) ⇄ the target language, each with search and pinned and recent languages. The target last used for each source language is remembered (English → Japanese, Chinese → French, …) and chosen first next time; a language not translated yet starts with the target in the settings. Can also write the translation in braille, Morse code or a spelling alphabet (see below) | Below, as `> [!quote]` |
 | Proofread | Fixes typos and awkward sentences | Replace |
 | Summarize | 3 to 5 bullet points | Below, as `> [!summary]` |
 | Look up meaning | Definition and examples, marked AI-generated | Below, as `> [!info]` |
