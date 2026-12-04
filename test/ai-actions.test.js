@@ -1029,3 +1029,47 @@ test('Answer heading names the model: Claude names, IDs read as names, Codex nam
   const note = ai.patchTurn('', { id: 'i', user: 'You', question: 'Q', provider: 'Claude Code · Opus 5.5', answer: 'A', date: '' });
   assert.match(note, /\*\*Claude Code · Opus 5\.5\*\*\n\nA\n/);
 });
+
+// ---------- Panel and settings strings ----------
+test('Panel and settings strings: every entry in all 14 interface languages', () => {
+  const langs = ['en', 'ja', 'de', 'es', 'fr', 'id', 'it', 'ko', 'pt-BR', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW'];
+  const split = v => Array.isArray(v) ? v : String(v).split('|');
+  const holes = v => (v.match(/\{\w+\}/g) || []).sort().join();
+  // Names and words that read the same in several languages.
+  const same = /^(OpenRouter.*|Terminal|Model|Modell|Modelo|Modello|Auto|Nota|Note|Notes|Connexion|Automatico|Status|Token|API.*|CLI.*|OK|Whisper.*)$/i;
+  for (const [name, table] of Object.entries(ai.i18n)) {
+    assert.deepEqual(Object.keys(table).sort(), [...langs].sort(), name + ': languages');
+    const en = split(table.en);
+    for (const lang of langs) {
+      const v = split(table[lang]);
+      assert.equal(v.length, en.length, name + '.' + lang + ': entries');
+      v.forEach((x, i) => {
+        assert.ok(x.trim(), name + '.' + lang + '[' + i + '] is empty');
+        assert.equal(holes(x), holes(en[i]), name + '.' + lang + '[' + i + ']: placeholders');
+        if (lang !== 'en' && x.length > 3 && !same.test(x)) assert.notEqual(x, en[i], name + '.' + lang + '[' + i + '] is still English');
+      });
+    }
+  }
+});
+
+test('Your name: one line of at most 60 characters, escaped in notes', () => {
+  assert.equal(ai.userName('  Matt \n  Smith '), 'Matt Smith');
+  assert.equal(ai.userName(''), '');
+  assert.equal(ai.userName(undefined), '');
+  assert.equal(ai.userName('あ'.repeat(70)).length, 60);
+  assert.equal(ai.noteText('*Matt* [x]'), '\\*Matt\\* \\[x\\]');
+  assert.equal(ai.noteText('まっと'), 'まっと');
+  const note = ai.patchTurn('', { id: 'i', user: ai.noteText('M_a'), question: 'Q' });
+  assert.match(note, /^-----\n\n\*\*M\\_a\*\*\n\nQ\n/);
+});
+
+test('Look up meaning searches the web by default; saved settings from before 1.9.1 switch once', () => {
+  assert.equal(ai.aiMigrate({ v: 2, defineSearch: false }).defineSearch, true);
+  assert.equal(ai.aiMigrate({}).defineSearch, true);
+  const S = ai.aiMigrate({ v: 2, defineSearch: false });
+  assert.equal(S.v, 3);
+  S.defineSearch = false;
+  assert.equal(ai.aiMigrate(S).defineSearch, false, 'turned off again after the switch: stays off');
+  const a = ai.aiAction('ai-define');
+  assert.equal(a.searchSetting, 'defineSearch');
+});
