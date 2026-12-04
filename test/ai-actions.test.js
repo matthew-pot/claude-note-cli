@@ -411,20 +411,20 @@ const TABLE = ['国連公用語', ['英語（アメリカ）', '英語（イギ�
   '西アジア・中央アジア', ['トルコ語', 'ペルシャ語', 'ウズベク語', 'アゼルバイジャン語', 'クルド語（クルマンジー）', 'カザフ語', 'ウイグル語', 'ヘブライ語', 'タジク語', 'トルクメン語', 'クルド語（ソラニー）', 'キルギス語', 'アルメニア語', 'ジョージア語'],
   'アフリカ', ['スワヒリ語', 'ハウサ語', 'アムハラ語', 'ヨルバ語', 'リンガラ語', 'オロモ語', 'イボ語', 'ズールー語', 'マダガスカル語', 'フラニ語', 'ソマリ語', 'コーサ語', 'アフリカーンス語', 'キニヤルワンダ語', 'バンバラ語', 'チェワ語', 'ルンディ語', 'セソト語', 'ガンダ語', 'ウォロフ語', 'アカン語', 'ショナ語', 'ツワナ語', 'ティグリニャ語', 'ペディ語', 'ギクユ語', 'コンゴ語', 'チルバ語', 'カビール語', 'タシルハイト語', 'ツォンガ語', 'ベンバ語', 'エウェ語', 'ヤオ語（アフリカ）', 'ルオ語', 'スワジ語', 'ヴェンダ語', '南ンデベレ語'],
   '西洋', ['ポルトガル語（ブラジル）', 'ポルトガル語（ヨーロッパ）', 'ドイツ語（標準ドイツ語）', 'ドイツ語（スイス）', 'イタリア語', 'ポーランド語', 'ウクライナ語', 'オランダ語', 'ルーマニア語', 'セルビア語（キリル）', 'セルビア語（ラテン）', 'ギリシャ語', 'ハンガリー語', 'スウェーデン語', 'チェコ語', 'ハイチ・クレオール語', 'カタルーニャ語', 'ケチュア語', 'ブルガリア語', 'グアラニー語', 'アルバニア語', 'ベラルーシ語', 'デンマーク語', 'フィンランド語', 'クロアチア語', 'スロバキア語', 'ノルウェー語', 'シチリア語', 'ロンバルド語', 'リトアニア語', 'ボスニア語', 'ラトビア語', 'アイルランド語', 'エストニア語', 'イディッシュ語', 'ルクセンブルク語', 'マルタ語', 'アイスランド語', 'オック語', 'エスペラント語', 'ロマンシュ語'],
-  '古典語', ['文言文', '日本語（古文）', '日本語（書き下し文）', '韓国語（古典）', 'サンスクリット語（デーヴァナーガリー）', 'サンスクリット語（ラテン）', 'パーリ語', 'ヘブライ語（聖書）', 'ギリシャ語（古典）', 'ラテン語']];
+  '古典語', ['文言文', '日本語（古文）', '日本語（書き下し文）', '韓国語（古典）', 'サンスクリット語（デーヴァナーガリー）', 'サンスクリット語（ラテン）', 'パーリ語', 'ヘブライ語（聖書）', 'ギリシャ語（古典）', 'ラテン語（古典）', 'ラテン語（教会）']];
 const MAJOR = ['英語（アメリカ）', '英語（イギリス）', '英語（カナダ）', '中国語（中国大陸）', 'スペイン語（ラテンアメリカ）', 'アラビア語', 'フランス語', 'ロシア語', '日本語', '韓国語（韓国）', '広東語（粤語）',
   'インドネシア語', 'ベトナム語', 'タガログ語', 'タイ語', 'ジャワ語', 'ヒンディー語', 'ベンガル語', 'ウルドゥー語', 'マラーティー語', 'テルグ語', 'タミル語', '西パンジャーブ語',
   'トルコ語', 'ペルシャ語', 'スワヒリ語', 'ハウサ語', 'ポルトガル語（ブラジル）', 'ドイツ語（標準ドイツ語）', 'イタリア語'];
 const jaP = (s = {}) => ({ lang: 'ja', locale: 'ja', save() {}, s: { ai: { pairA: '', pairB: '', langPinned: [], langRecent: [], ...s } } });
 
-test('Target languages: the 160 languages of the table, in its order and categories', () => {
+test('Target languages: the 161 languages of the table, in its order and categories', () => {
   const L = ai.AI_LANGUAGES;
   const expected = [];
   for (let i = 0; i < TABLE.length; i += 2) for (const label of TABLE[i + 1]) expected.push([TABLE[i], label]);
-  assert.equal(L.length, 160);
+  assert.equal(L.length, 161);
   const cat = Object.fromEntries(ai.AI_LANG_CATEGORIES.map(([id, ja]) => [id, ja]));
   assert.deepEqual(L.map(l => [cat[l.category], l.label]), expected);
-  assert.equal(new Set(L.map(l => l.id)).size, 160);
+  assert.equal(new Set(L.map(l => l.id)).size, 161);
   for (const l of L) { assert.ok(l.en && l.promptName && l.id, l.label); assert.doesNotThrow(() => Intl.getCanonicalLocales(l.dn), l.dn); }
   assert.deepEqual(L.filter(l => l.major).map(l => l.label), MAJOR);
 });
@@ -458,7 +458,7 @@ test('Target languages: search by Japanese name, English name or code', () => {
   assert.equal(ids('ＪＡ')[0], 'ja');
   assert.ok(ids('cantonese').includes('yue'));
   assert.ok(ids('クルド').length === 2);
-  assert.equal(ai.aiLangSearch(p, '').length, 160);
+  assert.equal(ai.aiLangSearch(p, '').length, 161);
   assert.equal(ai.aiFold('せるびあＡ').length, 'せるびあＡ'.length);
 });
 
@@ -466,8 +466,8 @@ test('Target languages: names in every interface language are unique', () => {
   for (const lang of ['en', 'ja', 'de', 'es', 'fr', 'id', 'it', 'ko', 'pt-BR', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW']) {
     const m = ai.aiLangLabels({ lang, locale: lang });
     const names = [...m.values()];
-    assert.equal(names.length, 160, lang);
-    assert.equal(new Set(names.map(n => n.toLowerCase())).size, 160, lang);
+    assert.equal(names.length, 161, lang);
+    assert.equal(new Set(names.map(n => n.toLowerCase())).size, 161, lang);
     for (const l of ai.AI_LANGUAGES) { const n = m.get(l.id); assert.ok(n && (n === l.en || n === l.label || n.toLowerCase() !== l.dn.toLowerCase()), lang + ': ' + n); }
   }
   assert.equal(ai.aiLangLabel(jaP(), 'de-CH'), 'ドイツ語（スイス）');
