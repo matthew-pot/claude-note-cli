@@ -415,7 +415,7 @@ const TABLE = ['国連公用語', ['英語（アメリカ）', '英語（イギ�
 const MAJOR = ['英語（アメリカ）', '英語（イギリス）', '英語（インド）', '英語（パキスタン）', '中国語（中国大陸）', 'スペイン語（ラテンアメリカ）', 'アラビア語', 'フランス語', 'ロシア語', '日本語', '韓国語（韓国）', '広東語（粤語）',
   'インドネシア語', 'ベトナム語', 'タガログ語', 'タイ語', 'ジャワ語', 'ヒンディー語', 'ベンガル語', 'ウルドゥー語', 'マラーティー語', 'テルグ語', 'タミル語', '西パンジャーブ語',
   'トルコ語', 'ペルシャ語', 'スワヒリ語', 'ハウサ語', 'ポルトガル語（ブラジル）', 'ドイツ語（標準ドイツ語）', 'イタリア語'];
-const jaP = (s = {}) => ({ lang: 'ja', locale: 'ja', save() {}, s: { ai: { pairA: '', pairB: '', langPinned: [], langRecent: [], ...s } } });
+const jaP = (s = {}) => ({ lang: 'ja', locale: 'ja', save() {}, s: { ai: { autoSource: '', autoTarget: '', langPinned: [], langRecent: [], ...s } } });
 
 test('Target languages: the 163 languages of the table, in its order and categories', () => {
   const L = ai.AI_LANGUAGES;
@@ -476,12 +476,21 @@ test('Target languages: names in every interface language are unique', () => {
   assert.equal(ai.aiLangLabel(jaP(), 'custom:古典ギリシャ語'), '古典ギリシャ語');
 });
 
-test('Translation pair: defaults, old ids and typed languages', () => {
-  assert.deepEqual(ai.aiPair(jaP()), ['ja', 'en-US']);
-  assert.deepEqual(ai.aiPair({ ...jaP(), lang: 'en' }), ['en-US', 'ja']);
-  assert.deepEqual(ai.aiPair(jaP({ pairA: 'ja', pairB: 'ja' })), ['ja', 'en-US']);
-  assert.deepEqual(ai.aiPair(jaP({ pairB: 'custom:Klingon' })), ['ja', 'custom:Klingon']);
-  assert.deepEqual(ai.aiPair(jaP({ pairA: 'xx' })), ['ja', 'en-US']);
+test('First choice in Translate: source detected unless set, target Obsidian’s language unless set', () => {
+  assert.equal(ai.aiAutoSource(jaP()), '');
+  assert.equal(ai.aiAutoTarget(jaP()), 'ja');
+  assert.equal(ai.aiAutoTarget({ ...jaP(), lang: 'en' }), 'en-US');
+  assert.equal(ai.aiAutoTarget(jaP({ autoTarget: 'fr' })), 'fr');
+  assert.equal(ai.aiAutoTarget(jaP({ autoTarget: 'xx' })), 'ja');
+  assert.equal(ai.aiAutoSource(jaP({ autoSource: 'custom:Klingon' })), 'custom:Klingon');
+  assert.equal(ai.aiAutoLabel(jaP()), '自動検出 → 日本語');
+  assert.equal(ai.aiAutoLabel(jaP({ autoSource: 'en-US', autoTarget: 'fr' })), '英語（アメリカ） → フランス語');
+  const a = ai.aiAction('ai-translate');
+  const sys = o => a.buildPrompt('x', { plugin: jaP({ autoSource: 'de-DE' }) }, o).system;
+  assert.match(sys('auto'), /^The material is written in .*German.*\. Translate the material into Japanese\./);
+  assert.match(sys({ lang: 'fr', enc: 'none', from: '' }), /^Translate the material into French\./);
+  assert.match(sys('ko-KR'), /^Translate the material into /);
+  assert.doesNotMatch(sys('ko-KR'), /material is written in/);
 });
 
 test('Link card: a callout laid out as a card, text escaped', () => {
@@ -602,8 +611,9 @@ test('Encodings: braille through liblouis (English UEB grade 2, German)', async 
 
 test('Translate with an encoding: the translation is encoded, with a heading line', async () => {
   const a = ai.aiAction('ai-translate'), p = jaP();
-  assert.deepEqual(ai.aiTrOpt('fr'), { lang: 'fr', enc: 'none' });
-  assert.deepEqual(ai.aiTrOpt({ lang: 'ja', enc: 'morse' }), { lang: 'ja', enc: 'morse' });
+  assert.deepEqual(ai.aiTrOpt('fr'), { lang: 'fr', enc: 'none', from: '' });
+  assert.deepEqual(ai.aiTrOpt({ lang: 'ja', enc: 'morse' }), { lang: 'ja', enc: 'morse', from: '' });
+  assert.deepEqual(ai.aiTrOpt({ lang: 'ja', enc: 'morse', from: 'xx' }), { lang: 'ja', enc: 'morse', from: '' });
   assert.ok(a.outputSchema({ lang: 'ja', enc: 'braille' }).properties.reading);
   assert.equal(a.outputSchema('ja').properties.reading, undefined);
   assert.match(a.buildPrompt('x', { plugin: p }, { lang: 'ja', enc: 'braille' }).system, /日本点字表記法/);
@@ -629,6 +639,8 @@ test('Language picker: with an encoding, languages without it cannot be chosen',
   assert.equal(off('morse', { type: 'other', section: 'other' }), true);
   assert.equal(off('morse', { type: 'custom', id: 'custom:津軽弁' }), true);
   assert.equal(off('morse', { type: 'auto', id: 'auto' }), true);
+  assert.equal(off('morse', { type: 'auto', id: 'auto', lang: lang('ja').lang }), false);
+  assert.equal(off('braille', { type: 'auto', id: 'auto', lang: lang('la').lang }), true);
   assert.equal(off('none', { type: 'other' }), false);
 });
 
@@ -636,6 +648,9 @@ test('Settings: pins and recent languages of removed entries are dropped without
   const S = ai.aiMigrate({ langPinned: ['braille-ja', 'ja', 'morse-intl', 'ja', 7], langRecent: ['braille-en', 'custom:津軽弁', 'morse-ja', 'fr'], pairA: 'braille-ja', pairB: 'en', v: 2 });
   assert.deepEqual(S.langPinned, ['ja']);
   assert.deepEqual(S.langRecent, ['custom:津軽弁', 'fr']);
-  assert.deepEqual([S.pairA, S.pairB], ['', 'en-US']);
+  assert.equal(S.autoTarget, '');
+  assert.ok(!('pairA' in S) && !('pairB' in S));
+  assert.equal(ai.aiMigrate({ pairA: 'fr', pairB: 'ja' }).autoTarget, 'fr');
+  assert.equal(ai.aiMigrate({ pairA: 'en', autoTarget: 'ko-KR' }).autoTarget, 'ko-KR');
   assert.deepEqual(ai.aiMigrate({}).langPinned, []);
 });
