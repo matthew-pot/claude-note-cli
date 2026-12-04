@@ -6,6 +6,16 @@ Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the Obs
 
 ![A question sent from the panel at the bottom and Claude Code's answer, both written into the note](https://raw.githubusercontent.com/matthew-pot/neurodian/main/assets/neurodian-1-chat-to-note.gif)
 
+**Run with instruction…** — select text, type what to do, and the result appears below it:
+
+![A list of stops turned into a table with suggested times by Run with instruction](https://raw.githubusercontent.com/matthew-pot/neurodian/main/assets/neurodian-2-run-with-instruction.gif)
+
+**Translate, Proofread, Summarize and Look up meaning**, one after another:
+
+![Translate into French, Proofread, Summarize and Look up meaning run in turn on one note](https://raw.githubusercontent.com/matthew-pot/neurodian/main/assets/neurodian-3-ai-actions.gif)
+
+*In these recordings, some waiting time for the AI is sped up.*
+
 For Obsidian desktop 1.11.4 or later. Open and close the panel with the **Terminal** tab at the bottom edge of the window, or with **Neurodian: Terminal** in the command palette.
 
 A Japanese version of this document is in [README.ja.md](README.ja.md).
@@ -45,16 +55,6 @@ The conversation in the panel is kept per note and per provider, and is cleared 
 ## AI actions
 
 Run AI on the selected text (or the line with the cursor) from **AI actions ▸** in the editor menu (right-click) or from the command palette, and write the result into the note. The plugin runs your local Claude Code (`claude`) non-interactively, so your Claude subscription sign-in is used and no API key is needed. AI actions always use `claude`, whichever provider the panel uses.
-
-**Run with instruction…** — select text, type what to do, and the result appears below it:
-
-![A list of stops turned into a table with suggested times by Run with instruction](https://raw.githubusercontent.com/matthew-pot/neurodian/main/assets/neurodian-2-run-with-instruction.gif)
-
-**Translate, Proofread, Summarize and Look up meaning**, one after another:
-
-![Translate into French, Proofread, Summarize and Look up meaning run in turn on one note](https://raw.githubusercontent.com/matthew-pot/neurodian/main/assets/neurodian-3-ai-actions.gif)
-
-*In these recordings, some waiting time for the AI is sped up.*
 
 | Action | What it does | Writes by default |
 | --- | --- | --- |
