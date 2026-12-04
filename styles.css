@@ -304,3 +304,13 @@
 .cnc-lang-pin svg { width: var(--icon-xs, 14px); height: var(--icon-xs, 14px); }
 .cnc-lang-first { box-shadow: inset 0 1px 0 var(--background-modifier-border); }
 .cnc-lang-input { width: 100%; }
+/* Encoding: one of four buttons under the search field; languages it cannot be used with are dimmed. */
+.cnc-enc-bar { display: flex; align-items: center; gap: var(--size-4-2); padding: var(--size-4-2) var(--size-4-3); border-bottom: 1px solid var(--background-modifier-border); }
+.cnc-enc-label { color: var(--text-muted); font-size: var(--font-ui-small); }
+.cnc-enc-group { display: inline-flex; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); overflow: hidden; }
+.cnc-enc-group .cnc-enc-btn { border: 0; border-radius: 0; box-shadow: none; background: transparent; color: var(--text-muted); font-size: var(--font-ui-small); padding: var(--size-2-2) var(--size-4-3); height: auto; }
+.cnc-enc-group .cnc-enc-btn + .cnc-enc-btn { border-left: 1px solid var(--background-modifier-border); }
+.cnc-enc-group .cnc-enc-btn:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.cnc-enc-group .cnc-enc-btn.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
+.cnc-lang-item.cnc-lang-off { opacity: 0.45; cursor: default; }
+.cnc-lang-tag.cnc-lang-na { color: var(--text-muted); }

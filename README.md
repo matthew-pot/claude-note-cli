@@ -49,7 +49,7 @@ Run AI on the selected text (or the line with the cursor) from **AI actions ▸*
 | Run with instruction… | Runs an instruction you type on the selected text | Below |
 | Run selected instruction | Runs an instruction written in the note (for example “turn this paragraph into a table” or “map of Tokyo Station”). Instructions that ask for a translation, summary, proofreading, map, video or link card go through that action | Below (the instruction stays) |
 | Run selected instruction and replace | The same, replacing the instruction with the result. In the editor menu, holding Option (Alt) does the same | Replace |
-| Translate… | Into one of 151 languages and regional varieties (for example British English, Traditional Chinese for Hong Kong, Swiss Standard German, Serbian in Cyrillic or Latin script), or a language you type. “Automatic” switches between Obsidian’s language and English | Below, as `> [!quote]` |
+| Translate… | Into one of 159 languages (including classical ones such as Literary Chinese, Classical Japanese and Ancient Greek) and regional varieties (for example British English, Traditional Chinese for Hong Kong, Swiss Standard German, Serbian in Cyrillic or Latin script), or a language you type. “Automatic” switches between Obsidian’s language and English. Can also write the translation in braille, Morse code or a spelling alphabet (see below) | Below, as `> [!quote]` |
 | Proofread | Fixes typos and awkward sentences | Replace |
 | Summarize | 3 to 5 bullet points | Below, as `> [!summary]` |
 | Look up meaning | Definition and examples, marked AI-generated | Below, as `> [!info]` |
@@ -61,6 +61,10 @@ Run AI on the selected text (or the line with the cursor) from **AI actions ▸*
 
 - Nothing is written into the note while an action runs. The range is highlighted and followed by a spinner and the time so far (“AI is working… 5s”, or “Waiting for its turn…”); the status bar shows how many actions are running. The × next to it cancels that action, and **Cancel AI actions** cancels all of them.
 - The language picker of Translate… lists pinned languages, the last five you used, then all languages by region; search by name, English name or language code (for example “serbian” or “sr”). Pin a language with its pin button or ⌘P (Ctrl+P). The most widely spoken languages are in bold.
+- Above the list, **Encode as** chooses None, Braille, Morse code or Spelling alphabet (Tab steps through them; it is None each time the picker opens). The translation is then written in that code, under a line that names it, such as “Braille (English, UEB grade 2)”, “Morse code (Wabun)” or “Spelling alphabet (ICAO)”. The model only translates (and, for Japanese, writes the reading in kana); the code is applied by the plugin from its tables. Languages that cannot be written in the chosen code are dimmed and marked “Not available”, as are the classical languages and a typed language.
+  - Braille, in Unicode braille: Japanese braille (日本点字), Unified English Braille grade 2, and 63 more languages through the tables of [liblouis](https://github.com/liblouis/liblouis) (uncontracted where there is a choice). Chinese and Cantonese are not offered, because their characters can be read more than one way. Machine braille should be checked by someone who knows braille transcription before it is given to a braille reader.
+  - Morse code, as `.` and `-` with a space between letters and ` / ` between words: Wabun code for Japanese, International Morse code (ITU-R M.1677-1, with the usual signs for letters such as ä and ñ) for languages in the Latin alphabet, and the Russian, Ukrainian, Bulgarian, Greek, Hebrew, Arabic, Persian and Korean codes. A letter without a sign is sent without its accent, and the result says so.
+  - Spelling alphabet, one word per line: the ICAO alphabet (Alfa, Bravo, Charlie…, figures as ICAO pronounces them) for the Latin alphabet, and the Japanese 和文通話表 (朝日のア, いろはのイ…).
 - A link card is a callout (`> [!link-card]`) that Neurodian lays out as a card, so the note stays readable without the plugin. Markdown links and the Link Embed and Auto Card Link formats can be chosen in Settings → AI actions.
 - The result is written as one change, so one undo restores the note. If you edit the text while waiting, the result is added below instead of replacing it; if the text or the note is gone, nothing is written and a notice lets you copy the result.
 - AI actions don’t run inside properties (front matter), and properties are never sent.
@@ -135,4 +139,4 @@ If the microphone doesn't work on a Mac, check Obsidian's permission in System S
 
 ## License
 
-[MIT](LICENSE). See [NOTICE](NOTICE) for trademarks and third-party services.
+[MIT](LICENSE), except liblouis, which main.js contains for braille and which is under the [GNU LGPL 2.1 or later](licenses/LGPL-2.1.txt): see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). See [NOTICE](NOTICE) for trademarks and third-party services.

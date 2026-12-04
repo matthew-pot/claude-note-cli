@@ -407,23 +407,24 @@ test('Quick target check for the command palette agrees with the full one', () =
 const TABLE = ['国連公用語', ['英語（アメリカ）', '英語（イギリス）', '英語（カナダ）', '中国語（中国大陸）', '中国語（台湾）', '中国語（香港）', 'スペイン語（ラテンアメリカ）', 'スペイン語（ヨーロッパ）', 'アラビア語', 'フランス語', 'ロシア語'],
   '東アジア', ['日本語', '韓国語（韓国）', '韓国語（北朝鮮）', '広東語（粤語）', 'チベット語', 'モンゴル語'],
   '東南アジア', ['インドネシア語', 'ベトナム語', 'タガログ語', 'タイ語', 'ジャワ語', 'ビルマ語', 'スンダ語', 'セブアノ語', 'マレー語', 'クメール語', 'イロカノ語', 'ヒリガイノン語', 'ミナンカバウ語', 'ラーオ語', 'ビコール語', 'アチェ語', 'バリ語', 'テトゥン語'],
-  '南アジア', ['ヒンディー語', 'ベンガル語', 'ウルドゥー語', 'マラーティー語', 'テルグ語', 'タミル語', '西パンジャーブ語', 'グジャラート語', 'カンナダ語', '東パンジャーブ語', 'オリヤー語', 'マラヤーラム語', 'マイティリー語', 'シンド語', 'パシュトー語', 'ネパール語', 'シンハラ語', 'アッサム語', 'バローチー語', 'サンターリー語', 'カシミール語', 'コンカニ語', 'サンスクリット語'],
+  '南アジア', ['ヒンディー語', 'ベンガル語', 'ウルドゥー語', 'マラーティー語', 'テルグ語', 'タミル語', '西パンジャーブ語', 'グジャラート語', 'カンナダ語', '東パンジャーブ語', 'オリヤー語', 'マラヤーラム語', 'マイティリー語', 'シンド語', 'パシュトー語', 'ネパール語', 'シンハラ語', 'アッサム語', 'バローチー語', 'サンターリー語', 'カシミール語', 'コンカニ語'],
   '西アジア・中央アジア', ['トルコ語', 'ペルシャ語', 'ウズベク語', 'アゼルバイジャン語', 'クルド語（クルマンジー）', 'カザフ語', 'ウイグル語', 'ヘブライ語', 'タジク語', 'トルクメン語', 'クルド語（ソラニー）', 'キルギス語', 'アルメニア語', 'ジョージア語'],
   'アフリカ', ['スワヒリ語', 'ハウサ語', 'アムハラ語', 'ヨルバ語', 'リンガラ語', 'オロモ語', 'イボ語', 'ズールー語', 'マダガスカル語', 'フラニ語', 'ソマリ語', 'コーサ語', 'アフリカーンス語', 'キニヤルワンダ語', 'バンバラ語', 'チェワ語', 'ルンディ語', 'セソト語', 'ガンダ語', 'ウォロフ語', 'アカン語', 'ショナ語', 'ツワナ語', 'ティグリニャ語', 'ペディ語', 'ギクユ語', 'コンゴ語', 'チルバ語', 'カビール語', 'タシルハイト語', 'ツォンガ語', 'ベンバ語', 'エウェ語', 'ヤオ語（アフリカ）', 'ルオ語', 'スワジ語', 'ヴェンダ語', '南ンデベレ語'],
-  '西洋', ['ポルトガル語（ブラジル）', 'ポルトガル語（ヨーロッパ）', 'ドイツ語（標準ドイツ語）', 'ドイツ語（スイス）', 'イタリア語', 'ポーランド語', 'ウクライナ語', 'オランダ語', 'ルーマニア語', 'セルビア語（キリル）', 'セルビア語（ラテン）', 'ギリシャ語', 'ハンガリー語', 'スウェーデン語', 'チェコ語', 'ハイチ・クレオール語', 'カタルーニャ語', 'ケチュア語', 'ブルガリア語', 'グアラニー語', 'アルバニア語', 'ベラルーシ語', 'デンマーク語', 'フィンランド語', 'クロアチア語', 'スロバキア語', 'ノルウェー語', 'シチリア語', 'ロンバルド語', 'リトアニア語', 'ボスニア語', 'ラトビア語', 'アイルランド語', 'エストニア語', 'イディッシュ語', 'ルクセンブルク語', 'マルタ語', 'アイスランド語', 'オック語', 'エスペラント語', 'ラテン語']];
+  '西洋', ['ポルトガル語（ブラジル）', 'ポルトガル語（ヨーロッパ）', 'ドイツ語（標準ドイツ語）', 'ドイツ語（スイス）', 'イタリア語', 'ポーランド語', 'ウクライナ語', 'オランダ語', 'ルーマニア語', 'セルビア語（キリル）', 'セルビア語（ラテン）', 'ギリシャ語', 'ハンガリー語', 'スウェーデン語', 'チェコ語', 'ハイチ・クレオール語', 'カタルーニャ語', 'ケチュア語', 'ブルガリア語', 'グアラニー語', 'アルバニア語', 'ベラルーシ語', 'デンマーク語', 'フィンランド語', 'クロアチア語', 'スロバキア語', 'ノルウェー語', 'シチリア語', 'ロンバルド語', 'リトアニア語', 'ボスニア語', 'ラトビア語', 'アイルランド語', 'エストニア語', 'イディッシュ語', 'ルクセンブルク語', 'マルタ語', 'アイスランド語', 'オック語', 'エスペラント語'],
+  '古典語', ['文言文', '日本語（古文）', '日本語（書き下し文）', '韓国語（古典）', 'サンスクリット語（デーヴァナーガリー）', 'サンスクリット語（ラテン）', 'パーリ語', 'ヘブライ語（聖書）', 'ギリシャ語（古典）', 'ラテン語']];
 const MAJOR = ['英語（アメリカ）', '英語（イギリス）', '英語（カナダ）', '中国語（中国大陸）', '中国語（台湾）', '中国語（香港）', 'スペイン語（ラテンアメリカ）', 'スペイン語（ヨーロッパ）', 'アラビア語', 'フランス語', 'ロシア語', '日本語', '韓国語（韓国）', '韓国語（北朝鮮）', '広東語（粤語）',
   'インドネシア語', 'ベトナム語', 'タガログ語', 'タイ語', 'ジャワ語', 'ヒンディー語', 'ベンガル語', 'ウルドゥー語', 'マラーティー語', 'テルグ語', 'タミル語', '西パンジャーブ語',
   'トルコ語', 'ペルシャ語', 'スワヒリ語', 'ハウサ語', 'ポルトガル語（ブラジル）', 'ポルトガル語（ヨーロッパ）', 'ドイツ語（標準ドイツ語）', 'ドイツ語（スイス）', 'イタリア語'];
 const jaP = (s = {}) => ({ lang: 'ja', locale: 'ja', save() {}, s: { ai: { pairA: '', pairB: '', langPinned: [], langRecent: [], ...s } } });
 
-test('Target languages: the 151 languages of the table, in its order and categories', () => {
+test('Target languages: the 159 languages of the table, in its order and categories', () => {
   const L = ai.AI_LANGUAGES;
   const expected = [];
   for (let i = 0; i < TABLE.length; i += 2) for (const label of TABLE[i + 1]) expected.push([TABLE[i], label]);
-  assert.equal(L.length, 151);
+  assert.equal(L.length, 159);
   const cat = Object.fromEntries(ai.AI_LANG_CATEGORIES.map(([id, ja]) => [id, ja]));
   assert.deepEqual(L.map(l => [cat[l.category], l.label]), expected);
-  assert.equal(new Set(L.map(l => l.id)).size, 151);
+  assert.equal(new Set(L.map(l => l.id)).size, 159);
   for (const l of L) { assert.ok(l.en && l.promptName && l.id, l.label); assert.doesNotThrow(() => Intl.getCanonicalLocales(l.dn), l.dn); }
   assert.deepEqual(L.filter(l => l.major).map(l => l.label), MAJOR);
 });
@@ -439,6 +440,9 @@ test('Target languages: names given to the model say region, script and variety'
   assert.equal(name('sr-Cyrl'), 'Serbian (Cyrillic script)');
   assert.equal(name('kmr'), 'Kurdish (Kurmanji, Latin script)');
   assert.equal(name('ckb'), 'Kurdish (Sorani, Arabic script)');
+  assert.equal(name('sa-Latn'), 'Sanskrit in IAST romanization');
+  assert.equal(name('grc'), 'Ancient Greek (Attic), in polytonic orthography');
+  assert.equal(name('hbo'), 'Biblical Hebrew, with vowel points (niqqud), without cantillation marks');
   assert.equal(name('custom:津軽弁'), 'the language the user named "津軽弁"');
   const sys = ai.aiAction('ai-translate').buildPrompt('x', { plugin: jaP() }, 'en-GB').system;
   assert.match(sys, /^Translate the material into British English\. Follow the region, script/);
@@ -454,7 +458,7 @@ test('Target languages: search by Japanese name, English name or code', () => {
   assert.equal(ids('ＪＡ')[0], 'ja');
   assert.ok(ids('cantonese').includes('yue'));
   assert.ok(ids('クルド').length === 2);
-  assert.equal(ai.aiLangSearch(p, '').length, 151);
+  assert.equal(ai.aiLangSearch(p, '').length, 159);
   assert.equal(ai.aiFold('せるびあＡ').length, 'せるびあＡ'.length);
 });
 
@@ -462,11 +466,13 @@ test('Target languages: names in every interface language are unique', () => {
   for (const lang of ['en', 'ja', 'de', 'es', 'fr', 'id', 'it', 'ko', 'pt-BR', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW']) {
     const m = ai.aiLangLabels({ lang, locale: lang });
     const names = [...m.values()];
-    assert.equal(names.length, 151, lang);
-    assert.equal(new Set(names.map(n => n.toLowerCase())).size, 151, lang);
+    assert.equal(names.length, 159, lang);
+    assert.equal(new Set(names.map(n => n.toLowerCase())).size, 159, lang);
     for (const l of ai.AI_LANGUAGES) { const n = m.get(l.id); assert.ok(n && (n === l.en || n === l.label || n.toLowerCase() !== l.dn.toLowerCase()), lang + ': ' + n); }
   }
   assert.equal(ai.aiLangLabel(jaP(), 'de-CH'), 'ドイツ語（スイス）');
+  assert.equal(ai.aiLangLabel({ lang: 'de', locale: 'de' }, 'ja'), 'Japanisch');
+  assert.equal(ai.aiLangLabel({ lang: 'de', locale: 'de' }, 'ja-x-kobun'), 'Classical Japanese');
   assert.equal(ai.aiLangLabel(jaP(), 'custom:古典ギリシャ語'), '古典ギリシャ語');
 });
 
@@ -545,4 +551,91 @@ test('Translate: material that comes back unchanged is asked for once more', asy
   const same = { ...ctx, callCli: async req => { calls.push(req.model); return { text: '昨日' }; } };
   assert.equal((await a.finalize({ text: '昨日' }, same)).kind, 'fail');
   assert.deepEqual(calls, ['sonnet']);
+});
+
+// ---------- Encodings ----------
+test('Encodings: which languages have braille, Morse code and a spelling alphabet', () => {
+  const L = ai.AI_LANGUAGES, by = id => L.find(l => l.id === id);
+  for (const id of ['braille-ja', 'braille-en', 'morse-ja', 'morse-intl']) assert.equal(by(id), undefined);
+  for (const l of L.filter(l => l.category === 'classical')) for (const e of ['braille', 'morse', 'spelling']) assert.equal(l[e], undefined, l.id);
+  for (const id of ['zh-CN', 'zh-TW', 'zh-HK', 'yue']) assert.equal(by(id).braille, undefined, id);
+  assert.deepEqual([by('ja').braille, by('ja').morse, by('ja').spelling], ['ja', 'wabun', 'ja']);
+  assert.deepEqual([by('en-GB').braille, by('en-GB').morse, by('en-GB').spelling], ['en-ueb-g2.ctb', 'itu', 'icao']);
+  assert.deepEqual([by('ru').morse, by('ru').spelling], ['ru', undefined]);
+  assert.equal(by('zh-CN').morse, undefined);
+  const n = e => L.filter(l => l[e]).length;
+  assert.deepEqual([n('braille'), n('morse'), n('spelling')], [65, 104, 95]);
+});
+
+test('Encodings: known answers', () => {
+  assert.equal(ai.aiMorse('SOS', 'itu').text, '... --- ...');
+  assert.equal(ai.aiMorse('Hello world', 'itu').text, '.... . .-.. .-.. --- / .-- --- .-. .-.. -..');
+  const g = ai.aiMorse('Größe', 'itu');
+  assert.equal(g.text, '--. .-. ---. ... ... .');
+  assert.deepEqual(g.subst, [['ß', 'ss']]);
+  assert.equal(ai.aiMorse('Café', 'itu').text, '-.-. .- ..-. ..-..');
+  assert.deepEqual(ai.aiMorse('Đồng', 'itu').subst, [['ồ', 'o']]);
+  // Wabun: ガ is カ and the voiced mark, ッ is sent as ツ.
+  assert.equal(ai.aiMorse('ワタシ ハ ガッコー ニ イキマス。', 'wabun').text,
+    '-.- -. --.-. / -... / .-.. .. .--. ---- .--.- / -.-. / .- -.-.. -..- ---.- .-.-..');
+  assert.equal(ai.aiMorse('Привет, мир.', 'ru').text, '.--. .-. .. .-- . - .-.-.- / -- .. .-. ......');
+  assert.equal(ai.aiMorse('한국어', 'ko').text, '.--- . ..-. .-.. .... .-.. -.- -');
+  assert.equal(ai.aiSpelling('ABC', 'icao').text, 'Alfa Bravo Charlie');
+  assert.equal(ai.aiSpelling('X 2024', 'icao').text, 'X-ray\nToo Ze-ro Too Fow-er');
+  // The example given with the table of 無線局運用規則.
+  assert.equal(ai.aiSpelling('ショッピングモール', 'ja').text,
+    '新聞のシ、吉野のヨ、つるかめのツ、飛行機のヒに半濁点、おしまいのン、クラブのクに濁点、もみじのモ、長音、るすいのル');
+  assert.equal(ai.aiSpelling('アサ ヒ', 'ja').text, '朝日のア、桜のサ\n飛行機のヒ');
+  // Japanese braille: キョー ⠈⠪⠒, a number and the connecting sign before ア and ラ rows, capitals, two spaces after 。.
+  assert.equal(ai.aiBrailleJa('キョーワ イー テンキデス。 アシタ').text, '⠈⠪⠒⠄⠀⠃⠒⠀⠟⠴⠣⠐⠟⠹⠲⠀⠀⠁⠳⠕');
+  assert.equal(ai.aiBrailleJa('6ニン 6エン').text, '⠼⠋⠇⠴⠀⠼⠋⠤⠋⠴');
+  assert.equal(ai.aiBrailleJa('パーティー DVD').text, '⠠⠥⠒⠈⠗⠒⠀⠰⠠⠠⠙⠧⠙');
+});
+
+test('Encodings: braille through liblouis (English UEB grade 2, German)', async () => {
+  const en = await ai.aiEncode('braille', 'en-US', 'Hello, world!');
+  assert.equal(en.text, '⠠⠓⠑⠇⠇⠕⠂⠀⠸⠺⠖');
+  const de = await ai.aiEncode('braille', 'de-DE', 'Haus');
+  assert.match(de.text, /^[⠀-⣿]+$/);
+  await assert.rejects(ai.aiEncode('braille', 'zh-CN', '你好'));
+});
+
+test('Translate with an encoding: the translation is encoded, with a heading line', async () => {
+  const a = ai.aiAction('ai-translate'), p = jaP();
+  assert.deepEqual(ai.aiTrOpt('fr'), { lang: 'fr', enc: 'none' });
+  assert.deepEqual(ai.aiTrOpt({ lang: 'ja', enc: 'morse' }), { lang: 'ja', enc: 'morse' });
+  assert.ok(a.outputSchema({ lang: 'ja', enc: 'braille' }).properties.reading);
+  assert.equal(a.outputSchema('ja').properties.reading, undefined);
+  assert.match(a.buildPrompt('x', { plugin: p }, { lang: 'ja', enc: 'braille' }).system, /日本点字表記法/);
+  const ctx = o => ({ plugin: p, input: 'SOS', option: o, action: a, callCli: async () => { throw new Error('no second call'); } });
+  assert.equal((await a.finalize({ text: 'SOS' }, ctx({ lang: 'en-US', enc: 'morse' }))).markdown,
+    '> [!quote] モールス信号（欧文）\n> ```\n> ... --- ...\n> ```');
+  assert.equal((await a.finalize({ text: 'ABC' }, ctx({ lang: 'en-US', enc: 'spelling' }))).markdown, '> [!quote] 通話表（ICAO）\n> Alfa Bravo Charlie');
+  const ja = await a.finalize({ text: '朝', reading: 'アサ' }, ctx({ lang: 'ja', enc: 'morse' }));
+  assert.equal(ja.markdown, '> [!quote] モールス信号（和文）\n> ```\n> --.-- -.-.-\n> ```');
+  const br = await a.finalize({ text: 'Hi' }, ctx({ lang: 'en-GB', enc: 'braille' }));
+  assert.match(br.markdown, /^> \[!quote\] 点字（英語・UEB 2級）\n> ⠠⠓⠊\n>\n> \*機械による変換です。/);
+});
+
+test('Language picker: with an encoding, languages without it cannot be chosen', () => {
+  const off = (enc, it) => ai.AILangModal.prototype.off.call({ enc }, it);
+  const lang = id => ({ type: 'lang', id, lang: ai.AI_LANGUAGES.find(l => l.id === id) });
+  assert.equal(off('none', lang('grc')), false);
+  assert.equal(off('braille', lang('ja')), false);
+  assert.equal(off('braille', lang('zh-CN')), true);
+  assert.equal(off('spelling', lang('ru')), true);
+  assert.equal(off('morse', lang('ru')), false);
+  assert.equal(off('morse', lang('la')), true);
+  assert.equal(off('morse', { type: 'other', section: 'other' }), true);
+  assert.equal(off('morse', { type: 'custom', id: 'custom:津軽弁' }), true);
+  assert.equal(off('morse', { type: 'auto', id: 'auto' }), true);
+  assert.equal(off('none', { type: 'other' }), false);
+});
+
+test('Settings: pins and recent languages of removed entries are dropped without errors', () => {
+  const S = ai.aiMigrate({ langPinned: ['braille-ja', 'ja', 'morse-intl', 'ja', 7], langRecent: ['braille-en', 'custom:津軽弁', 'morse-ja', 'fr'], pairA: 'braille-ja', pairB: 'en', v: 2 });
+  assert.deepEqual(S.langPinned, ['ja']);
+  assert.deepEqual(S.langRecent, ['custom:津軽弁', 'fr']);
+  assert.deepEqual([S.pairA, S.pairB], ['', 'en-US']);
+  assert.deepEqual(ai.aiMigrate({}).langPinned, []);
 });
