@@ -3838,6 +3838,15 @@ function aiMigrate(S){
   if(!(S.v>=2)){if(S.linkFormat==='markdown')S.linkFormat='card';S.v=2;}
   return S;
 }
+function aiCardClasses(box){
+  const ps=[...box.children].filter(c=>c.tagName==='P');
+  ps.forEach((c,i)=>{
+    const img=!!c.querySelector('img');
+    c.toggleClass('cnc-card-img',img);
+    c.toggleClass('cnc-card-site',!img && i===ps.length-1 && ps.length>1);
+    c.toggleClass('cnc-card-desc',!img && !(i===ps.length-1 && ps.length>1));
+  });
+}
 function aiSetup(p){
   const ai=p.s.ai||{};
   p.s.ai={...aiDefaults,...ai,applyModes:{...ai.applyModes},models:{...ai.models}};
@@ -3862,6 +3871,12 @@ function aiSetup(p){
   p.registerEvent(p.app.workspace.on('editor-menu',(menu,editor,info)=>aiMenu(p,menu,editor,info)));
   p.registerDomEvent(window,'beforeunload',()=>aiKill(p));
   A.bar=p.addStatusBarItem();A.bar.addClass('cnc-ai-bar','cnc-hidden');
+  // Link cards: the paragraphs of a "link-card" callout are marked as description, image and site for styles.css.
+  p.registerMarkdownPostProcessor(el=>{
+    const boxes=[...el.querySelectorAll('.callout[data-callout="link-card"] > .callout-content')];
+    if(el.matches?.('.callout[data-callout="link-card"] > .callout-content'))boxes.push(el);
+    for(const box of boxes)aiCardClasses(box);
+  });
   A.bar.createSpan({cls:'cnc-ai-spinner'});A.barText=A.bar.createSpan();
   p.registerInterval(window.setInterval(()=>aiTick(p),1000));
   p.app.workspace.onLayoutReady(()=>{if(!p.dead)aiProbe(p);});

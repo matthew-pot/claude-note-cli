@@ -238,12 +238,15 @@
   .cnc-ai-spinner { animation: cnc-ai-fade 2s ease-in-out infinite; }
 }
 .cnc-ai-bar { display: inline-flex; align-items: center; gap: 6px; }
-.cnc-hidden { display: none !important; }
+.cnc-hidden { display: none; }
+/* Raised above the display that status bar items and setting buttons get from Obsidian's own styles. */
+.status-bar-item.cnc-ai-bar.cnc-hidden, .setting-item-control .clickable-icon.cnc-hidden { display: none; }
 .cnc-ai-notice { display: flex; flex-direction: column; gap: 6px; white-space: pre-wrap; }
 .cnc-ai-notice button { align-self: flex-start; }
 .cnc-ai-prompt { width: 100%; min-height: 6em; resize: vertical; }
 
-/* Link card: a callout of type "link-card" laid out as a card. Without the plugin it stays a plain callout. */
+/* Link card: a callout of type "link-card" laid out as a card. Without the plugin it stays a plain callout.
+   The plugin marks its paragraphs (description, image, site) with classes when the note is rendered. */
 .callout[data-callout="link-card"] {
   --callout-color: var(--color-base-70-rgb, 128, 128, 128);
   --callout-icon: lucide-link;
@@ -257,19 +260,19 @@
 .callout[data-callout="link-card"] > .callout-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: var(--size-4-4, 16px);
+  gap: 0 var(--size-4-4, 16px);
   align-items: start;
 }
 .callout[data-callout="link-card"] > .callout-content > * { grid-column: 1; margin: 0.25em 0; }
-.callout[data-callout="link-card"] > .callout-content > p:not(:has(img)):not(:last-child) {
+.callout[data-callout="link-card"] > .callout-content > p.cnc-card-desc {
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--text-normal);
 }
-.callout[data-callout="link-card"] > .callout-content > p:has(img) { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
-.callout[data-callout="link-card"] > .callout-content > p:has(img) img {
+.callout[data-callout="link-card"] > .callout-content > p.cnc-card-img { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.callout[data-callout="link-card"] > .callout-content > p.cnc-card-img img {
   display: block;
   width: 160px;
   max-width: 30vw;
@@ -277,7 +280,7 @@
   object-fit: cover;
   border-radius: var(--radius-s);
 }
-.callout[data-callout="link-card"] > .callout-content > p:last-child:not(:has(img)) {
+.callout[data-callout="link-card"] > .callout-content > p.cnc-card-site {
   color: var(--text-muted);
   font-size: var(--font-smaller);
 }
