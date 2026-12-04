@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='1.8.0';
+const VERSION='1.9.0';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -496,8 +496,10 @@ function claude(ctx){
   const images=files.filter(f=>f.mime.startsWith('image/') && f.data.length<=5000000);
   const content=files.length?[{type:'text',text:ctx.prompt+fileList(files)},...images.map(f=>({type:'image',source:{type:'base64',media_type:f.mime,data:f.data.toString('base64')}}))]:ctx.prompt;
   return wire(ctx,args,async(m,api)=>{
-    if(m.type==='system' && m.subtype==='init') ctx.session.id=m.session_id;
+    if(m.type==='system' && m.subtype==='init'){ctx.session.id=m.session_id;ctx.onModel?.(m.model);}
     if(m.type==='assistant'){
+      // The model that wrote the answer, which differs from the one at start when Claude Code falls back to another.
+      ctx.onModel?.(m.message?.model);
       const parts=(m.message?.content||[]).filter(c=>c.type==='text').map(c=>c.text);
       if(parts.length){const text=parts.join('\n');ctx.preview(text);if(m.message?.stop_reason==='end_turn')finalText=text;}
     }
@@ -555,6 +557,7 @@ function codex(ctx){
     if(ctx.model) opts.model=ctx.model;
     const thread=ctx.session.id?await api.rpc('thread/resume',{...opts,threadId:ctx.session.id}):await api.rpc('thread/start',opts);
     ctx.session.id=thread.thread.id;
+    ctx.onModel?.(thread.model||thread.thread?.model);
     if(compact){await api.rpc('thread/compact/start',{threadId:ctx.session.id});return;}
     if(/^\/review(?:\s|$)/.test(ctx.prompt)){
       const tail=ctx.prompt.slice(7).trim();
@@ -590,6 +593,7 @@ async function router(ctx){
   const json=await res.json();if(!res.ok || json.error) throw Error(json.error?.message || 'HTTP '+res.status);
   const answer=json.choices?.[0]?.message?.content;
   if(typeof answer!=='string'||!answer.trim()) throw Error(ctx.t('empty'));
+  ctx.onModel?.(json.model);
   ctx.session.messages=[...messages,{role:'assistant',content:answer}];
   return answer;
 }
@@ -1242,9 +1246,43 @@ const {Plugin,PluginSettingTab,Setting,Modal,FuzzySuggestModal,SuggestModal,Abst
 const crypto=require('crypto');
 const APP='Neurodian';
 const names={claude:'Claude Code',codex:'Codex',openrouter:'OpenRouter'};
-const defaults={provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],allowAll:false,claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login',blocked:[]};
+const defaults={provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],allowAll:false,claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login',blocked:[],modelNames:{}};
 const efforts={claude:['low','medium','high','xhigh','max'],codex:['minimal','low','medium','high','xhigh'],openrouter:['minimal','low','medium','high','xhigh']};
 const options={claude:['fable','opus','sonnet','haiku'],codex:[],openrouter:['openrouter/auto','openrouter/free']};
+// Claude Code's own names for its models, from its initialize response: alias or ID → display name
+// ("opus" → "Opus 5.5", "claude-opus-5-5" → "Opus 5.5"); the key "" names the model used by default.
+// Saved in the settings, so the names show before Claude Code has been asked again.
+function claudeModelNames(list){
+  const names={},byId={};
+  for(const m of list)if(m?.value && m.value!=='default' && m.displayName){names[m.value]=m.displayName;if(m.resolvedModel)byId[m.resolvedModel]??=m.displayName;}
+  for(const [id,name] of Object.entries(byId))names[id]??=name;
+  const def=list.find(m=>m?.value==='default');
+  const name=def && (byId[def.resolvedModel]||names[def.resolvedModel]||String(def.description||'').split(' · ')[0].trim());
+  if(name)names['']=name;
+  return names;
+}
+// The name shown for a model value, and the value for a name typed or chosen in the panel.
+function modelName(p,provider,value){return (provider==='claude' && p.s.modelNames?.claude?.[value||''])||value||'';}
+function modelValue(p,provider,text){
+  const t=String(text||'').trim(),n=provider==='claude'?p.s.modelNames?.claude:null;
+  if(!t||!n)return t;
+  // Aliases come first, so "Opus 5.5" is stored as "opus" and follows Claude Code's updates of the alias.
+  for(const [value,name] of Object.entries(n))if(value && name.toLowerCase()===t.toLowerCase())return value;
+  return t;
+}
+// The name of the model that answered, for the answer's heading: Claude Code's and Codex's own names when known,
+// a Claude model ID read as a name otherwise ("claude-opus-5-5" → "Opus 5.5"), and OpenRouter's model ID as it is.
+function answerModel(p,provider,id){
+  id=String(id||'').trim();
+  if(!id||id.startsWith('<'))return '';
+  if(provider==='codex')return p.s.modelNames?.codex?.[id]||id;
+  if(provider!=='claude')return id;
+  const wide=/\[1m\]$/i.test(id),base=id.replace(/\[1m\]$/i,''),tail=wide?' (1M)':'';
+  const known=p.s.modelNames?.claude?.[base];
+  if(known)return known+tail;
+  const m=/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(base);
+  return m?m[1][0].toUpperCase()+m[1].slice(1)+' '+m[2]+(m[3]?'.'+m[3]:'')+tail:id;
+}
 const MAX_FILE=20000000;
 
 // Strings added in 1.1. Settings-only entries fall back to English.
@@ -1536,15 +1574,17 @@ class ClaudeNoteCli extends Plugin{
     }
     const tune=el(bar,'div',null,'cnc-tune');
     const model=el(tune,'input',null,'cnc-model');
-    model.value=s.models[p]||'';model.placeholder=t('model')+': '+t('auto');model.setAttribute('aria-label',t('model'));model.setAttribute('list','cnc-model-list');model.spellcheck=false;
+    // "Model: Auto (Opus 5.5)" when Claude Code has said which model it uses by default.
+    const auto=()=>t('model')+': '+t('auto')+(p==='claude' && s.modelNames?.claude?.['']?' ('+s.modelNames.claude['']+')':'');
+    model.value=modelName(this,p,s.models[p]);model.placeholder=auto();model.setAttribute('aria-label',t('model'));model.setAttribute('list','cnc-model-list');model.spellcheck=false;
     this.modelBox=model;
     const list=el(tune,'datalist');list.id='cnc-model-list';
-    for(const value of new Set([...(this.modelChoices?.[p]||options[p]),s.models[p]].filter(Boolean)))el(list,'option').value=value;
-    model.onchange=()=>{s.models[p]=model.value.trim();this.save();};
+    this.fillModels(list,p);
+    model.onchange=()=>{s.models[p]=modelValue(this,p,model.value);this.save();};
     // A datalist only offers entries matching the box's text, so "opus" in the box hid every other model.
     // Empty the box while it has focus (the current value stays visible as the placeholder) to list them all.
-    model.onfocus=()=>{model.placeholder=s.models[p]||t('model')+': '+t('auto');model.value='';this.discover(p,list);};
-    model.onblur=()=>{model.value=s.models[p]||'';model.placeholder=t('model')+': '+t('auto');};
+    model.onfocus=()=>{model.placeholder=modelName(this,p,s.models[p])||auto();model.value='';this.discover(p,list);};
+    model.onblur=()=>{model.value=modelName(this,p,s.models[p]);model.placeholder=auto();};
     this.effortBox=select(tune,t('effort'),[['',t('effort')+': '+t('auto')],...efforts[p].map(x=>[x,x])],s.efforts[p]||'',v=>{s.efforts[p]=v;this.save();});
 
     const note=el(bar,'div',null,'cnc-note');
@@ -1607,7 +1647,7 @@ class ClaudeNoteCli extends Plugin{
     const block=el(this.log,'article',null,'cnc-turn is-'+kind+(row.error?' is-error':''));
     if(row.provider)block.dataset.provider=row.provider;
     const head=el(block,'div',null,'cnc-turn-head');
-    el(head,'span',row.who,'cnc-who');
+    row.whoEl=el(head,'span',row.who,'cnc-who');
     if(row.date)el(head,'time',row.date,'cnc-date');
     const body=row.body=el(block,'div',null,'cnc-body');
     if(row.pending)body.classList.add('is-pending');
@@ -1659,6 +1699,12 @@ class ClaudeNoteCli extends Plugin{
       b.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();(e.key==='ArrowDown'?b.nextElementSibling:b.previousElementSibling||this.input)?.focus();}if(e.key==='Escape'){this.menu.replaceChildren();this.input.focus();}};
     }
   }
+  // The models offered under the model box, by the names Claude Code gives them when it has given them.
+  fillModels(list,p){
+    list.replaceChildren();
+    const values=[...(this.modelChoices?.[p]||options[p]),this.s.models[p]].filter(Boolean);
+    for(const name of new Set(values.map(v=>modelName(this,p,v))))el(list,'option').value=name;
+  }
   description(k){return k==='terminal'?this.t('terminalDesc'):k==='voice'?this.t('mic'):['help','fresh'].includes(k)?this.t(k):this.labels[k];}
   refreshCatalog(provider){
     if(!names[provider]||provider==='openrouter')return;
@@ -1677,15 +1723,21 @@ class ClaudeNoteCli extends Plugin{
       wire({provider,binary:this.s.claude,env:launch,cwd:this.app.vault.adapter.getBasePath(),signal:ctrl.signal,t:this.t},['-p','--verbose','--input-format','stream-json','--output-format','stream-json'],(m,api)=>{
         if(m.type==='control_response' && m.response.request_id==='commands'){
           const data=m.response.response;
-          api.ok({commands:(data?.commands||[]).map(x=>({name:x.name,description:x.description})),models:(data?.models||[]).map(x=>x.value).filter(v=>v && v!=='default')});
+          const list=Array.isArray(data?.models)?data.models:[];
+          api.ok({commands:(data?.commands||[]).map(x=>({name:x.name,description:x.description})),models:list.map(x=>x?.value).filter(v=>v && v!=='default'),modelNames:claudeModelNames(list)});
         }
-      },api=>api.write({type:'control_request',request_id:'commands',request:{subtype:'initialize'}})).then(({commands,models})=>{
+      },api=>api.write({type:'control_request',request_id:'commands',request:{subtype:'initialize'}})).then(({commands,models,modelNames})=>{
         if(commands.length)this.claudeSlash=commands;
+        if(Object.keys(modelNames).length && JSON.stringify(modelNames)!==JSON.stringify(this.s.modelNames?.claude)){
+          this.s.modelNames={...this.s.modelNames,claude:modelNames};this.save();
+          const box=this.modelBox;
+          if(box && this.s.provider==='claude' && this.visible && box.ownerDocument.activeElement!==box){box.value=modelName(this,'claude',this.s.models.claude);box.placeholder=this.t('model')+': '+this.t('auto')+(modelNames['']?' ('+modelNames['']+')':'');}
+        }
         // The models this Claude Code account can use (e.g. fable, opus, sonnet, haiku and dated versions).
         if(models.length){
           this.modelChoices={...this.modelChoices,claude:models};
           const list=this.modelBox?.list;
-          if(list && this.s.provider==='claude'){list.replaceChildren();for(const value of new Set([...models,this.s.models.claude].filter(Boolean)))el(list,'option').value=value;}
+          if(list && this.s.provider==='claude')this.fillModels(list,'claude');
         }
         if(!this.dead && this.visible)this.showMenu();
       }).catch(()=>{}).finally(()=>clearTimeout(timer));
@@ -1706,7 +1758,11 @@ class ClaudeNoteCli extends Plugin{
           await api.rpc('initialize',{clientInfo:{name:'claude_note_cli',title:APP,version:VERSION},capabilities:{}});
           api.write({method:'initialized'});
           if(launch.apiKey)await api.rpc('account/login/start',{type:'apiKey',apiKey:launch.apiKey});
-          const models=[];let cursor=null;do{const r=await api.rpc('model/list',{limit:100,cursor});models.push(...r.data);cursor=r.nextCursor;}while(cursor);api.ok(models.map(m=>m.model));
+          const models=[];let cursor=null;do{const r=await api.rpc('model/list',{limit:100,cursor});models.push(...r.data);cursor=r.nextCursor;}while(cursor);
+          // Codex's names for its models ("GPT-6.2-Sol"), for the heading of its answers.
+          const named=Object.fromEntries(models.filter(m=>m.model && m.displayName).map(m=>[m.model,m.displayName]));
+          if(Object.keys(named).length && JSON.stringify(named)!==JSON.stringify(this.s.modelNames?.codex)){this.s.modelNames={...this.s.modelNames,codex:named};this.save();}
+          api.ok(models.map(m=>m.model));
         });
       }
       this.modelChoices={...this.modelChoices,[p]:choices};
@@ -1730,7 +1786,7 @@ class ClaudeNoteCli extends Plugin{
     this.draft='';
     if(key==='help')c.rows.push({kind:'system',who:APP,text:catalog(this,p).map(i=>i.key+'  '+i.desc).join('\n')});
     if(key==='fresh'){c.id=null;c.messages=[];c.rows=[];c.home=undefined;}
-    if(key==='model' && arg)this.s.models[p]=arg;
+    if(key==='model' && arg)this.s.models[p]=modelValue(this,p,arg);
     if(key==='effort' && efforts[p].includes(arg))this.s.efforts[p]=arg;
     if(key==='provider' && names[arg])this.s.provider=arg;
     if(key==='history'||key==='time')this.s[key]=arg==='on'?true:arg==='off'?false:!this.s[key];
@@ -1858,6 +1914,15 @@ class ClaudeNoteCli extends Plugin{
       await write();
       const launch=provider==='claude'?{env:claudeEnv(this)}:provider==='codex'?codexLaunch(this):{};
       const ctx={provider,binary:s[provider],env:launch.env,apiKey:launch.apiKey,home:launch.home,files,cwd:this.app.vault.adapter.getBasePath(),model:s.models[provider],effort:s.efforts[provider],key:provider==='openrouter'?secret(this.app,'openrouter'):null,session:c,blocked:blockedFolders(s.blocked),signal:ctrl.signal,t:this.t,preview,prompt:text,approve:(tool,details,scope,suggestions)=>this.queueApproval(provider,tool,details,scope,suggestions)};
+      // "Claude Code · Opus 5.5": the model is named in the heading of the answer, in the panel and in the note.
+      ctx.onModel=id=>{
+        const name=answerModel(this,provider,id);
+        if(!name)return;
+        const who=names[provider]+' · '+name;
+        if(row.who===who)return;
+        row.who=entry.provider=who;
+        if(row.whoEl?.isConnected)row.whoEl.textContent=who;
+      };
       const answer=await ({claude,codex,openrouter:router})[provider](ctx);
       if(!answer?.trim())throw Error(this.t('empty'));
       row.text=answer;row.md=true;row.source=target?.path||'';row.date=stamp?dateLabel(new Date(),this.locale):'';
@@ -1874,7 +1939,8 @@ class ClaudeNoteCli extends Plugin{
 }
 
 /* ===== AI actions (added in 1.7) =====
-   Runs `claude -p` on the selected text (or the cursor line) and writes the result into the note.
+   Runs `claude -p` (or `codex exec`, or one OpenRouter request) on the selected text (or the cursor line) and
+   writes the result into the note.
    Nothing is written into the note while an action runs: the range is tracked in the editor (CodeMirror state)
    and only the checked result is written, in one undoable change. */
 // Highest implemented stage of the AI actions specification. Actions of later stages are not registered.
@@ -1885,6 +1951,29 @@ const AI_QUEUE_MAX=10;
 const AI_FETCH_TIMEOUT=10000;
 const AI_FETCH_MAX=1000000;
 const AI_TURNS={none:3,websearch:8};
+// Where AI actions run: Claude Code (claude -p), Codex (codex exec) or OpenRouter (one chat completion request).
+// Each has its own models per action, so a Claude alias such as haiku is never sent to the others.
+const AI_PROVIDERS=['claude','codex','openrouter'];
+const AI_PROVIDER_NAMES={claude:'Claude Code',codex:'Codex',openrouter:'OpenRouter'};
+const AI_MODEL_KEYS={claude:'models',codex:'codexModels',openrouter:'routerModels'};
+// The actions name Claude's aliases for a quick model (haiku) and a stronger one (sonnet). Codex and OpenRouter
+// keep their default model and get the reasoning effort that matches instead.
+const AI_TIER_EFFORT={haiku:'low',sonnet:'medium'};
+const AI_ROUTER_URL='https://openrouter.ai/api/v1/chat/completions';
+// Features of Codex that an action never needs: commands, apps, plugins, browsers, images, hooks. Set with
+// -c features.<name>=false, which a Codex version without the feature ignores (--disable would refuse it).
+// code_mode_host stays on: Codex calls every tool through it, web search included.
+const AI_CODEX_OFF=['shell_tool','unified_exec','apps','plugins','browser_use','computer_use','in_app_browser','image_generation','hooks','view_image','memories','multi_agent_v2'];
+function aiProvider(p){const v=p.s.ai?.provider;return AI_PROVIDERS.includes(v)?v:'claude';}
+function aiUserModels(p){return p.s.ai?.[AI_MODEL_KEYS[aiProvider(p)]]||{};}
+// The model and reasoning effort sent to a provider, from the model an action asks for.
+function aiModelFor(p,provider,model){
+  if(provider==='claude')return {model:model||'',effort:''};
+  const effort=AI_TIER_EFFORT[model];
+  if(!effort && model)return {model,effort:''};
+  if(provider==='openrouter')return {model:p.s.models?.openrouter||'openrouter/auto',effort:effort||''};
+  return {model:'',effort:effort||''};
+}
 // ---- Target languages of "Translate" (data definition) ----
 // The order of the categories and of the languages in each category is the display order; do not sort it.
 // Each row: [id, Japanese label, English name, name given to the model (when it differs from the English name),
@@ -2104,7 +2193,7 @@ const AI_LANG_BY_ID=new Map(AI_LANGUAGES.map(l=>[l.id,l]));
 const AI_CUSTOM='custom:';
 // Languages kept by version 1.7 (target language and translation pair) under their old ids.
 const AI_LANG_OLD={en:'en-US',ko:'ko-KR',de:'de-DE',es:'es-ES'};
-const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],videoSite:'youtube',videoPinned:[],videoRecent:[],mapSite:'google',mapPinned:[],mapRecent:[],applyModes:{},models:{},modifier:'alt',defineSearch:false,contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
+const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],videoSite:'youtube',videoPinned:[],videoRecent:[],mapSite:'google',mapPinned:[],mapRecent:[],applyModes:{},provider:'claude',models:{},codexModels:{},routerModels:{},modifier:'alt',defineSearch:false,contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
 const aiCodeLangs=[['python','Python'],['javascript','JavaScript'],['typescript','TypeScript'],['java','Java'],['c','C'],['cpp','C++'],['csharp','C#'],['go','Go'],['rust','Rust'],['swift','Swift'],['kotlin','Kotlin'],['ruby','Ruby'],['php','PHP'],['bash','Shell (bash)'],['powershell','PowerShell'],['sql','SQL'],['html','HTML'],['css','CSS']];
 // ---- Video sites ----
 // YouTube, then the sites by the region they serve (international, mainland China, Russia, Japan, South Korea), each
@@ -2173,10 +2262,10 @@ menu:'AI actions',list:'AI actions…',run:'Run selected instruction',runReplace
 translate:'Translate…',proofread:'Proofread',summarize:'Summarize',define:'Look up meaning',diagram:'Diagram or table…',code:'Turn into code…',
 map:'Embed map',video:'Embed video',linkCard:'Make link card',cancel:'Cancel AI actions',cancelOne:'Cancel this AI action',
 noTarget:'Select text, or place the cursor on a line with text.',inFrontmatter:'AI actions do not run inside properties (front matter).',
-notFound:'Claude Code (claude) was not found. Install Claude Code, or enter the full path of claude in Settings → Neurodian → Claude Code: CLI executable.',
+notFound:'Claude Code (claude) was not found. Install Claude Code, or enter the full path of claude in Settings → Neurodian → Claude Code: CLI executable.',notFoundCodex:'Codex (codex) was not found. Install Codex, or enter the full path of codex in Settings → Neurodian → Codex: CLI executable.',
 tooOld:'Claude Code {version} is too old for AI actions. Update it to {min} or later (claude update in a terminal).',
-noClaude:'AI actions need Claude Code (claude)',authHint:'Sign in by running claude in a terminal.',
-failed:'{action}: {reason}',badJson:'Claude Code returned an answer that could not be read.',noStructured:'The answer did not have the expected form, so nothing was written.',
+noCli:'AI actions need {name}',authHint:'Sign in by running claude in a terminal.',authHintCodex:'Sign in by running codex in a terminal.',authHintRouter:'Check the OpenRouter API key in Settings → Neurodian.',noKey:'Enter the OpenRouter API key in Settings → Neurodian.',
+failed:'{action}: {reason}',badJson:'{name} returned an answer that could not be read.',noStructured:'The answer did not have the expected form, so nothing was written.',
 timeout:'Stopped after {s} seconds (time limit).',cancelled:'Cancelled.',cancelledAll:'Cancelled AI actions: {n}',nothingRunning:'No AI action is running.',
 queueFull:'Too many AI actions are waiting. Try again when some have finished.',busy:'An AI action is already running on this text.',
 edited:'The text changed while waiting, so the result was added below it instead of replacing it.',stale:'The text changed while waiting. The result below it was made from the text as it was before.',cat_un:'UN official languages',cat_eastAsia:'East Asia',cat_southeastAsia:'Southeast Asia',cat_southAsia:'South Asia',cat_westCentralAsia:'West and Central Asia',cat_africa:'Africa',cat_western:'Europe and the Americas',langSearch:'Search by name, English name or language code',langPinned:'Pinned',langRecent:'Recent',langOther:'Other (type a language)…',langCustomTitle:'Language to translate into',langCustomPlaceholder:'For example: Japanese (Kansai)',langPin:'Pin',langUnpin:'Unpin',instrMove:'to move',instrChoose:'to choose',instrPin:'to pin or unpin',resetDefault:'Reset to default',working:'AI is working… {s}s',waitingTurn:'Waiting for its turn…',statusRunning:'AI actions: {n} running',fmtLinkCard:'Link card',linkFormatDesc:'A link card shows the page’s title, description and image. A line of its own becomes a card; words inside a sentence become an ordinary link.',untranslated:'The text came back untranslated, so nothing was written.',cat_classical:'Classical languages',enc_none:'None',enc_braille:'Braille',enc_morse:'Morse code',enc_spelling:'Spelling alphabet',encLabel:'Encode as',encUnsupported:'Not available',encTitleBraille:'Braille ({x})',encTitleMorse:'Morse code ({x})',encTitleSpelling:'Spelling alphabet ({x})',encSep:', ',ueb2:'UEB grade 2',morseWabun:'Wabun',morseIntl:'International',spellJa:'Japanese',encSubst:'Sent as other letters: {x}',encDropped:'Left out (no sign for them): {x}',brailleNote:'Converted by machine. Before giving it to someone who reads braille, have it checked by someone who knows braille transcription.',langRemoveRecent:'Remove from recent',detect:'Detect language',trSource:'Source language',trTarget:'Target language',dirFrom:'From',dirTo:'To',trRun:'Translate',trSwap:'Swap languages',trSourceDesc:'The source language Translate starts with. Detect language works out the language of the text.',trTargetDesc:'The target language for a source language that has not been translated yet. For the others, Translate starts with the target last used for that language (English → Japanese, Chinese → French, …).',gone:'The text was deleted while waiting, so the result was not written.',
@@ -2188,10 +2277,10 @@ mermaidFallback:'The diagram could not be drawn, so a list was written instead.'
 promptTitle:'Run with instruction',promptPlaceholder:'What should be done with the selected text? (Enter to run, Shift+Enter for a new line)',runButton:'Run',
 mermaid:'Mermaid diagram',table:'Table',bullets:'Bullet list',
 chooseLanguage:'Translate into…',chooseFormat:'Turn into…',chooseCodeLang:'Programming language',chooseAction:'Choose an AI action',
-settings:'AI actions',settingsDesc:'Run Claude Code (claude) on the selected text, or the line with the cursor, from the editor menu (right-click) or the command palette. The selected text and the note (without properties) are sent to Claude Code’s provider; web search is used only by link cards, videos and, if turned on, Look up meaning. Verified on macOS only.',
+settings:'AI actions',settingsDesc:'Run AI on the selected text, or the line with the cursor, from the editor menu (right-click) or the command palette. The selected text and the note (without properties) are sent to the provider chosen below (for Claude Code and Codex, to the service they use); web search is used only by link cards, videos and, if turned on, Look up meaning. Verified on macOS only.',providerDesc:'Claude Code and Codex run on this computer with their own sign-in, as set at the top of these settings. OpenRouter uses the OpenRouter API key. Chosen separately from the chat panel’s provider.',
 displayLang:'Obsidian’s language',
 linkFormat:'Link card format',fmtMarkdown:'Markdown link',fmtEmbed:'Link Embed compatible',fmtCard:'Auto Card Link compatible',
-perAction:'Actions',perActionDesc:'How each action writes its result, and the model passed to claude --model (for example haiku). Leave the model empty for Claude Code’s default.',
+perAction:'Actions',perActionDesc:'How each action writes its result, and the model passed to claude --model (for example haiku). Leave the model empty for Claude Code’s default.',perActionDescCodex:'How each action writes its result, and the model passed to codex --model. Leave the model empty for Codex’s default model, with low reasoning effort.',perActionDescRouter:'How each action writes its result, and the OpenRouter model (vendor/model, as listed on openrouter.ai). Leave the model empty for the panel’s OpenRouter model, or openrouter/auto.',
 modeReplace:'Replace',modeAppend:'Add below',modifier:'Modifier key to replace the instruction',modifierDesc:'Hold it while choosing “Run selected instruction” in the editor menu to replace the instruction with the result.',
 defineSearch:'Use web search in “Look up meaning”',defineSearchDesc:'More accurate, but slower.',
 contextLimit:'Note text sent with an instruction (characters)',contextLimitDesc:'For a longer note, only the section with the instruction is sent.',
@@ -2205,10 +2294,10 @@ menu:'AIアクション',list:'AIアクション…',run:'選択した指示を�
 translate:'翻訳する…',proofread:'校正する',summarize:'要約する',define:'意味を調べる',diagram:'図解・表にする…',code:'コードにする…',
 map:'地図を埋め込む',video:'動画を埋め込む',linkCard:'リンクカードにする',cancel:'AIアクションを中断する',cancelOne:'このAIアクションを中断',
 noTarget:'文を選ぶか、文のある行にカーソルを置いてください。',inFrontmatter:'プロパティ（フロントマター）の中ではAIアクションを実行できません。',
-notFound:'Claude Code（claude）が見つかりません。Claude Code を入れるか、設定 → Neurodian →「Claude Code: CLI実行ファイル」に claude の絶対パスを指定してください。',
+notFound:'Claude Code（claude）が見つかりません。Claude Code を入れるか、設定 → Neurodian →「Claude Code: CLI実行ファイル」に claude の絶対パスを指定してください。',notFoundCodex:'Codex（codex）が見つかりません。Codex を入れるか、設定 → Neurodian →「Codex: CLI実行ファイル」に codex の絶対パスを指定してください。',
 tooOld:'Claude Code {version} は古いため、AIアクションを使えません。{min} 以降に更新してください（ターミナルで claude update）。',
-noClaude:'AIアクションには Claude Code（claude）が必要です',authHint:'ターミナルで claude を起動してログインしてください。',
-failed:'{action}：{reason}',badJson:'Claude Code の応答を読み取れませんでした。',noStructured:'応答が期待した形ではなかったため、何も書きませんでした。',
+noCli:'AIアクションには {name} が必要です',authHint:'ターミナルで claude を起動してログインしてください。',authHintCodex:'ターミナルで codex を起動してログインしてください。',authHintRouter:'設定 → Neurodian の OpenRouter APIキーを確認してください。',noKey:'設定 → Neurodian で OpenRouter APIキーを入力してください。',
+failed:'{action}：{reason}',badJson:'{name} の応答を読み取れませんでした。',noStructured:'応答が期待した形ではなかったため、何も書きませんでした。',
 timeout:'{s}秒の制限時間を超えたため中断しました。',cancelled:'中断しました。',cancelledAll:'AIアクションを中断しました：{n}件',nothingRunning:'実行中のAIアクションはありません。',
 queueFull:'順番待ちのAIアクションが多すぎます。終わってからもう一度実行してください。',busy:'この範囲では、すでにAIアクションを実行中です。',
 edited:'待つ間に対象の文が編集されたため、置き換えずに直下へ追記しました。',stale:'待つ間に対象の文が編集されました。直下の結果は、編集前の文をもとにしています。',cat_un:'国連公用語',cat_eastAsia:'東アジア',cat_southeastAsia:'東南アジア',cat_southAsia:'南アジア',cat_westCentralAsia:'西アジア・中央アジア',cat_africa:'アフリカ',cat_western:'欧米',langSearch:'言語名・英語名・言語コードで検索',langPinned:'ピン留め',langRecent:'最近',langOther:'その他（自由入力）…',langCustomTitle:'翻訳先の言語',langCustomPlaceholder:'例：日本語（関西）',langPin:'ピン留めする',langUnpin:'ピン留めを外す',instrMove:'移動',instrChoose:'選ぶ',instrPin:'ピン留めの切り替え',resetDefault:'既定に戻す',working:'AIが処理中… {s}秒',waitingTurn:'順番待ち…',statusRunning:'AIアクション：{n}件 処理中',fmtLinkCard:'リンクカード',linkFormatDesc:'リンクカードには、ページの題名・説明・画像が表示されます。独立した行はカードになり、文中の語句は通常のリンクになります。',untranslated:'翻訳されないまま返ってきたため、何も書きませんでした。',cat_classical:'古典語',enc_none:'なし',enc_braille:'点字',enc_morse:'モールス信号',enc_spelling:'通話表',encLabel:'符号化',encUnsupported:'未対応',encTitleBraille:'点字（{x}）',encTitleMorse:'モールス信号（{x}）',encTitleSpelling:'通話表（{x}）',encSep:'・',ueb2:'UEB 2級',morseWabun:'和文',morseIntl:'欧文',spellJa:'和文',encSubst:'代用した文字：{x}',encDropped:'符号がないため省いた文字：{x}',brailleNote:'機械による変換です。点字を使う方に渡す前に、点訳に詳しい人の確認をおすすめします。',langRemoveRecent:'最近から削除',detect:'自動検出',trSource:'翻訳元の言語',trTarget:'翻訳先の言語',dirFrom:'翻訳元',dirTo:'翻訳先',trRun:'翻訳',trSwap:'翻訳元と翻訳先を入れ替える',trSourceDesc:'「翻訳する…」を開いたときの翻訳元です。「自動検出」は元の文の言語を判別します。',trTargetDesc:'まだ翻訳したことのない言語の翻訳先です。翻訳したことのある言語は、その言語で前回使った翻訳先（英語→日本語、中国語→フランス語など）から始まります。',gone:'待つ間に対象の文が削除されたため、結果を書きませんでした。',
@@ -2220,10 +2309,10 @@ mermaidFallback:'図を描けなかったため、代わりに箇条書きにし
 promptTitle:'指示を入力して実行',promptPlaceholder:'選んだ文をどうしますか？（Enterで実行、Shift+Enterで改行）',runButton:'実行',
 mermaid:'Mermaid図',table:'表',bullets:'箇条書き',
 chooseLanguage:'翻訳先の言語',chooseFormat:'変換先の形式',chooseCodeLang:'プログラミング言語',chooseAction:'AIアクションを選択',
-settings:'AIアクション',settingsDesc:'エディタの右クリックメニューかコマンドパレットから、選んだ文（未選択ならカーソルのある行）に Claude Code（claude）の処理をかけます。選んだ文とノート本文（プロパティを除く）は Claude Code の接続先に送られます。Web検索を使うのはリンクカード、動画、設定でオンにした「意味を調べる」だけです。確認済みは macOS のみです。',
+settings:'AIアクション',settingsDesc:'エディタの右クリックメニューかコマンドパレットから、選んだ文（未選択ならカーソルのある行）にAIの処理をかけます。選んだ文とノート本文（プロパティを除く）は下で選んだ接続先（Claude Code と Codex ではそれぞれが使うサービス）に送られます。Web検索を使うのはリンクカード、動画、設定でオンにした「意味を調べる」だけです。確認済みは macOS のみです。',providerDesc:'Claude Code と Codex はこのコンピュータ上で、この設定の上部で選んだ認証を使って動きます。OpenRouter は OpenRouter APIキーを使います。チャットパネルの接続先とは別に選べます。',
 displayLang:'Obsidianの表示言語',
 linkFormat:'リンクカードの出力形式',fmtMarkdown:'Markdownリンク',fmtEmbed:'Link Embed互換',fmtCard:'Auto Card Link互換',
-perAction:'アクション',perActionDesc:'各アクションの反映方式と、claude --model に渡すモデル（例：haiku）です。モデルが空欄なら Claude Code の既定を使います。',
+perAction:'アクション',perActionDesc:'各アクションの反映方式と、claude --model に渡すモデル（例：haiku）です。モデルが空欄なら Claude Code の既定を使います。',perActionDescCodex:'各アクションの反映方式と、codex --model に渡すモデルです。モデルが空欄なら Codex の既定モデルを低い思考量で使います。',perActionDescRouter:'各アクションの反映方式と、OpenRouter のモデル（openrouter.ai に載っている「提供元/モデル」の形）です。空欄ならパネルで選んだ OpenRouter のモデル、なければ openrouter/auto を使います。',
 modeReplace:'置き換え',modeAppend:'直下に追記',modifier:'指示の行を置き換える修飾キー',modifierDesc:'右クリックメニューで、このキーを押しながら「選択した指示を実行」を選ぶと、指示の行を結果で置き換えます。',
 defineSearch:'「意味を調べる」でWeb検索を使う',defineSearchDesc:'正確さは上がりますが、遅くなります。',
 contextLimit:'指示と一緒に送るノートの量（字）',contextLimitDesc:'これを超えるノートでは、指示を含む見出しの節だけを送ります。',
@@ -2237,10 +2326,10 @@ menu:'KI-Aktionen',list:'KI-Aktionen…',run:'Ausgewählte Anweisung ausführen'
 translate:'Übersetzen…',proofread:'Korrekturlesen',summarize:'Zusammenfassen',define:'Bedeutung nachschlagen',diagram:'Als Diagramm oder Tabelle…',code:'In Code umwandeln…',
 map:'Karte einbetten',video:'Video einbetten',linkCard:'Linkkarte erstellen',cancel:'KI-Aktionen abbrechen',cancelOne:'Diese KI-Aktion abbrechen',
 noTarget:'Wählen Sie Text aus oder setzen Sie den Cursor in eine Zeile mit Text.',inFrontmatter:'KI-Aktionen laufen nicht in den Eigenschaften (Front Matter).',
-notFound:'Claude Code (claude) wurde nicht gefunden. Installieren Sie Claude Code oder geben Sie den vollständigen Pfad von claude an unter Einstellungen → Neurodian → Claude Code: CLI-Programm.',
+notFound:'Claude Code (claude) wurde nicht gefunden. Installieren Sie Claude Code oder geben Sie den vollständigen Pfad von claude an unter Einstellungen → Neurodian → Claude Code: CLI-Programm.',notFoundCodex:'Codex (codex) wurde nicht gefunden. Installieren Sie Codex oder geben Sie den vollständigen Pfad von codex an unter Einstellungen → Neurodian → Codex: CLI-Programm.',
 tooOld:'Claude Code {version} ist für KI-Aktionen zu alt. Aktualisieren Sie auf {min} oder neuer (claude update im Terminal).',
-noClaude:'KI-Aktionen benötigen Claude Code (claude)',authHint:'Melden Sie sich an, indem Sie claude im Terminal starten.',
-failed:'{action}: {reason}',badJson:'Die Antwort von Claude Code konnte nicht gelesen werden.',noStructured:'Die Antwort hatte nicht die erwartete Form, daher wurde nichts geschrieben.',
+noCli:'KI-Aktionen benötigen {name}',authHint:'Melden Sie sich an, indem Sie claude im Terminal starten.',authHintCodex:'Melden Sie sich an, indem Sie codex im Terminal starten.',authHintRouter:'Prüfen Sie den OpenRouter-API-Schlüssel unter Einstellungen → Neurodian.',noKey:'Geben Sie den OpenRouter-API-Schlüssel unter Einstellungen → Neurodian ein.',
+failed:'{action}: {reason}',badJson:'Die Antwort von {name} konnte nicht gelesen werden.',noStructured:'Die Antwort hatte nicht die erwartete Form, daher wurde nichts geschrieben.',
 timeout:'Nach {s} Sekunden abgebrochen (Zeitlimit).',cancelled:'Abgebrochen.',cancelledAll:'Abgebrochene KI-Aktionen: {n}',nothingRunning:'Es läuft keine KI-Aktion.',
 queueFull:'Zu viele KI-Aktionen warten. Versuchen Sie es erneut, wenn einige fertig sind.',busy:'Für diesen Text läuft bereits eine KI-Aktion.',
 edited:'Der Text wurde während des Wartens geändert, daher wurde das Ergebnis darunter eingefügt statt ihn zu ersetzen.',stale:'Der Text wurde während des Wartens geändert. Das Ergebnis darunter beruht auf dem Text vor der Änderung.',cat_un:'Amtssprachen der UN',cat_eastAsia:'Ostasien',cat_southeastAsia:'Südostasien',cat_southAsia:'Südasien',cat_westCentralAsia:'West- und Zentralasien',cat_africa:'Afrika',cat_western:'Europa und Amerika',langSearch:'Nach Name, englischem Namen oder Sprachcode suchen',langPinned:'Angeheftet',langRecent:'Zuletzt',langOther:'Andere (Sprache eingeben)…',langCustomTitle:'Zielsprache',langCustomPlaceholder:'Zum Beispiel: Japanisch (Kansai)',langPin:'Anheften',langUnpin:'Lösen',instrMove:'bewegen',instrChoose:'auswählen',instrPin:'anheften oder lösen',resetDefault:'Auf Standard zurücksetzen',working:'KI arbeitet… {s} s',waitingTurn:'Wartet, bis es an der Reihe ist…',statusRunning:'KI-Aktionen: {n} laufen',fmtLinkCard:'Linkkarte',linkFormatDesc:'Eine Linkkarte zeigt Titel, Beschreibung und Bild der Seite. Eine eigene Zeile wird zur Karte; Wörter mitten im Satz werden zu einem gewöhnlichen Link.',untranslated:'Der Text kam unübersetzt zurück, daher wurde nichts geschrieben.',cat_classical:'Klassische Sprachen',enc_none:'Keine',enc_braille:'Braille',enc_morse:'Morsecode',enc_spelling:'Buchstabieralphabet',encLabel:'Kodierung',encUnsupported:'Nicht verfügbar',encTitleBraille:'Braille ({x})',encTitleMorse:'Morsecode ({x})',encTitleSpelling:'Buchstabieralphabet ({x})',encSep:', ',ueb2:'UEB Grad 2',morseWabun:'Wabun',morseIntl:'International',spellJa:'Japanisch',encSubst:'Durch andere Buchstaben ersetzt: {x}',encDropped:'Ausgelassen (kein Zeichen dafür): {x}',brailleNote:'Maschinell übertragen. Bevor Sie es einer Person geben, die Braille liest, lassen Sie es von jemandem prüfen, der sich mit Brailleübertragung auskennt.',langRemoveRecent:'Aus Zuletzt entfernen',detect:'Sprache erkennen',trSource:'Ausgangssprache',trTarget:'Zielsprache',dirFrom:'Von',dirTo:'Nach',trRun:'Übersetzen',trSwap:'Sprachen tauschen',trSourceDesc:'Die Ausgangssprache, mit der Übersetzen beginnt. „Sprache erkennen“ ermittelt die Sprache des Textes.',trTargetDesc:'Die Zielsprache für eine Ausgangssprache, die noch nicht übersetzt wurde. Bei den anderen beginnt Übersetzen mit der zuletzt dafür verwendeten Zielsprache (Englisch → Japanisch, Chinesisch → Französisch, …).',gone:'Der Text wurde während des Wartens gelöscht, daher wurde das Ergebnis nicht geschrieben.',
@@ -2252,10 +2341,10 @@ mermaidFallback:'Das Diagramm konnte nicht gezeichnet werden, daher wurde stattd
 promptTitle:'Mit Anweisung ausführen',promptPlaceholder:'Was soll mit dem ausgewählten Text geschehen? (Enter zum Ausführen, Umschalt+Enter für eine neue Zeile)',runButton:'Ausführen',
 mermaid:'Mermaid-Diagramm',table:'Tabelle',bullets:'Aufzählung',
 chooseLanguage:'Übersetzen in…',chooseFormat:'Umwandeln in…',chooseCodeLang:'Programmiersprache',chooseAction:'KI-Aktion auswählen',
-settings:'KI-Aktionen',settingsDesc:'Führt Claude Code (claude) über das Editormenü (Rechtsklick) oder die Befehlspalette auf dem ausgewählten Text oder der Zeile mit dem Cursor aus. Der ausgewählte Text und die Notiz (ohne Eigenschaften) werden an den Anbieter von Claude Code gesendet; die Websuche nutzen nur Linkkarten, Videos und, falls eingeschaltet, „Bedeutung nachschlagen“. Nur unter macOS geprüft.',
+settings:'KI-Aktionen',settingsDesc:'Wendet KI über das Editormenü (Rechtsklick) oder die Befehlspalette auf den ausgewählten Text oder die Zeile mit dem Cursor an. Der ausgewählte Text und die Notiz (ohne Eigenschaften) werden an den unten gewählten Anbieter gesendet (bei Claude Code und Codex an den Dienst, den sie nutzen); die Websuche nutzen nur Linkkarten, Videos und, falls eingeschaltet, „Bedeutung nachschlagen“. Nur unter macOS geprüft.',providerDesc:'Claude Code und Codex laufen auf diesem Computer mit ihrer eigenen Anmeldung, wie oben in diesen Einstellungen festgelegt. OpenRouter nutzt den OpenRouter-API-Schlüssel. Wird unabhängig vom Anbieter des Chatbereichs gewählt.',
 displayLang:'Sprache von Obsidian',
 linkFormat:'Format der Linkkarte',fmtMarkdown:'Markdown-Link',fmtEmbed:'Kompatibel mit Link Embed',fmtCard:'Kompatibel mit Auto Card Link',
-perAction:'Aktionen',perActionDesc:'Wie jede Aktion ihr Ergebnis schreibt und welches Modell an claude --model übergeben wird (zum Beispiel haiku). Lassen Sie das Modell leer für die Vorgabe von Claude Code.',
+perAction:'Aktionen',perActionDesc:'Wie jede Aktion ihr Ergebnis schreibt und welches Modell an claude --model übergeben wird (zum Beispiel haiku). Lassen Sie das Modell leer für die Vorgabe von Claude Code.',perActionDescCodex:'Wie jede Aktion ihr Ergebnis schreibt und welches Modell an codex --model übergeben wird. Lassen Sie das Modell leer für das Standardmodell von Codex mit geringem Denkaufwand.',perActionDescRouter:'Wie jede Aktion ihr Ergebnis schreibt und welches OpenRouter-Modell sie nutzt (Anbieter/Modell, wie auf openrouter.ai aufgeführt). Lassen Sie es leer für das OpenRouter-Modell des Chatbereichs oder openrouter/auto.',
 modeReplace:'Ersetzen',modeAppend:'Darunter einfügen',modifier:'Sondertaste zum Ersetzen der Anweisung',modifierDesc:'Halten Sie sie gedrückt, während Sie im Editormenü „Ausgewählte Anweisung ausführen“ wählen, um die Anweisung durch das Ergebnis zu ersetzen.',
 defineSearch:'Websuche bei „Bedeutung nachschlagen“ verwenden',defineSearchDesc:'Genauer, aber langsamer.',
 contextLimit:'Mit einer Anweisung gesendeter Notiztext (Zeichen)',contextLimitDesc:'Bei längeren Notizen wird nur der Abschnitt mit der Anweisung gesendet.',
@@ -2269,10 +2358,10 @@ menu:'Acciones de IA',list:'Acciones de IA…',run:'Ejecutar la instrucción sel
 translate:'Traducir…',proofread:'Corregir',summarize:'Resumir',define:'Buscar el significado',diagram:'Diagrama o tabla…',code:'Convertir en código…',
 map:'Insertar mapa',video:'Insertar vídeo',linkCard:'Crear tarjeta de enlace',cancel:'Cancelar acciones de IA',cancelOne:'Cancelar esta acción de IA',
 noTarget:'Selecciona texto o coloca el cursor en una línea con texto.',inFrontmatter:'Las acciones de IA no se ejecutan dentro de las propiedades (front matter).',
-notFound:'No se encontró Claude Code (claude). Instala Claude Code o indica la ruta completa de claude en Ajustes → Neurodian → Claude Code: Ejecutable CLI.',
+notFound:'No se encontró Claude Code (claude). Instala Claude Code o indica la ruta completa de claude en Ajustes → Neurodian → Claude Code: Ejecutable CLI.',notFoundCodex:'No se encontró Codex (codex). Instala Codex o indica la ruta completa de codex en Ajustes → Neurodian → Codex: Ejecutable CLI.',
 tooOld:'Claude Code {version} es demasiado antiguo para las acciones de IA. Actualízalo a {min} o posterior (claude update en una terminal).',
-noClaude:'Las acciones de IA necesitan Claude Code (claude)',authHint:'Inicia sesión ejecutando claude en una terminal.',
-failed:'{action}: {reason}',badJson:'No se pudo leer la respuesta de Claude Code.',noStructured:'La respuesta no tenía la forma esperada, así que no se escribió nada.',
+noCli:'Las acciones de IA necesitan {name}',authHint:'Inicia sesión ejecutando claude en una terminal.',authHintCodex:'Inicia sesión ejecutando codex en una terminal.',authHintRouter:'Revisa la clave API de OpenRouter en Ajustes → Neurodian.',noKey:'Introduce la clave API de OpenRouter en Ajustes → Neurodian.',
+failed:'{action}: {reason}',badJson:'No se pudo leer la respuesta de {name}.',noStructured:'La respuesta no tenía la forma esperada, así que no se escribió nada.',
 timeout:'Detenido tras {s} segundos (límite de tiempo).',cancelled:'Cancelado.',cancelledAll:'Acciones de IA canceladas: {n}',nothingRunning:'No hay ninguna acción de IA en curso.',
 queueFull:'Hay demasiadas acciones de IA en espera. Inténtalo de nuevo cuando terminen algunas.',busy:'Ya hay una acción de IA en curso sobre este texto.',
 edited:'El texto cambió mientras se esperaba, así que el resultado se añadió debajo en lugar de reemplazarlo.',stale:'El texto cambió mientras se esperaba. El resultado de debajo se hizo a partir del texto anterior al cambio.',cat_un:'Idiomas oficiales de la ONU',cat_eastAsia:'Asia oriental',cat_southeastAsia:'Sudeste asiático',cat_southAsia:'Asia meridional',cat_westCentralAsia:'Asia occidental y central',cat_africa:'África',cat_western:'Europa y América',langSearch:'Buscar por nombre, nombre en inglés o código de idioma',langPinned:'Fijado',langRecent:'Reciente',langOther:'Otro (escribir un idioma)…',langCustomTitle:'Idioma de destino',langCustomPlaceholder:'Por ejemplo: japonés (Kansai)',langPin:'Fijar',langUnpin:'Dejar de fijar',instrMove:'para moverse',instrChoose:'para elegir',instrPin:'para fijar o dejar de fijar',resetDefault:'Restablecer',working:'La IA está trabajando… {s} s',waitingTurn:'Esperando su turno…',statusRunning:'Acciones de IA: {n} en curso',fmtLinkCard:'Tarjeta de enlace',linkFormatDesc:'La tarjeta de enlace muestra el título, la descripción y la imagen de la página. Una línea independiente se convierte en tarjeta; las palabras dentro de una frase, en un enlace normal.',untranslated:'El texto volvió sin traducir, así que no se escribió nada.',cat_classical:'Lenguas clásicas',enc_none:'Ninguna',enc_braille:'Braille',enc_morse:'Código morse',enc_spelling:'Alfabeto de deletreo',encLabel:'Codificar como',encUnsupported:'No disponible',encTitleBraille:'Braille ({x})',encTitleMorse:'Código morse ({x})',encTitleSpelling:'Alfabeto de deletreo ({x})',encSep:', ',ueb2:'UEB grado 2',morseWabun:'Wabun',morseIntl:'Internacional',spellJa:'Japonés',encSubst:'Enviadas como otras letras: {x}',encDropped:'Omitidos (sin signo propio): {x}',brailleNote:'Conversión automática. Antes de dársela a una persona que lea braille, pide que la revise alguien que conozca la transcripción al braille.',langRemoveRecent:'Quitar de recientes',detect:'Detectar idioma',trSource:'Idioma de origen',trTarget:'Idioma de destino',dirFrom:'De',dirTo:'A',trRun:'Traducir',trSwap:'Intercambiar idiomas',trSourceDesc:'El idioma de origen con el que se abre Traducir. «Detectar idioma» reconoce el idioma del texto.',trTargetDesc:'El idioma de destino para un idioma de origen que aún no se ha traducido. Para los demás, Traducir empieza con el último destino usado para ese idioma (inglés → japonés, chino → francés, …).',gone:'El texto se eliminó mientras se esperaba, así que no se escribió el resultado.',
@@ -2284,10 +2373,10 @@ mermaidFallback:'No se pudo dibujar el diagrama, así que se escribió una lista
 promptTitle:'Ejecutar con una instrucción',promptPlaceholder:'¿Qué hay que hacer con el texto seleccionado? (Intro para ejecutar, Mayús+Intro para una nueva línea)',runButton:'Ejecutar',
 mermaid:'Diagrama Mermaid',table:'Tabla',bullets:'Lista con viñetas',
 chooseLanguage:'Traducir a…',chooseFormat:'Convertir en…',chooseCodeLang:'Lenguaje de programación',chooseAction:'Elige una acción de IA',
-settings:'Acciones de IA',settingsDesc:'Ejecuta Claude Code (claude) sobre el texto seleccionado, o la línea del cursor, desde el menú del editor (clic derecho) o la paleta de comandos. El texto seleccionado y la nota (sin propiedades) se envían al proveedor de Claude Code; la búsqueda web solo la usan las tarjetas de enlace, los vídeos y, si está activado, «Buscar el significado». Comprobado solo en macOS.',
+settings:'Acciones de IA',settingsDesc:'Aplica IA al texto seleccionado, o a la línea del cursor, desde el menú del editor (clic derecho) o la paleta de comandos. El texto seleccionado y la nota (sin propiedades) se envían al proveedor elegido abajo (con Claude Code y Codex, al servicio que usan); la búsqueda web solo la usan las tarjetas de enlace, los vídeos y, si está activado, «Buscar el significado». Comprobado solo en macOS.',providerDesc:'Claude Code y Codex se ejecutan en este equipo con su propio inicio de sesión, según lo indicado al principio de estos ajustes. OpenRouter usa la clave API de OpenRouter. Se elige aparte del proveedor del panel de chat.',
 displayLang:'Idioma de Obsidian',
 linkFormat:'Formato de la tarjeta de enlace',fmtMarkdown:'Enlace Markdown',fmtEmbed:'Compatible con Link Embed',fmtCard:'Compatible con Auto Card Link',
-perAction:'Acciones',perActionDesc:'Cómo escribe cada acción su resultado y el modelo que se pasa a claude --model (por ejemplo haiku). Deja el modelo vacío para usar el predeterminado de Claude Code.',
+perAction:'Acciones',perActionDesc:'Cómo escribe cada acción su resultado y el modelo que se pasa a claude --model (por ejemplo haiku). Deja el modelo vacío para usar el predeterminado de Claude Code.',perActionDescCodex:'Cómo escribe cada acción su resultado y el modelo que se pasa a codex --model. Deja el modelo vacío para usar el modelo predeterminado de Codex con poco esfuerzo de razonamiento.',perActionDescRouter:'Cómo escribe cada acción su resultado y el modelo de OpenRouter (proveedor/modelo, como aparece en openrouter.ai). Déjalo vacío para usar el modelo de OpenRouter del panel, o openrouter/auto.',
 modeReplace:'Reemplazar',modeAppend:'Añadir debajo',modifier:'Tecla modificadora para reemplazar la instrucción',modifierDesc:'Mantenla pulsada al elegir «Ejecutar la instrucción seleccionada» en el menú del editor para reemplazar la instrucción por el resultado.',
 defineSearch:'Usar la búsqueda web en «Buscar el significado»',defineSearchDesc:'Más preciso, pero más lento.',
 contextLimit:'Texto de la nota enviado con una instrucción (caracteres)',contextLimitDesc:'En una nota más larga, solo se envía la sección que contiene la instrucción.',
@@ -2301,10 +2390,10 @@ menu:'Actions IA',list:'Actions IA…',run:'Exécuter l’instruction sélection
 translate:'Traduire…',proofread:'Corriger',summarize:'Résumer',define:'Chercher le sens',diagram:'Diagramme ou tableau…',code:'Transformer en code…',
 map:'Intégrer une carte',video:'Intégrer une vidéo',linkCard:'Créer une carte de lien',cancel:'Annuler les actions IA',cancelOne:'Annuler cette action IA',
 noTarget:'Sélectionnez du texte ou placez le curseur sur une ligne contenant du texte.',inFrontmatter:'Les actions IA ne s’exécutent pas dans les propriétés (front matter).',
-notFound:'Claude Code (claude) est introuvable. Installez Claude Code ou indiquez le chemin complet de claude dans Paramètres → Neurodian → Claude Code : Exécutable CLI.',
+notFound:'Claude Code (claude) est introuvable. Installez Claude Code ou indiquez le chemin complet de claude dans Paramètres → Neurodian → Claude Code : Exécutable CLI.',notFoundCodex:'Codex (codex) est introuvable. Installez Codex ou indiquez le chemin complet de codex dans Paramètres → Neurodian → Codex : Exécutable CLI.',
 tooOld:'Claude Code {version} est trop ancien pour les actions IA. Mettez-le à jour vers {min} ou plus récent (claude update dans un terminal).',
-noClaude:'Les actions IA nécessitent Claude Code (claude)',authHint:'Connectez-vous en lançant claude dans un terminal.',
-failed:'{action} : {reason}',badJson:'La réponse de Claude Code n’a pas pu être lue.',noStructured:'La réponse n’avait pas la forme attendue ; rien n’a été écrit.',
+noCli:'Les actions IA nécessitent {name}',authHint:'Connectez-vous en lançant claude dans un terminal.',authHintCodex:'Connectez-vous en lançant codex dans un terminal.',authHintRouter:'Vérifiez la clé API OpenRouter dans Paramètres → Neurodian.',noKey:'Saisissez la clé API OpenRouter dans Paramètres → Neurodian.',
+failed:'{action} : {reason}',badJson:'La réponse de {name} n’a pas pu être lue.',noStructured:'La réponse n’avait pas la forme attendue ; rien n’a été écrit.',
 timeout:'Arrêté après {s} secondes (délai maximal).',cancelled:'Annulé.',cancelledAll:'Actions IA annulées : {n}',nothingRunning:'Aucune action IA n’est en cours.',
 queueFull:'Trop d’actions IA sont en attente. Réessayez quand certaines seront terminées.',busy:'Une action IA est déjà en cours sur ce texte.',
 edited:'Le texte a changé pendant l’attente ; le résultat a été ajouté en dessous au lieu de le remplacer.',stale:'Le texte a changé pendant l’attente. Le résultat ajouté en dessous repose sur le texte d’avant la modification.',cat_un:'Langues officielles de l’ONU',cat_eastAsia:'Asie de l’Est',cat_southeastAsia:'Asie du Sud-Est',cat_southAsia:'Asie du Sud',cat_westCentralAsia:'Asie occidentale et centrale',cat_africa:'Afrique',cat_western:'Europe et Amériques',langSearch:'Rechercher par nom, nom anglais ou code de langue',langPinned:'Épinglée',langRecent:'Récente',langOther:'Autre (saisir une langue)…',langCustomTitle:'Langue cible',langCustomPlaceholder:'Par exemple : japonais (Kansai)',langPin:'Épingler',langUnpin:'Désépingler',instrMove:'pour se déplacer',instrChoose:'pour choisir',instrPin:'pour épingler ou désépingler',resetDefault:'Rétablir la valeur par défaut',working:'L’IA travaille… {s} s',waitingTurn:'En attente de son tour…',statusRunning:'Actions IA : {n} en cours',fmtLinkCard:'Carte de lien',linkFormatDesc:'Une carte de lien affiche le titre, la description et l’image de la page. Une ligne à part devient une carte ; des mots au milieu d’une phrase deviennent un lien ordinaire.',untranslated:'Le texte est revenu sans être traduit : rien n’a été écrit.',cat_classical:'Langues classiques',enc_none:'Aucun',enc_braille:'Braille',enc_morse:'Code Morse',enc_spelling:'Alphabet d’épellation',encLabel:'Encoder en',encUnsupported:'Non disponible',encTitleBraille:'Braille ({x})',encTitleMorse:'Code Morse ({x})',encTitleSpelling:'Alphabet d’épellation ({x})',encSep:', ',ueb2:'UEB niveau 2',morseWabun:'Wabun',morseIntl:'International',spellJa:'Japonais',encSubst:'Remplacées par d’autres lettres : {x}',encDropped:'Omis (aucun signe) : {x}',brailleNote:'Conversion automatique. Avant de la remettre à une personne qui lit le braille, faites-la vérifier par quelqu’un qui connaît la transcription braille.',langRemoveRecent:'Retirer des récentes',detect:'Détecter la langue',trSource:'Langue source',trTarget:'Langue cible',dirFrom:'De',dirTo:'Vers',trRun:'Traduire',trSwap:'Inverser les langues',trSourceDesc:'La langue source à l’ouverture de Traduire. « Détecter la langue » reconnaît la langue du texte.',trTargetDesc:'La langue cible pour une langue source pas encore traduite. Pour les autres, Traduire commence par la dernière cible utilisée pour cette langue (anglais → japonais, chinois → français, …).',gone:'Le texte a été supprimé pendant l’attente ; le résultat n’a pas été écrit.',
@@ -2316,10 +2405,10 @@ mermaidFallback:'Le diagramme n’a pas pu être dessiné ; une liste a été é
 promptTitle:'Exécuter avec une instruction',promptPlaceholder:'Que faire du texte sélectionné ? (Entrée pour exécuter, Maj+Entrée pour un saut de ligne)',runButton:'Exécuter',
 mermaid:'Diagramme Mermaid',table:'Tableau',bullets:'Liste à puces',
 chooseLanguage:'Traduire en…',chooseFormat:'Transformer en…',chooseCodeLang:'Langage de programmation',chooseAction:'Choisir une action IA',
-settings:'Actions IA',settingsDesc:'Exécute Claude Code (claude) sur le texte sélectionné, ou la ligne du curseur, depuis le menu de l’éditeur (clic droit) ou la palette de commandes. Le texte sélectionné et la note (sans les propriétés) sont envoyés au fournisseur de Claude Code ; la recherche web n’est utilisée que par les cartes de lien, les vidéos et, si elle est activée, « Chercher le sens ». Vérifié sur macOS uniquement.',
+settings:'Actions IA',settingsDesc:'Applique l’IA au texte sélectionné, ou à la ligne du curseur, depuis le menu de l’éditeur (clic droit) ou la palette de commandes. Le texte sélectionné et la note (sans les propriétés) sont envoyés au fournisseur choisi ci-dessous (pour Claude Code et Codex, au service qu’ils utilisent) ; la recherche web n’est utilisée que par les cartes de lien, les vidéos et, si elle est activée, « Chercher le sens ». Vérifié sur macOS uniquement.',providerDesc:'Claude Code et Codex s’exécutent sur cet ordinateur avec leur propre connexion, réglée en haut de ces paramètres. OpenRouter utilise la clé API OpenRouter. Choisi indépendamment du fournisseur du panneau de discussion.',
 displayLang:'Langue d’Obsidian',
 linkFormat:'Format de la carte de lien',fmtMarkdown:'Lien Markdown',fmtEmbed:'Compatible Link Embed',fmtCard:'Compatible Auto Card Link',
-perAction:'Actions',perActionDesc:'Comment chaque action écrit son résultat, et le modèle transmis à claude --model (par exemple haiku). Laissez le modèle vide pour celui de Claude Code par défaut.',
+perAction:'Actions',perActionDesc:'Comment chaque action écrit son résultat, et le modèle transmis à claude --model (par exemple haiku). Laissez le modèle vide pour celui de Claude Code par défaut.',perActionDescCodex:'Comment chaque action écrit son résultat, et le modèle transmis à codex --model. Laissez le modèle vide pour le modèle par défaut de Codex, avec un effort de réflexion faible.',perActionDescRouter:'Comment chaque action écrit son résultat, et le modèle OpenRouter (fournisseur/modèle, tel qu’indiqué sur openrouter.ai). Laissez-le vide pour le modèle OpenRouter du panneau, ou openrouter/auto.',
 modeReplace:'Remplacer',modeAppend:'Ajouter en dessous',modifier:'Touche de modification pour remplacer l’instruction',modifierDesc:'Maintenez-la en choisissant « Exécuter l’instruction sélectionnée » dans le menu de l’éditeur pour remplacer l’instruction par le résultat.',
 defineSearch:'Utiliser la recherche web dans « Chercher le sens »',defineSearchDesc:'Plus précis, mais plus lent.',
 contextLimit:'Texte de la note envoyé avec une instruction (caractères)',contextLimitDesc:'Pour une note plus longue, seule la section contenant l’instruction est envoyée.',
@@ -2333,10 +2422,10 @@ menu:'Aksi AI',list:'Aksi AI…',run:'Jalankan instruksi terpilih',runReplace:'J
 translate:'Terjemahkan…',proofread:'Koreksi',summarize:'Ringkas',define:'Cari arti',diagram:'Diagram atau tabel…',code:'Jadikan kode…',
 map:'Sematkan peta',video:'Sematkan video',linkCard:'Buat kartu tautan',cancel:'Batalkan aksi AI',cancelOne:'Batalkan aksi AI ini',
 noTarget:'Pilih teks, atau letakkan kursor pada baris yang berisi teks.',inFrontmatter:'Aksi AI tidak berjalan di dalam properti (front matter).',
-notFound:'Claude Code (claude) tidak ditemukan. Pasang Claude Code, atau isi jalur lengkap claude di Pengaturan → Neurodian → Claude Code: Program CLI.',
+notFound:'Claude Code (claude) tidak ditemukan. Pasang Claude Code, atau isi jalur lengkap claude di Pengaturan → Neurodian → Claude Code: Program CLI.',notFoundCodex:'Codex (codex) tidak ditemukan. Pasang Codex, atau isi jalur lengkap codex di Pengaturan → Neurodian → Codex: Program CLI.',
 tooOld:'Claude Code {version} terlalu lama untuk aksi AI. Perbarui ke {min} atau lebih baru (claude update di terminal).',
-noClaude:'Aksi AI memerlukan Claude Code (claude)',authHint:'Masuk dengan menjalankan claude di terminal.',
-failed:'{action}: {reason}',badJson:'Jawaban dari Claude Code tidak dapat dibaca.',noStructured:'Jawaban tidak berbentuk seperti yang diharapkan, jadi tidak ada yang ditulis.',
+noCli:'Aksi AI memerlukan {name}',authHint:'Masuk dengan menjalankan claude di terminal.',authHintCodex:'Masuk dengan menjalankan codex di terminal.',authHintRouter:'Periksa kunci API OpenRouter di Pengaturan → Neurodian.',noKey:'Isi kunci API OpenRouter di Pengaturan → Neurodian.',
+failed:'{action}: {reason}',badJson:'Jawaban dari {name} tidak dapat dibaca.',noStructured:'Jawaban tidak berbentuk seperti yang diharapkan, jadi tidak ada yang ditulis.',
 timeout:'Dihentikan setelah {s} detik (batas waktu).',cancelled:'Dibatalkan.',cancelledAll:'Aksi AI dibatalkan: {n}',nothingRunning:'Tidak ada aksi AI yang berjalan.',
 queueFull:'Terlalu banyak aksi AI yang menunggu. Coba lagi setelah beberapa selesai.',busy:'Aksi AI sudah berjalan pada teks ini.',
 edited:'Teks berubah selama menunggu, jadi hasilnya ditambahkan di bawahnya alih-alih menggantinya.',stale:'Teks berubah selama menunggu. Hasil di bawahnya dibuat dari teks sebelum diubah.',cat_un:'Bahasa resmi PBB',cat_eastAsia:'Asia Timur',cat_southeastAsia:'Asia Tenggara',cat_southAsia:'Asia Selatan',cat_westCentralAsia:'Asia Barat dan Tengah',cat_africa:'Afrika',cat_western:'Eropa dan Amerika',langSearch:'Cari menurut nama, nama Inggris, atau kode bahasa',langPinned:'Disematkan',langRecent:'Terbaru',langOther:'Lainnya (ketik bahasa)…',langCustomTitle:'Bahasa tujuan',langCustomPlaceholder:'Misalnya: Jepang (Kansai)',langPin:'Sematkan',langUnpin:'Lepas sematan',instrMove:'untuk berpindah',instrChoose:'untuk memilih',instrPin:'untuk menyematkan atau melepas',resetDefault:'Kembalikan ke bawaan',working:'AI sedang bekerja… {s} dtk',waitingTurn:'Menunggu giliran…',statusRunning:'Aksi AI: {n} berjalan',fmtLinkCard:'Kartu tautan',linkFormatDesc:'Kartu tautan menampilkan judul, deskripsi, dan gambar halaman. Baris tersendiri menjadi kartu; kata di tengah kalimat menjadi tautan biasa.',untranslated:'Teks kembali tanpa diterjemahkan, jadi tidak ada yang ditulis.',cat_classical:'Bahasa klasik',enc_none:'Tidak ada',enc_braille:'Braille',enc_morse:'Kode Morse',enc_spelling:'Alfabet ejaan',encLabel:'Kodekan sebagai',encUnsupported:'Tidak tersedia',encTitleBraille:'Braille ({x})',encTitleMorse:'Kode Morse ({x})',encTitleSpelling:'Alfabet ejaan ({x})',encSep:', ',ueb2:'UEB tingkat 2',morseWabun:'Wabun',morseIntl:'Internasional',spellJa:'Jepang',encSubst:'Dikirim sebagai huruf lain: {x}',encDropped:'Dilewati (tidak ada tandanya): {x}',brailleNote:'Hasil konversi mesin. Sebelum diberikan kepada pembaca braille, mintalah orang yang memahami transkripsi braille untuk memeriksanya.',langRemoveRecent:'Hapus dari terbaru',detect:'Deteksi bahasa',trSource:'Bahasa sumber',trTarget:'Bahasa tujuan',dirFrom:'Dari',dirTo:'Ke',trRun:'Terjemahkan',trSwap:'Tukar bahasa',trSourceDesc:'Bahasa sumber saat Terjemahkan dibuka. “Deteksi bahasa” mengenali bahasa teks.',trTargetDesc:'Bahasa tujuan untuk bahasa sumber yang belum pernah diterjemahkan. Untuk yang lain, Terjemahkan dimulai dengan tujuan terakhir untuk bahasa itu (Inggris → Jepang, Tionghoa → Prancis, …).',gone:'Teks dihapus selama menunggu, jadi hasilnya tidak ditulis.',
@@ -2348,10 +2437,10 @@ mermaidFallback:'Diagram tidak dapat digambar, jadi ditulis daftar sebagai ganti
 promptTitle:'Jalankan dengan instruksi',promptPlaceholder:'Apa yang harus dilakukan pada teks terpilih? (Enter untuk menjalankan, Shift+Enter untuk baris baru)',runButton:'Jalankan',
 mermaid:'Diagram Mermaid',table:'Tabel',bullets:'Daftar berbutir',
 chooseLanguage:'Terjemahkan ke…',chooseFormat:'Jadikan…',chooseCodeLang:'Bahasa pemrograman',chooseAction:'Pilih aksi AI',
-settings:'Aksi AI',settingsDesc:'Menjalankan Claude Code (claude) pada teks terpilih, atau baris kursor, dari menu editor (klik kanan) atau palet perintah. Teks terpilih dan catatan (tanpa properti) dikirim ke penyedia Claude Code; pencarian web hanya dipakai oleh kartu tautan, video, dan “Cari arti” jika diaktifkan. Baru diperiksa di macOS.',
+settings:'Aksi AI',settingsDesc:'Menerapkan AI pada teks terpilih, atau baris kursor, dari menu editor (klik kanan) atau palet perintah. Teks terpilih dan catatan (tanpa properti) dikirim ke penyedia yang dipilih di bawah (untuk Claude Code dan Codex, ke layanan yang mereka pakai); pencarian web hanya dipakai oleh kartu tautan, video, dan “Cari arti” jika diaktifkan. Baru diperiksa di macOS.',providerDesc:'Claude Code dan Codex berjalan di komputer ini dengan proses masuk masing-masing, sesuai pengaturan di bagian atas. OpenRouter memakai kunci API OpenRouter. Dipilih terpisah dari penyedia panel obrolan.',
 displayLang:'Bahasa Obsidian',
 linkFormat:'Format kartu tautan',fmtMarkdown:'Tautan Markdown',fmtEmbed:'Kompatibel dengan Link Embed',fmtCard:'Kompatibel dengan Auto Card Link',
-perAction:'Aksi',perActionDesc:'Cara setiap aksi menulis hasilnya, dan model yang diberikan ke claude --model (misalnya haiku). Kosongkan model untuk memakai bawaan Claude Code.',
+perAction:'Aksi',perActionDesc:'Cara setiap aksi menulis hasilnya, dan model yang diberikan ke claude --model (misalnya haiku). Kosongkan model untuk memakai bawaan Claude Code.',perActionDescCodex:'Cara setiap aksi menulis hasilnya, dan model yang diberikan ke codex --model. Kosongkan model untuk memakai model bawaan Codex dengan upaya penalaran rendah.',perActionDescRouter:'Cara setiap aksi menulis hasilnya, dan model OpenRouter (penyedia/model, seperti tercantum di openrouter.ai). Kosongkan untuk memakai model OpenRouter di panel, atau openrouter/auto.',
 modeReplace:'Ganti',modeAppend:'Tambah di bawah',modifier:'Tombol pengubah untuk mengganti instruksi',modifierDesc:'Tahan tombol ini saat memilih “Jalankan instruksi terpilih” di menu editor untuk mengganti instruksi dengan hasilnya.',
 defineSearch:'Gunakan pencarian web pada “Cari arti”',defineSearchDesc:'Lebih akurat, tetapi lebih lambat.',
 contextLimit:'Teks catatan yang dikirim bersama instruksi (karakter)',contextLimitDesc:'Untuk catatan yang lebih panjang, hanya bagian yang berisi instruksi yang dikirim.',
@@ -2365,10 +2454,10 @@ menu:'Azioni IA',list:'Azioni IA…',run:'Esegui l’istruzione selezionata',run
 translate:'Traduci…',proofread:'Correggi',summarize:'Riassumi',define:'Cerca il significato',diagram:'Diagramma o tabella…',code:'Trasforma in codice…',
 map:'Incorpora mappa',video:'Incorpora video',linkCard:'Crea scheda link',cancel:'Annulla azioni IA',cancelOne:'Annulla questa azione IA',
 noTarget:'Seleziona del testo o posiziona il cursore su una riga con testo.',inFrontmatter:'Le azioni IA non si eseguono nelle proprietà (front matter).',
-notFound:'Claude Code (claude) non trovato. Installa Claude Code oppure inserisci il percorso completo di claude in Impostazioni → Neurodian → Claude Code: Eseguibile CLI.',
+notFound:'Claude Code (claude) non trovato. Installa Claude Code oppure inserisci il percorso completo di claude in Impostazioni → Neurodian → Claude Code: Eseguibile CLI.',notFoundCodex:'Codex (codex) non trovato. Installa Codex oppure inserisci il percorso completo di codex in Impostazioni → Neurodian → Codex: Eseguibile CLI.',
 tooOld:'Claude Code {version} è troppo vecchio per le azioni IA. Aggiornalo a {min} o successivo (claude update in un terminale).',
-noClaude:'Le azioni IA richiedono Claude Code (claude)',authHint:'Accedi eseguendo claude in un terminale.',
-failed:'{action}: {reason}',badJson:'Non è stato possibile leggere la risposta di Claude Code.',noStructured:'La risposta non aveva la forma prevista, quindi non è stato scritto nulla.',
+noCli:'Le azioni IA richiedono {name}',authHint:'Accedi eseguendo claude in un terminale.',authHintCodex:'Accedi eseguendo codex in un terminale.',authHintRouter:'Controlla la chiave API OpenRouter in Impostazioni → Neurodian.',noKey:'Inserisci la chiave API OpenRouter in Impostazioni → Neurodian.',
+failed:'{action}: {reason}',badJson:'Non è stato possibile leggere la risposta di {name}.',noStructured:'La risposta non aveva la forma prevista, quindi non è stato scritto nulla.',
 timeout:'Interrotto dopo {s} secondi (limite di tempo).',cancelled:'Annullato.',cancelledAll:'Azioni IA annullate: {n}',nothingRunning:'Nessuna azione IA in corso.',
 queueFull:'Troppe azioni IA in attesa. Riprova quando alcune saranno terminate.',busy:'Su questo testo è già in corso un’azione IA.',
 edited:'Il testo è cambiato durante l’attesa, quindi il risultato è stato aggiunto sotto invece di sostituirlo.',stale:'Il testo è cambiato durante l’attesa. Il risultato sotto si basa sul testo prima della modifica.',cat_un:'Lingue ufficiali dell’ONU',cat_eastAsia:'Asia orientale',cat_southeastAsia:'Sud-est asiatico',cat_southAsia:'Asia meridionale',cat_westCentralAsia:'Asia occidentale e centrale',cat_africa:'Africa',cat_western:'Europa e Americhe',langSearch:'Cerca per nome, nome inglese o codice della lingua',langPinned:'Fissata',langRecent:'Recente',langOther:'Altra (scrivi una lingua)…',langCustomTitle:'Lingua di destinazione',langCustomPlaceholder:'Per esempio: giapponese (Kansai)',langPin:'Fissa',langUnpin:'Rimuovi',instrMove:'per spostarti',instrChoose:'per scegliere',instrPin:'per fissare o rimuovere',resetDefault:'Ripristina predefinito',working:'L’IA sta lavorando… {s} s',waitingTurn:'In attesa del proprio turno…',statusRunning:'Azioni IA: {n} in corso',fmtLinkCard:'Scheda link',linkFormatDesc:'La scheda link mostra titolo, descrizione e immagine della pagina. Una riga a sé diventa una scheda; le parole dentro una frase diventano un link normale.',untranslated:'Il testo è tornato senza traduzione, quindi non è stato scritto nulla.',cat_classical:'Lingue classiche',enc_none:'Nessuna',enc_braille:'Braille',enc_morse:'Codice Morse',enc_spelling:'Alfabeto fonetico',encLabel:'Codifica',encUnsupported:'Non disponibile',encTitleBraille:'Braille ({x})',encTitleMorse:'Codice Morse ({x})',encTitleSpelling:'Alfabeto fonetico ({x})',encSep:', ',ueb2:'UEB grado 2',morseWabun:'Wabun',morseIntl:'Internazionale',spellJa:'Giapponese',encSubst:'Sostituite da altre lettere: {x}',encDropped:'Omessi (senza segno): {x}',brailleNote:'Conversione automatica. Prima di consegnarla a chi legge il braille, falla controllare da una persona esperta di trascrizione braille.',langRemoveRecent:'Rimuovi dai recenti',detect:'Rileva lingua',trSource:'Lingua di partenza',trTarget:'Lingua di destinazione',dirFrom:'Da',dirTo:'A',trRun:'Traduci',trSwap:'Scambia le lingue',trSourceDesc:'La lingua di partenza all’apertura di Traduci. «Rileva lingua» riconosce la lingua del testo.',trTargetDesc:'La lingua di destinazione per una lingua di partenza non ancora tradotta. Per le altre, Traduci parte dall’ultima destinazione usata per quella lingua (inglese → giapponese, cinese → francese, …).',gone:'Il testo è stato eliminato durante l’attesa, quindi il risultato non è stato scritto.',
@@ -2380,10 +2469,10 @@ mermaidFallback:'Non è stato possibile disegnare il diagramma, quindi è stato 
 promptTitle:'Esegui con un’istruzione',promptPlaceholder:'Cosa fare con il testo selezionato? (Invio per eseguire, Maiusc+Invio per andare a capo)',runButton:'Esegui',
 mermaid:'Diagramma Mermaid',table:'Tabella',bullets:'Elenco puntato',
 chooseLanguage:'Traduci in…',chooseFormat:'Trasforma in…',chooseCodeLang:'Linguaggio di programmazione',chooseAction:'Scegli un’azione IA',
-settings:'Azioni IA',settingsDesc:'Esegue Claude Code (claude) sul testo selezionato, o sulla riga del cursore, dal menu dell’editor (clic destro) o dalla tavolozza dei comandi. Il testo selezionato e la nota (senza proprietà) vengono inviati al fornitore di Claude Code; la ricerca web è usata solo da schede link, video e, se attivata, «Cerca il significato». Verificato solo su macOS.',
+settings:'Azioni IA',settingsDesc:'Applica l’IA al testo selezionato, o alla riga del cursore, dal menu dell’editor (clic destro) o dalla tavolozza dei comandi. Il testo selezionato e la nota (senza proprietà) vengono inviati al fornitore scelto qui sotto (per Claude Code e Codex, al servizio che usano); la ricerca web è usata solo da schede link, video e, se attivata, «Cerca il significato». Verificato solo su macOS.',providerDesc:'Claude Code e Codex vengono eseguiti su questo computer con il proprio accesso, impostato in cima a queste impostazioni. OpenRouter usa la chiave API OpenRouter. Si sceglie separatamente dal fornitore del pannello di chat.',
 displayLang:'Lingua di Obsidian',
 linkFormat:'Formato della scheda link',fmtMarkdown:'Link Markdown',fmtEmbed:'Compatibile con Link Embed',fmtCard:'Compatibile con Auto Card Link',
-perAction:'Azioni',perActionDesc:'Come ogni azione scrive il risultato e il modello passato a claude --model (per esempio haiku). Lascia vuoto il modello per usare quello predefinito di Claude Code.',
+perAction:'Azioni',perActionDesc:'Come ogni azione scrive il risultato e il modello passato a claude --model (per esempio haiku). Lascia vuoto il modello per usare quello predefinito di Claude Code.',perActionDescCodex:'Come ogni azione scrive il risultato e il modello passato a codex --model. Lascia vuoto il modello per usare quello predefinito di Codex con sforzo di ragionamento basso.',perActionDescRouter:'Come ogni azione scrive il risultato e il modello OpenRouter (fornitore/modello, come elencato su openrouter.ai). Lascialo vuoto per usare il modello OpenRouter del pannello, oppure openrouter/auto.',
 modeReplace:'Sostituisci',modeAppend:'Aggiungi sotto',modifier:'Tasto modificatore per sostituire l’istruzione',modifierDesc:'Tienilo premuto mentre scegli «Esegui l’istruzione selezionata» nel menu dell’editor per sostituire l’istruzione con il risultato.',
 defineSearch:'Usa la ricerca web in «Cerca il significato»',defineSearchDesc:'Più preciso, ma più lento.',
 contextLimit:'Testo della nota inviato con un’istruzione (caratteri)',contextLimitDesc:'Per una nota più lunga viene inviata solo la sezione con l’istruzione.',
@@ -2397,10 +2486,10 @@ menu:'AI 작업',list:'AI 작업…',run:'선택한 지시 실행',runReplace:'�
 translate:'번역…',proofread:'교정',summarize:'요약',define:'뜻 찾기',diagram:'도해·표로…',code:'코드로…',
 map:'지도 삽입',video:'동영상 삽입',linkCard:'링크 카드 만들기',cancel:'AI 작업 중단',cancelOne:'이 AI 작업 중단',
 noTarget:'텍스트를 선택하거나 텍스트가 있는 줄에 커서를 두세요.',inFrontmatter:'속성(프런트매터) 안에서는 AI 작업을 실행할 수 없습니다.',
-notFound:'Claude Code(claude)를 찾을 수 없습니다. Claude Code를 설치하거나 설정 → Neurodian → Claude Code: CLI 실행 파일에 claude의 전체 경로를 입력하세요.',
+notFound:'Claude Code(claude)를 찾을 수 없습니다. Claude Code를 설치하거나 설정 → Neurodian → Claude Code: CLI 실행 파일에 claude의 전체 경로를 입력하세요.',notFoundCodex:'Codex(codex)를 찾을 수 없습니다. Codex를 설치하거나 설정 → Neurodian → Codex: CLI 실행 파일에 codex의 전체 경로를 입력하세요.',
 tooOld:'Claude Code {version}은(는) AI 작업에 쓰기에는 오래된 버전입니다. {min} 이상으로 업데이트하세요(터미널에서 claude update).',
-noClaude:'AI 작업에는 Claude Code(claude)가 필요합니다',authHint:'터미널에서 claude를 실행해 로그인하세요.',
-failed:'{action}: {reason}',badJson:'Claude Code의 응답을 읽을 수 없습니다.',noStructured:'응답이 예상한 형식이 아니어서 아무것도 쓰지 않았습니다.',
+noCli:'AI 작업에는 {name}가 필요합니다',authHint:'터미널에서 claude를 실행해 로그인하세요.',authHintCodex:'터미널에서 codex를 실행해 로그인하세요.',authHintRouter:'설정 → Neurodian에서 OpenRouter API 키를 확인하세요.',noKey:'설정 → Neurodian에서 OpenRouter API 키를 입력하세요.',
+failed:'{action}: {reason}',badJson:'{name}의 응답을 읽을 수 없습니다.',noStructured:'응답이 예상한 형식이 아니어서 아무것도 쓰지 않았습니다.',
 timeout:'{s}초 제한 시간을 넘어 중단했습니다.',cancelled:'중단했습니다.',cancelledAll:'AI 작업을 중단했습니다: {n}개',nothingRunning:'실행 중인 AI 작업이 없습니다.',
 queueFull:'대기 중인 AI 작업이 너무 많습니다. 일부가 끝난 뒤 다시 시도하세요.',busy:'이 텍스트에서 이미 AI 작업이 실행 중입니다.',
 edited:'기다리는 동안 텍스트가 바뀌어, 바꾸지 않고 바로 아래에 결과를 추가했습니다.',stale:'기다리는 동안 텍스트가 바뀌었습니다. 아래의 결과는 바뀌기 전 텍스트를 바탕으로 한 것입니다.',cat_un:'유엔 공용어',cat_eastAsia:'동아시아',cat_southeastAsia:'동남아시아',cat_southAsia:'남아시아',cat_westCentralAsia:'서아시아·중앙아시아',cat_africa:'아프리카',cat_western:'유럽·아메리카',langSearch:'이름, 영어 이름, 언어 코드로 검색',langPinned:'고정됨',langRecent:'최근',langOther:'기타(언어 직접 입력)…',langCustomTitle:'번역할 언어',langCustomPlaceholder:'예: 일본어(간사이)',langPin:'고정',langUnpin:'고정 해제',instrMove:'이동',instrChoose:'선택',instrPin:'고정 전환',resetDefault:'기본값으로 되돌리기',working:'AI 처리 중… {s}초',waitingTurn:'차례를 기다리는 중…',statusRunning:'AI 작업: {n}개 처리 중',fmtLinkCard:'링크 카드',linkFormatDesc:'링크 카드에는 페이지의 제목, 설명, 이미지가 표시됩니다. 따로 떨어진 줄은 카드가 되고, 문장 속 단어는 일반 링크가 됩니다.',untranslated:'번역되지 않은 채 돌아와서 아무것도 쓰지 않았습니다.',cat_classical:'고전어',enc_none:'없음',enc_braille:'점자',enc_morse:'모스 부호',enc_spelling:'통화표',encLabel:'부호화',encUnsupported:'지원 안 함',encTitleBraille:'점자 ({x})',encTitleMorse:'모스 부호 ({x})',encTitleSpelling:'통화표 ({x})',encSep:', ',ueb2:'UEB 2급',morseWabun:'와분',morseIntl:'국제',spellJa:'일본어',encSubst:'다른 글자로 바꾼 문자: {x}',encDropped:'부호가 없어 뺀 문자: {x}',brailleNote:'기계로 변환한 결과입니다. 점자를 읽는 분께 드리기 전에 점역에 밝은 사람의 확인을 받으시기를 권합니다.',langRemoveRecent:'최근 목록에서 삭제',detect:'언어 감지',trSource:'원본 언어',trTarget:'번역 대상 언어',dirFrom:'원본',dirTo:'번역',trRun:'번역',trSwap:'언어 바꾸기',trSourceDesc:'번역을 열 때의 원본 언어입니다. “언어 감지”는 원문의 언어를 알아냅니다.',trTargetDesc:'아직 번역한 적 없는 원본 언어의 번역 대상 언어입니다. 번역한 적 있는 언어는 그 언어에 마지막으로 쓴 번역 대상(영어 → 일본어, 중국어 → 프랑스어 등)에서 시작합니다.',gone:'기다리는 동안 텍스트가 삭제되어 결과를 쓰지 않았습니다.',
@@ -2412,10 +2501,10 @@ mermaidFallback:'도표를 그릴 수 없어 대신 목록으로 썼습니다.',
 promptTitle:'지시를 입력해 실행',promptPlaceholder:'선택한 텍스트를 어떻게 할까요? (Enter로 실행, Shift+Enter로 줄바꿈)',runButton:'실행',
 mermaid:'Mermaid 도표',table:'표',bullets:'글머리 기호 목록',
 chooseLanguage:'번역할 언어',chooseFormat:'변환할 형식',chooseCodeLang:'프로그래밍 언어',chooseAction:'AI 작업 선택',
-settings:'AI 작업',settingsDesc:'에디터 메뉴(오른쪽 클릭)나 명령 팔레트에서 선택한 텍스트(선택하지 않으면 커서가 있는 줄)에 Claude Code(claude)를 실행합니다. 선택한 텍스트와 노트(속성 제외)는 Claude Code의 제공자로 전송됩니다. 웹 검색은 링크 카드, 동영상, 그리고 켜 둔 경우 “뜻 찾기”에서만 사용합니다. macOS에서만 확인했습니다.',
+settings:'AI 작업',settingsDesc:'에디터 메뉴(오른쪽 클릭)나 명령 팔레트에서 선택한 텍스트(선택하지 않으면 커서가 있는 줄)에 AI를 적용합니다. 선택한 텍스트와 노트(속성 제외)는 아래에서 고른 제공자(Claude Code와 Codex는 각각이 사용하는 서비스)로 전송됩니다. 웹 검색은 링크 카드, 동영상, 그리고 켜 둔 경우 “뜻 찾기”에서만 사용합니다. macOS에서만 확인했습니다.',providerDesc:'Claude Code와 Codex는 이 컴퓨터에서 이 설정 위쪽에서 고른 각자의 로그인으로 실행됩니다. OpenRouter는 OpenRouter API 키를 사용합니다. 채팅 패널의 제공자와는 따로 선택합니다.',
 displayLang:'Obsidian 표시 언어',
 linkFormat:'링크 카드 형식',fmtMarkdown:'Markdown 링크',fmtEmbed:'Link Embed 호환',fmtCard:'Auto Card Link 호환',
-perAction:'작업',perActionDesc:'각 작업이 결과를 쓰는 방식과 claude --model에 전달할 모델(예: haiku)입니다. 모델을 비워 두면 Claude Code의 기본값을 사용합니다.',
+perAction:'작업',perActionDesc:'각 작업이 결과를 쓰는 방식과 claude --model에 전달할 모델(예: haiku)입니다. 모델을 비워 두면 Claude Code의 기본값을 사용합니다.',perActionDescCodex:'각 작업이 결과를 쓰는 방식과 codex --model에 전달할 모델입니다. 모델을 비워 두면 Codex의 기본 모델을 낮은 추론 강도로 사용합니다.',perActionDescRouter:'각 작업이 결과를 쓰는 방식과 OpenRouter 모델(openrouter.ai에 나오는 제공자/모델 형식)입니다. 비워 두면 패널에서 고른 OpenRouter 모델, 없으면 openrouter/auto를 사용합니다.',
 modeReplace:'바꾸기',modeAppend:'아래에 추가',modifier:'지시를 바꾸는 보조 키',modifierDesc:'에디터 메뉴에서 이 키를 누른 채 “선택한 지시 실행”을 고르면 지시를 결과로 바꿉니다.',
 defineSearch:'“뜻 찾기”에서 웹 검색 사용',defineSearchDesc:'더 정확하지만 느려집니다.',
 contextLimit:'지시와 함께 보내는 노트 분량(글자)',contextLimitDesc:'이보다 긴 노트에서는 지시가 있는 제목 구역만 보냅니다.',
@@ -2429,10 +2518,10 @@ menu:'Ações de IA',list:'Ações de IA…',run:'Executar a instrução selecio
 translate:'Traduzir…',proofread:'Revisar',summarize:'Resumir',define:'Procurar o significado',diagram:'Diagrama ou tabela…',code:'Transformar em código…',
 map:'Incorporar mapa',video:'Incorporar vídeo',linkCard:'Criar cartão de link',cancel:'Cancelar ações de IA',cancelOne:'Cancelar esta ação de IA',
 noTarget:'Selecione um texto ou coloque o cursor em uma linha com texto.',inFrontmatter:'As ações de IA não são executadas dentro das propriedades (front matter).',
-notFound:'O Claude Code (claude) não foi encontrado. Instale o Claude Code ou informe o caminho completo do claude em Configurações → Neurodian → Claude Code: Executável da CLI.',
+notFound:'O Claude Code (claude) não foi encontrado. Instale o Claude Code ou informe o caminho completo do claude em Configurações → Neurodian → Claude Code: Executável da CLI.',notFoundCodex:'O Codex (codex) não foi encontrado. Instale o Codex ou informe o caminho completo do codex em Configurações → Neurodian → Codex: Executável da CLI.',
 tooOld:'O Claude Code {version} é antigo demais para as ações de IA. Atualize para {min} ou posterior (claude update em um terminal).',
-noClaude:'As ações de IA precisam do Claude Code (claude)',authHint:'Entre executando claude em um terminal.',
-failed:'{action}: {reason}',badJson:'Não foi possível ler a resposta do Claude Code.',noStructured:'A resposta não tinha o formato esperado, então nada foi escrito.',
+noCli:'As ações de IA precisam de {name}',authHint:'Entre executando claude em um terminal.',authHintCodex:'Entre executando codex em um terminal.',authHintRouter:'Confira a chave de API do OpenRouter em Configurações → Neurodian.',noKey:'Informe a chave de API do OpenRouter em Configurações → Neurodian.',
+failed:'{action}: {reason}',badJson:'Não foi possível ler a resposta de {name}.',noStructured:'A resposta não tinha o formato esperado, então nada foi escrito.',
 timeout:'Interrompido após {s} segundos (limite de tempo).',cancelled:'Cancelado.',cancelledAll:'Ações de IA canceladas: {n}',nothingRunning:'Nenhuma ação de IA em andamento.',
 queueFull:'Há ações de IA demais aguardando. Tente de novo quando algumas terminarem.',busy:'Já há uma ação de IA em andamento neste texto.',
 edited:'O texto mudou durante a espera, então o resultado foi adicionado abaixo em vez de substituí-lo.',stale:'O texto mudou durante a espera. O resultado abaixo foi feito a partir do texto anterior à mudança.',cat_un:'Idiomas oficiais da ONU',cat_eastAsia:'Leste Asiático',cat_southeastAsia:'Sudeste Asiático',cat_southAsia:'Sul da Ásia',cat_westCentralAsia:'Ásia Ocidental e Central',cat_africa:'África',cat_western:'Europa e Américas',langSearch:'Pesquisar por nome, nome em inglês ou código do idioma',langPinned:'Fixado',langRecent:'Recente',langOther:'Outro (digitar um idioma)…',langCustomTitle:'Idioma de destino',langCustomPlaceholder:'Por exemplo: japonês (Kansai)',langPin:'Fixar',langUnpin:'Desafixar',instrMove:'para mover',instrChoose:'para escolher',instrPin:'para fixar ou desafixar',resetDefault:'Restaurar padrão',working:'A IA está trabalhando… {s} s',waitingTurn:'Aguardando a vez…',statusRunning:'Ações de IA: {n} em andamento',fmtLinkCard:'Cartão de link',linkFormatDesc:'O cartão de link mostra o título, a descrição e a imagem da página. Uma linha própria vira um cartão; palavras no meio de uma frase viram um link comum.',untranslated:'O texto voltou sem tradução, então nada foi escrito.',cat_classical:'Línguas clássicas',enc_none:'Nenhuma',enc_braille:'Braille',enc_morse:'Código Morse',enc_spelling:'Alfabeto fonético',encLabel:'Codificar como',encUnsupported:'Indisponível',encTitleBraille:'Braille ({x})',encTitleMorse:'Código Morse ({x})',encTitleSpelling:'Alfabeto fonético ({x})',encSep:', ',ueb2:'UEB grau 2',morseWabun:'Wabun',morseIntl:'Internacional',spellJa:'Japonês',encSubst:'Enviadas como outras letras: {x}',encDropped:'Omitidos (sem sinal próprio): {x}',brailleNote:'Conversão automática. Antes de entregá-la a quem lê braille, peça a alguém que conheça transcrição braille para revisá-la.',langRemoveRecent:'Remover dos recentes',detect:'Detectar idioma',trSource:'Idioma de origem',trTarget:'Idioma de destino',dirFrom:'De',dirTo:'Para',trRun:'Traduzir',trSwap:'Inverter idiomas',trSourceDesc:'O idioma de origem ao abrir Traduzir. “Detectar idioma” reconhece o idioma do texto.',trTargetDesc:'O idioma de destino para um idioma de origem ainda não traduzido. Para os demais, Traduzir começa com o último destino usado para esse idioma (inglês → japonês, chinês → francês, …).',gone:'O texto foi excluído durante a espera, então o resultado não foi escrito.',
@@ -2444,10 +2533,10 @@ mermaidFallback:'Não foi possível desenhar o diagrama, então foi escrita uma 
 promptTitle:'Executar com uma instrução',promptPlaceholder:'O que fazer com o texto selecionado? (Enter para executar, Shift+Enter para nova linha)',runButton:'Executar',
 mermaid:'Diagrama Mermaid',table:'Tabela',bullets:'Lista com marcadores',
 chooseLanguage:'Traduzir para…',chooseFormat:'Transformar em…',chooseCodeLang:'Linguagem de programação',chooseAction:'Escolha uma ação de IA',
-settings:'Ações de IA',settingsDesc:'Executa o Claude Code (claude) no texto selecionado, ou na linha do cursor, pelo menu do editor (clique direito) ou pela paleta de comandos. O texto selecionado e a nota (sem propriedades) são enviados ao provedor do Claude Code; a pesquisa na web só é usada por cartões de link, vídeos e, se ligada, “Procurar o significado”. Verificado apenas no macOS.',
+settings:'Ações de IA',settingsDesc:'Aplica IA ao texto selecionado, ou à linha do cursor, pelo menu do editor (clique direito) ou pela paleta de comandos. O texto selecionado e a nota (sem propriedades) são enviados ao provedor escolhido abaixo (no Claude Code e no Codex, ao serviço que eles usam); a pesquisa na web só é usada por cartões de link, vídeos e, se ligada, “Procurar o significado”. Verificado apenas no macOS.',providerDesc:'O Claude Code e o Codex rodam neste computador com o próprio login, conforme definido no início destas configurações. O OpenRouter usa a chave de API do OpenRouter. Escolhido separadamente do provedor do painel de chat.',
 displayLang:'Idioma do Obsidian',
 linkFormat:'Formato do cartão de link',fmtMarkdown:'Link Markdown',fmtEmbed:'Compatível com Link Embed',fmtCard:'Compatível com Auto Card Link',
-perAction:'Ações',perActionDesc:'Como cada ação escreve o resultado e o modelo passado para claude --model (por exemplo haiku). Deixe o modelo vazio para usar o padrão do Claude Code.',
+perAction:'Ações',perActionDesc:'Como cada ação escreve o resultado e o modelo passado para claude --model (por exemplo haiku). Deixe o modelo vazio para usar o padrão do Claude Code.',perActionDescCodex:'Como cada ação escreve o resultado e o modelo passado para codex --model. Deixe o modelo vazio para usar o modelo padrão do Codex com pouco esforço de raciocínio.',perActionDescRouter:'Como cada ação escreve o resultado e o modelo do OpenRouter (provedor/modelo, como listado em openrouter.ai). Deixe vazio para usar o modelo do OpenRouter do painel, ou openrouter/auto.',
 modeReplace:'Substituir',modeAppend:'Adicionar abaixo',modifier:'Tecla modificadora para substituir a instrução',modifierDesc:'Mantenha-a pressionada ao escolher “Executar a instrução selecionada” no menu do editor para substituir a instrução pelo resultado.',
 defineSearch:'Usar pesquisa na web em “Procurar o significado”',defineSearchDesc:'Mais preciso, porém mais lento.',
 contextLimit:'Texto da nota enviado com uma instrução (caracteres)',contextLimitDesc:'Em uma nota mais longa, só a seção com a instrução é enviada.',
@@ -2461,10 +2550,10 @@ menu:'Yapay zekâ eylemleri',list:'Yapay zekâ eylemleri…',run:'Seçili talima
 translate:'Çevir…',proofread:'Düzelt',summarize:'Özetle',define:'Anlamına bak',diagram:'Diyagram veya tablo…',code:'Koda dönüştür…',
 map:'Harita ekle',video:'Video ekle',linkCard:'Bağlantı kartı oluştur',cancel:'Yapay zekâ eylemlerini iptal et',cancelOne:'Bu yapay zekâ eylemini iptal et',
 noTarget:'Metin seçin veya imleci metin içeren bir satıra koyun.',inFrontmatter:'Yapay zekâ eylemleri özellikler (front matter) içinde çalışmaz.',
-notFound:'Claude Code (claude) bulunamadı. Claude Code’u kurun veya claude’un tam yolunu Ayarlar → Neurodian → Claude Code: CLI yürütülebilir dosyası alanına girin.',
+notFound:'Claude Code (claude) bulunamadı. Claude Code’u kurun veya claude’un tam yolunu Ayarlar → Neurodian → Claude Code: CLI yürütülebilir dosyası alanına girin.',notFoundCodex:'Codex (codex) bulunamadı. Codex’i kurun veya codex’in tam yolunu Ayarlar → Neurodian → Codex: CLI yürütülebilir dosyası alanına girin.',
 tooOld:'Claude Code {version} yapay zekâ eylemleri için çok eski. {min} veya üstüne güncelleyin (terminalde claude update).',
-noClaude:'Yapay zekâ eylemleri için Claude Code (claude) gerekir',authHint:'Terminalde claude’u çalıştırarak oturum açın.',
-failed:'{action}: {reason}',badJson:'Claude Code’un yanıtı okunamadı.',noStructured:'Yanıt beklenen biçimde değildi, bu yüzden hiçbir şey yazılmadı.',
+noCli:'Yapay zekâ eylemleri için gerekli: {name}',authHint:'Terminalde claude’u çalıştırarak oturum açın.',authHintCodex:'Terminalde codex’i çalıştırarak oturum açın.',authHintRouter:'Ayarlar → Neurodian bölümündeki OpenRouter API anahtarını kontrol edin.',noKey:'OpenRouter API anahtarını Ayarlar → Neurodian bölümüne girin.',
+failed:'{action}: {reason}',badJson:'Yanıt okunamadı: {name}',noStructured:'Yanıt beklenen biçimde değildi, bu yüzden hiçbir şey yazılmadı.',
 timeout:'{s} saniye sonra durduruldu (süre sınırı).',cancelled:'İptal edildi.',cancelledAll:'İptal edilen yapay zekâ eylemleri: {n}',nothingRunning:'Çalışan yapay zekâ eylemi yok.',
 queueFull:'Bekleyen yapay zekâ eylemi çok fazla. Bazıları bitince yeniden deneyin.',busy:'Bu metinde zaten bir yapay zekâ eylemi çalışıyor.',
 edited:'Beklerken metin değişti, bu yüzden sonuç metnin yerine değil altına eklendi.',stale:'Beklerken metin değişti. Altındaki sonuç, metnin değişmeden önceki hâline dayanıyor.',cat_un:'BM resmî dilleri',cat_eastAsia:'Doğu Asya',cat_southeastAsia:'Güneydoğu Asya',cat_southAsia:'Güney Asya',cat_westCentralAsia:'Batı ve Orta Asya',cat_africa:'Afrika',cat_western:'Avrupa ve Amerika',langSearch:'Ad, İngilizce ad veya dil koduyla ara',langPinned:'Sabitlendi',langRecent:'Son kullanılan',langOther:'Diğer (dili yazın)…',langCustomTitle:'Hedef dil',langCustomPlaceholder:'Örneğin: Japonca (Kansai)',langPin:'Sabitle',langUnpin:'Sabitlemeyi kaldır',instrMove:'gezinmek için',instrChoose:'seçmek için',instrPin:'sabitlemek veya kaldırmak için',resetDefault:'Varsayılana döndür',working:'Yapay zekâ çalışıyor… {s} sn',waitingTurn:'Sırasını bekliyor…',statusRunning:'Yapay zekâ eylemleri: {n} çalışıyor',fmtLinkCard:'Bağlantı kartı',linkFormatDesc:'Bağlantı kartı sayfanın başlığını, açıklamasını ve görselini gösterir. Tek başına bir satır karta dönüşür; cümle içindeki sözcükler sıradan bir bağlantı olur.',untranslated:'Metin çevrilmeden geri döndü, bu yüzden hiçbir şey yazılmadı.',cat_classical:'Klasik diller',enc_none:'Yok',enc_braille:'Braille',enc_morse:'Mors alfabesi',enc_spelling:'Fonetik alfabe',encLabel:'Kodla',encUnsupported:'Kullanılamaz',encTitleBraille:'Braille ({x})',encTitleMorse:'Mors alfabesi ({x})',encTitleSpelling:'Fonetik alfabe ({x})',encSep:', ',ueb2:'UEB 2. derece',morseWabun:'Wabun',morseIntl:'Uluslararası',spellJa:'Japonca',encSubst:'Başka harflerle gönderildi: {x}',encDropped:'Atlandı (işareti yok): {x}',brailleNote:'Makine ile dönüştürüldü. Braille okuyan birine vermeden önce braille dönüştürmeyi bilen birine kontrol ettirmenizi öneririz.',langRemoveRecent:'Son kullanılanlardan kaldır',detect:'Dili algıla',trSource:'Kaynak dil',trTarget:'Hedef dil',dirFrom:'Kaynak',dirTo:'Hedef',trRun:'Çevir',trSwap:'Dilleri değiştir',trSourceDesc:'Çevir açıldığında kullanılan kaynak dil. “Dili algıla”, metnin dilini tanır.',trTargetDesc:'Henüz çevrilmemiş bir kaynak dil için hedef dil. Diğerlerinde Çevir, o dil için en son kullanılan hedefle başlar (İngilizce → Japonca, Çince → Fransızca, …).',gone:'Beklerken metin silindi, bu yüzden sonuç yazılmadı.',
@@ -2476,10 +2565,10 @@ mermaidFallback:'Diyagram çizilemedi, bu yüzden yerine bir liste yazıldı.',e
 promptTitle:'Talimatla çalıştır',promptPlaceholder:'Seçili metinle ne yapılsın? (Çalıştırmak için Enter, yeni satır için Shift+Enter)',runButton:'Çalıştır',
 mermaid:'Mermaid diyagramı',table:'Tablo',bullets:'Madde işaretli liste',
 chooseLanguage:'Şu dile çevir…',chooseFormat:'Şuna dönüştür…',chooseCodeLang:'Programlama dili',chooseAction:'Bir yapay zekâ eylemi seçin',
-settings:'Yapay zekâ eylemleri',settingsDesc:'Düzenleyici menüsünden (sağ tık) veya komut paletinden seçili metinde ya da imlecin bulunduğu satırda Claude Code’u (claude) çalıştırır. Seçili metin ve not (özellikler hariç) Claude Code’un sağlayıcısına gönderilir; web aramasını yalnızca bağlantı kartları, videolar ve açıksa “Anlamına bak” kullanır. Yalnızca macOS’ta doğrulandı.',
+settings:'Yapay zekâ eylemleri',settingsDesc:'Düzenleyici menüsünden (sağ tık) veya komut paletinden seçili metne ya da imlecin bulunduğu satıra yapay zekâ uygular. Seçili metin ve not (özellikler hariç) aşağıda seçilen sağlayıcıya gönderilir (Claude Code ve Codex için kullandıkları hizmete); web aramasını yalnızca bağlantı kartları, videolar ve açıksa “Anlamına bak” kullanır. Yalnızca macOS’ta doğrulandı.',providerDesc:'Claude Code ve Codex bu bilgisayarda, bu ayarların üst kısmında seçilen kendi oturumlarıyla çalışır. OpenRouter, OpenRouter API anahtarını kullanır. Sohbet panelinin sağlayıcısından ayrı seçilir.',
 displayLang:'Obsidian dili',
 linkFormat:'Bağlantı kartı biçimi',fmtMarkdown:'Markdown bağlantısı',fmtEmbed:'Link Embed uyumlu',fmtCard:'Auto Card Link uyumlu',
-perAction:'Eylemler',perActionDesc:'Her eylemin sonucunu nasıl yazdığı ve claude --model’e verilen model (örneğin haiku). Claude Code’un varsayılanı için modeli boş bırakın.',
+perAction:'Eylemler',perActionDesc:'Her eylemin sonucunu nasıl yazdığı ve claude --model’e verilen model (örneğin haiku). Claude Code’un varsayılanı için modeli boş bırakın.',perActionDescCodex:'Her eylemin sonucunu nasıl yazdığı ve codex --model’e verilen model. Codex’in varsayılan modelini düşük akıl yürütme düzeyiyle kullanmak için modeli boş bırakın.',perActionDescRouter:'Her eylemin sonucunu nasıl yazdığı ve OpenRouter modeli (openrouter.ai’de listelendiği gibi sağlayıcı/model). Paneldeki OpenRouter modeli ya da openrouter/auto için boş bırakın.',
 modeReplace:'Değiştir',modeAppend:'Altına ekle',modifier:'Talimatı değiştirme tuşu',modifierDesc:'Düzenleyici menüsünde “Seçili talimatı çalıştır”ı seçerken bu tuşa basılı tutarsanız talimat sonuçla değiştirilir.',
 defineSearch:'“Anlamına bak”ta web araması kullan',defineSearchDesc:'Daha doğru ama daha yavaş.',
 contextLimit:'Talimatla gönderilen not metni (karakter)',contextLimitDesc:'Daha uzun notlarda yalnızca talimatın bulunduğu bölüm gönderilir.',
@@ -2493,10 +2582,10 @@ menu:'Дії ШІ',list:'Дії ШІ…',run:'Виконати вибрану і
 translate:'Перекласти…',proofread:'Вичитати',summarize:'Підсумувати',define:'Знайти значення',diagram:'Діаграма або таблиця…',code:'Перетворити на код…',
 map:'Вбудувати мапу',video:'Вбудувати відео',linkCard:'Створити картку посилання',cancel:'Скасувати дії ШІ',cancelOne:'Скасувати цю дію ШІ',
 noTarget:'Виділіть текст або поставте курсор у рядок із текстом.',inFrontmatter:'Дії ШІ не виконуються всередині властивостей (front matter).',
-notFound:'Claude Code (claude) не знайдено. Установіть Claude Code або вкажіть повний шлях до claude в Налаштування → Neurodian → Claude Code: Виконуваний файл CLI.',
+notFound:'Claude Code (claude) не знайдено. Установіть Claude Code або вкажіть повний шлях до claude в Налаштування → Neurodian → Claude Code: Виконуваний файл CLI.',notFoundCodex:'Codex (codex) не знайдено. Установіть Codex або вкажіть повний шлях до codex в Налаштування → Neurodian → Codex: Виконуваний файл CLI.',
 tooOld:'Claude Code {version} застарий для дій ШІ. Оновіть до {min} або новішої версії (claude update у терміналі).',
-noClaude:'Для дій ШІ потрібен Claude Code (claude)',authHint:'Увійдіть, запустивши claude у терміналі.',
-failed:'{action}: {reason}',badJson:'Не вдалося прочитати відповідь Claude Code.',noStructured:'Відповідь мала неочікувану форму, тому нічого не записано.',
+noCli:'Для дій ШІ потрібен {name}',authHint:'Увійдіть, запустивши claude у терміналі.',authHintCodex:'Увійдіть, запустивши codex у терміналі.',authHintRouter:'Перевірте ключ API OpenRouter у Налаштування → Neurodian.',noKey:'Введіть ключ API OpenRouter у Налаштування → Neurodian.',
+failed:'{action}: {reason}',badJson:'Не вдалося прочитати відповідь {name}.',noStructured:'Відповідь мала неочікувану форму, тому нічого не записано.',
 timeout:'Зупинено через {s} с (обмеження часу).',cancelled:'Скасовано.',cancelledAll:'Скасовано дій ШІ: {n}',nothingRunning:'Жодна дія ШІ не виконується.',
 queueFull:'Забагато дій ШІ в черзі. Спробуйте знову, коли деякі завершаться.',busy:'Для цього тексту вже виконується дія ШІ.',
 edited:'Поки ви чекали, текст змінився, тому результат додано під ним замість заміни.',stale:'Поки ви чекали, текст змінився. Результат під ним створено з тексту до зміни.',cat_un:'Офіційні мови ООН',cat_eastAsia:'Східна Азія',cat_southeastAsia:'Південно-Східна Азія',cat_southAsia:'Південна Азія',cat_westCentralAsia:'Західна та Центральна Азія',cat_africa:'Африка',cat_western:'Європа та Америка',langSearch:'Пошук за назвою, англійською назвою або кодом мови',langPinned:'Закріплено',langRecent:'Нещодавні',langOther:'Інша (ввести мову)…',langCustomTitle:'Мова перекладу',langCustomPlaceholder:'Наприклад: японська (Кансай)',langPin:'Закріпити',langUnpin:'Відкріпити',instrMove:'переміститися',instrChoose:'вибрати',instrPin:'закріпити або відкріпити',resetDefault:'Скинути до типового',working:'ШІ працює… {s} с',waitingTurn:'Очікує своєї черги…',statusRunning:'Дії ШІ: виконується {n}',fmtLinkCard:'Картка посилання',linkFormatDesc:'Картка посилання показує назву, опис і зображення сторінки. Окремий рядок стає карткою, а слова всередині речення — звичайним посиланням.',untranslated:'Текст повернувся неперекладеним, тому нічого не записано.',cat_classical:'Класичні мови',enc_none:'Немає',enc_braille:'Брайль',enc_morse:'Азбука Морзе',enc_spelling:'Фонетичний алфавіт',encLabel:'Кодувати як',encUnsupported:'Недоступно',encTitleBraille:'Брайль ({x})',encTitleMorse:'Азбука Морзе ({x})',encTitleSpelling:'Фонетичний алфавіт ({x})',encSep:', ',ueb2:'UEB 2-го ступеня',morseWabun:'Вабун',morseIntl:'Міжнародна',spellJa:'Японська',encSubst:'Передано іншими літерами: {x}',encDropped:'Пропущено (немає знака): {x}',brailleNote:'Перетворено автоматично. Перш ніж передати текст людині, яка читає шрифтом Брайля, попросіть фахівця з брайлівського транскрибування його перевірити.',langRemoveRecent:'Прибрати з нещодавніх',detect:'Визначити мову',trSource:'Мова оригіналу',trTarget:'Мова перекладу',dirFrom:'З мови',dirTo:'На мову',trRun:'Перекласти',trSwap:'Поміняти мови місцями',trSourceDesc:'Мова оригіналу, з якою відкривається Перекласти. «Визначити мову» розпізнає мову тексту.',trTargetDesc:'Мова перекладу для мови оригіналу, з якої ще не перекладали. Для інших Перекласти починає з мови, востаннє використаної для неї (англійська → японська, китайська → французька, …).',gone:'Поки ви чекали, текст видалено, тому результат не записано.',
@@ -2508,10 +2597,10 @@ mermaidFallback:'Не вдалося намалювати діаграму, то
 promptTitle:'Виконати з інструкцією',promptPlaceholder:'Що зробити з виділеним текстом? (Enter — виконати, Shift+Enter — новий рядок)',runButton:'Виконати',
 mermaid:'Діаграма Mermaid',table:'Таблиця',bullets:'Маркований список',
 chooseLanguage:'Перекласти на…',chooseFormat:'Перетворити на…',chooseCodeLang:'Мова програмування',chooseAction:'Виберіть дію ШІ',
-settings:'Дії ШІ',settingsDesc:'Запускає Claude Code (claude) для виділеного тексту або рядка з курсором із меню редактора (правий клік) чи палітри команд. Виділений текст і нотатка (без властивостей) надсилаються постачальнику Claude Code; вебпошук використовують лише картки посилань, відео та, якщо ввімкнено, «Знайти значення». Перевірено лише в macOS.',
+settings:'Дії ШІ',settingsDesc:'Застосовує ШІ до виділеного тексту або рядка з курсором із меню редактора (правий клік) чи палітри команд. Виділений текст і нотатка (без властивостей) надсилаються вибраному нижче постачальнику (для Claude Code і Codex — сервісу, яким вони користуються); вебпошук використовують лише картки посилань, відео та, якщо ввімкнено, «Знайти значення». Перевірено лише в macOS.',providerDesc:'Claude Code і Codex працюють на цьому комп’ютері з власним входом, налаштованим угорі цих налаштувань. OpenRouter використовує ключ API OpenRouter. Вибирається окремо від постачальника панелі чату.',
 displayLang:'Мова Obsidian',
 linkFormat:'Формат картки посилання',fmtMarkdown:'Посилання Markdown',fmtEmbed:'Сумісний із Link Embed',fmtCard:'Сумісний з Auto Card Link',
-perAction:'Дії',perActionDesc:'Як кожна дія записує результат і яку модель передати в claude --model (наприклад, haiku). Залиште модель порожньою, щоб використати типову модель Claude Code.',
+perAction:'Дії',perActionDesc:'Як кожна дія записує результат і яку модель передати в claude --model (наприклад, haiku). Залиште модель порожньою, щоб використати типову модель Claude Code.',perActionDescCodex:'Як кожна дія записує результат і яку модель передати в codex --model. Залиште модель порожньою, щоб використати типову модель Codex з низькою глибиною міркування.',perActionDescRouter:'Як кожна дія записує результат і яку модель OpenRouter використати (постачальник/модель, як на openrouter.ai). Залиште порожнім, щоб використати модель OpenRouter з панелі або openrouter/auto.',
 modeReplace:'Замінити',modeAppend:'Додати нижче',modifier:'Клавіша-модифікатор для заміни інструкції',modifierDesc:'Утримуйте її, вибираючи «Виконати вибрану інструкцію» в меню редактора, щоб замінити інструкцію результатом.',
 defineSearch:'Використовувати вебпошук у «Знайти значення»',defineSearchDesc:'Точніше, але повільніше.',
 contextLimit:'Текст нотатки, що надсилається з інструкцією (символів)',contextLimitDesc:'Для довшої нотатки надсилається лише розділ з інструкцією.',
@@ -2525,10 +2614,10 @@ menu:'Thao tác AI',list:'Thao tác AI…',run:'Chạy chỉ dẫn đã chọn',
 translate:'Dịch…',proofread:'Hiệu đính',summarize:'Tóm tắt',define:'Tra nghĩa',diagram:'Sơ đồ hoặc bảng…',code:'Chuyển thành mã…',
 map:'Nhúng bản đồ',video:'Nhúng video',linkCard:'Tạo thẻ liên kết',cancel:'Hủy thao tác AI',cancelOne:'Hủy thao tác AI này',
 noTarget:'Hãy chọn văn bản, hoặc đặt con trỏ vào dòng có văn bản.',inFrontmatter:'Không chạy thao tác AI bên trong thuộc tính (front matter).',
-notFound:'Không tìm thấy Claude Code (claude). Hãy cài Claude Code, hoặc nhập đường dẫn đầy đủ của claude tại Cài đặt → Neurodian → Claude Code: Tệp thực thi CLI.',
+notFound:'Không tìm thấy Claude Code (claude). Hãy cài Claude Code, hoặc nhập đường dẫn đầy đủ của claude tại Cài đặt → Neurodian → Claude Code: Tệp thực thi CLI.',notFoundCodex:'Không tìm thấy Codex (codex). Hãy cài Codex, hoặc nhập đường dẫn đầy đủ của codex tại Cài đặt → Neurodian → Codex: Tệp thực thi CLI.',
 tooOld:'Claude Code {version} quá cũ để dùng thao tác AI. Hãy cập nhật lên {min} trở lên (claude update trong terminal).',
-noClaude:'Thao tác AI cần Claude Code (claude)',authHint:'Hãy đăng nhập bằng cách chạy claude trong terminal.',
-failed:'{action}: {reason}',badJson:'Không đọc được câu trả lời của Claude Code.',noStructured:'Câu trả lời không đúng dạng mong đợi nên không ghi gì.',
+noCli:'Thao tác AI cần {name}',authHint:'Hãy đăng nhập bằng cách chạy claude trong terminal.',authHintCodex:'Hãy đăng nhập bằng cách chạy codex trong terminal.',authHintRouter:'Hãy kiểm tra khóa API OpenRouter tại Cài đặt → Neurodian.',noKey:'Hãy nhập khóa API OpenRouter tại Cài đặt → Neurodian.',
+failed:'{action}: {reason}',badJson:'Không đọc được câu trả lời của {name}.',noStructured:'Câu trả lời không đúng dạng mong đợi nên không ghi gì.',
 timeout:'Đã dừng sau {s} giây (giới hạn thời gian).',cancelled:'Đã hủy.',cancelledAll:'Đã hủy thao tác AI: {n}',nothingRunning:'Không có thao tác AI nào đang chạy.',
 queueFull:'Có quá nhiều thao tác AI đang chờ. Hãy thử lại khi một số đã xong.',busy:'Một thao tác AI đang chạy trên văn bản này.',
 edited:'Văn bản đã thay đổi trong lúc chờ, nên kết quả được thêm bên dưới thay vì thay thế.',stale:'Văn bản đã thay đổi trong lúc chờ. Kết quả bên dưới được tạo từ văn bản trước khi thay đổi.',cat_un:'Ngôn ngữ chính thức của LHQ',cat_eastAsia:'Đông Á',cat_southeastAsia:'Đông Nam Á',cat_southAsia:'Nam Á',cat_westCentralAsia:'Tây Á và Trung Á',cat_africa:'Châu Phi',cat_western:'Châu Âu và châu Mỹ',langSearch:'Tìm theo tên, tên tiếng Anh hoặc mã ngôn ngữ',langPinned:'Đã ghim',langRecent:'Gần đây',langOther:'Khác (nhập ngôn ngữ)…',langCustomTitle:'Ngôn ngữ đích',langCustomPlaceholder:'Ví dụ: tiếng Nhật (Kansai)',langPin:'Ghim',langUnpin:'Bỏ ghim',instrMove:'để di chuyển',instrChoose:'để chọn',instrPin:'để ghim hoặc bỏ ghim',resetDefault:'Đặt lại mặc định',working:'AI đang xử lý… {s} giây',waitingTurn:'Đang chờ đến lượt…',statusRunning:'Thao tác AI: {n} đang chạy',fmtLinkCard:'Thẻ liên kết',linkFormatDesc:'Thẻ liên kết hiển thị tiêu đề, mô tả và hình ảnh của trang. Một dòng riêng sẽ thành thẻ; từ ở giữa câu sẽ thành liên kết thông thường.',untranslated:'Văn bản được trả về mà chưa dịch, nên không ghi gì cả.',cat_classical:'Ngôn ngữ cổ điển',enc_none:'Không',enc_braille:'Chữ nổi',enc_morse:'Mã Morse',enc_spelling:'Bảng chữ cái đánh vần',encLabel:'Mã hóa thành',encUnsupported:'Không hỗ trợ',encTitleBraille:'Chữ nổi ({x})',encTitleMorse:'Mã Morse ({x})',encTitleSpelling:'Bảng chữ cái đánh vần ({x})',encSep:', ',ueb2:'UEB cấp 2',morseWabun:'Wabun',morseIntl:'Quốc tế',spellJa:'Tiếng Nhật',encSubst:'Đã thay bằng chữ khác: {x}',encDropped:'Đã bỏ qua (không có ký hiệu): {x}',brailleNote:'Đây là kết quả chuyển đổi bằng máy. Trước khi đưa cho người đọc chữ nổi, hãy nhờ người am hiểu chuyển ngữ chữ nổi kiểm tra.',langRemoveRecent:'Xóa khỏi gần đây',detect:'Phát hiện ngôn ngữ',trSource:'Ngôn ngữ nguồn',trTarget:'Ngôn ngữ đích',dirFrom:'Từ',dirTo:'Sang',trRun:'Dịch',trSwap:'Đổi chiều ngôn ngữ',trSourceDesc:'Ngôn ngữ nguồn khi mở Dịch. “Phát hiện ngôn ngữ” sẽ nhận ra ngôn ngữ của văn bản.',trTargetDesc:'Ngôn ngữ đích cho ngôn ngữ nguồn chưa từng được dịch. Với các ngôn ngữ khác, Dịch bắt đầu bằng ngôn ngữ đích dùng lần trước cho ngôn ngữ đó (Anh → Nhật, Trung → Pháp, …).',gone:'Văn bản đã bị xóa trong lúc chờ, nên không ghi kết quả.',
@@ -2540,10 +2629,10 @@ mermaidFallback:'Không vẽ được sơ đồ, nên đã ghi danh sách thay t
 promptTitle:'Chạy với chỉ dẫn',promptPlaceholder:'Làm gì với văn bản đã chọn? (Enter để chạy, Shift+Enter để xuống dòng)',runButton:'Chạy',
 mermaid:'Sơ đồ Mermaid',table:'Bảng',bullets:'Danh sách gạch đầu dòng',
 chooseLanguage:'Dịch sang…',chooseFormat:'Chuyển thành…',chooseCodeLang:'Ngôn ngữ lập trình',chooseAction:'Chọn một thao tác AI',
-settings:'Thao tác AI',settingsDesc:'Chạy Claude Code (claude) trên văn bản đã chọn, hoặc dòng có con trỏ, từ menu trình soạn thảo (nhấp chuột phải) hoặc bảng lệnh. Văn bản đã chọn và ghi chú (không gồm thuộc tính) được gửi tới nhà cung cấp của Claude Code; tìm kiếm web chỉ dùng cho thẻ liên kết, video và “Tra nghĩa” nếu được bật. Mới kiểm chứng trên macOS.',
+settings:'Thao tác AI',settingsDesc:'Áp dụng AI cho văn bản đã chọn, hoặc dòng có con trỏ, từ menu trình soạn thảo (nhấp chuột phải) hoặc bảng lệnh. Văn bản đã chọn và ghi chú (không gồm thuộc tính) được gửi tới nhà cung cấp chọn bên dưới (với Claude Code và Codex là dịch vụ mà chúng dùng); tìm kiếm web chỉ dùng cho thẻ liên kết, video và “Tra nghĩa” nếu được bật. Mới kiểm chứng trên macOS.',providerDesc:'Claude Code và Codex chạy trên máy này với thông tin đăng nhập riêng, như đã đặt ở đầu phần cài đặt này. OpenRouter dùng khóa API OpenRouter. Được chọn riêng với nhà cung cấp của bảng trò chuyện.',
 displayLang:'Ngôn ngữ của Obsidian',
 linkFormat:'Định dạng thẻ liên kết',fmtMarkdown:'Liên kết Markdown',fmtEmbed:'Tương thích Link Embed',fmtCard:'Tương thích Auto Card Link',
-perAction:'Thao tác',perActionDesc:'Cách mỗi thao tác ghi kết quả, và mô hình truyền cho claude --model (ví dụ haiku). Để trống mô hình để dùng mặc định của Claude Code.',
+perAction:'Thao tác',perActionDesc:'Cách mỗi thao tác ghi kết quả, và mô hình truyền cho claude --model (ví dụ haiku). Để trống mô hình để dùng mặc định của Claude Code.',perActionDescCodex:'Cách mỗi thao tác ghi kết quả, và mô hình truyền cho codex --model. Để trống mô hình để dùng mô hình mặc định của Codex với mức suy luận thấp.',perActionDescRouter:'Cách mỗi thao tác ghi kết quả, và mô hình OpenRouter (nhà cung cấp/mô hình, như trên openrouter.ai). Để trống để dùng mô hình OpenRouter của bảng, hoặc openrouter/auto.',
 modeReplace:'Thay thế',modeAppend:'Thêm bên dưới',modifier:'Phím bổ trợ để thay thế chỉ dẫn',modifierDesc:'Giữ phím này khi chọn “Chạy chỉ dẫn đã chọn” trong menu trình soạn thảo để thay chỉ dẫn bằng kết quả.',
 defineSearch:'Dùng tìm kiếm web trong “Tra nghĩa”',defineSearchDesc:'Chính xác hơn nhưng chậm hơn.',
 contextLimit:'Văn bản ghi chú gửi kèm chỉ dẫn (ký tự)',contextLimitDesc:'Với ghi chú dài hơn, chỉ gửi phần có chỉ dẫn.',
@@ -2557,10 +2646,10 @@ menu:'AI 操作',list:'AI 操作…',run:'执行所选指令',runReplace:'执行
 translate:'翻译…',proofread:'校对',summarize:'总结',define:'查询含义',diagram:'图解或表格…',code:'转为代码…',
 map:'嵌入地图',video:'嵌入视频',linkCard:'生成链接卡片',cancel:'中止 AI 操作',cancelOne:'中止此 AI 操作',
 noTarget:'请选择文本，或将光标放在有文本的行上。',inFrontmatter:'不能在属性（Front Matter）中执行 AI 操作。',
-notFound:'找不到 Claude Code（claude）。请安装 Claude Code，或在 设置 → Neurodian → Claude Code: CLI 可执行文件 中填写 claude 的完整路径。',
+notFound:'找不到 Claude Code（claude）。请安装 Claude Code，或在 设置 → Neurodian → Claude Code: CLI 可执行文件 中填写 claude 的完整路径。',notFoundCodex:'找不到 Codex（codex）。请安装 Codex，或在 设置 → Neurodian → Codex: CLI 可执行文件 中填写 codex 的完整路径。',
 tooOld:'Claude Code {version} 版本过旧，无法使用 AI 操作。请更新到 {min} 或更高版本（在终端运行 claude update）。',
-noClaude:'AI 操作需要 Claude Code（claude）',authHint:'请在终端运行 claude 并登录。',
-failed:'{action}：{reason}',badJson:'无法读取 Claude Code 的回答。',noStructured:'回答不是预期的格式，因此没有写入任何内容。',
+noCli:'AI 操作需要 {name}',authHint:'请在终端运行 claude 并登录。',authHintCodex:'请在终端运行 codex 并登录。',authHintRouter:'请检查 设置 → Neurodian 中的 OpenRouter API 密钥。',noKey:'请在 设置 → Neurodian 中填写 OpenRouter API 密钥。',
+failed:'{action}：{reason}',badJson:'无法读取 {name} 的回答。',noStructured:'回答不是预期的格式，因此没有写入任何内容。',
 timeout:'超过 {s} 秒的时间限制，已中止。',cancelled:'已中止。',cancelledAll:'已中止 AI 操作：{n} 个',nothingRunning:'没有正在执行的 AI 操作。',
 queueFull:'等待中的 AI 操作过多。请在部分完成后重试。',busy:'此文本上已有 AI 操作正在执行。',
 edited:'等待期间文本被修改，因此结果已添加在其下方，而未替换。',stale:'等待期间文本被修改。下方的结果基于修改前的文本。',cat_un:'联合国官方语言',cat_eastAsia:'东亚',cat_southeastAsia:'东南亚',cat_southAsia:'南亚',cat_westCentralAsia:'西亚和中亚',cat_africa:'非洲',cat_western:'欧美',langSearch:'按名称、英文名称或语言代码搜索',langPinned:'已置顶',langRecent:'最近',langOther:'其他（手动输入语言）…',langCustomTitle:'目标语言',langCustomPlaceholder:'例如：日语（关西）',langPin:'置顶',langUnpin:'取消置顶',instrMove:'移动',instrChoose:'选择',instrPin:'置顶或取消置顶',resetDefault:'恢复默认',working:'AI 处理中… {s} 秒',waitingTurn:'排队等待中…',statusRunning:'AI 操作：{n} 个处理中',fmtLinkCard:'链接卡片',linkFormatDesc:'链接卡片显示页面的标题、说明和图片。单独一行会变成卡片，句子中的词语则变成普通链接。',untranslated:'文本未经翻译就返回了，因此没有写入任何内容。',cat_classical:'古典语言',enc_none:'无',enc_braille:'盲文',enc_morse:'摩尔斯电码',enc_spelling:'拼读字母表',encLabel:'编码为',encUnsupported:'不支持',encTitleBraille:'盲文（{x}）',encTitleMorse:'摩尔斯电码（{x}）',encTitleSpelling:'拼读字母表（{x}）',encSep:'，',ueb2:'UEB 二级',morseWabun:'和文',morseIntl:'国际',spellJa:'日语',encSubst:'以其他字母代替：{x}',encDropped:'因无对应符号而省略：{x}',brailleNote:'此为机器转换结果。交给盲文读者之前，建议请熟悉盲文转写的人检查。',langRemoveRecent:'从最近中移除',detect:'检测语言',trSource:'源语言',trTarget:'目标语言',dirFrom:'源语言',dirTo:'目标语言',trRun:'翻译',trSwap:'交换语言',trSourceDesc:'打开“翻译”时的源语言。“检测语言”会识别原文的语言。',trTargetDesc:'尚未翻译过的源语言所用的目标语言。翻译过的语言会从上次为该语言使用的目标语言开始（英语 → 日语、中文 → 法语等）。',gone:'等待期间文本被删除，因此未写入结果。',
@@ -2572,10 +2661,10 @@ mermaidFallback:'无法绘制图表，因此改为写入列表。',emptyPlace:'�
 promptTitle:'输入指令后执行',promptPlaceholder:'要如何处理所选文本？（Enter 执行，Shift+Enter 换行）',runButton:'执行',
 mermaid:'Mermaid 图',table:'表格',bullets:'项目符号列表',
 chooseLanguage:'翻译为…',chooseFormat:'转换为…',chooseCodeLang:'编程语言',chooseAction:'选择 AI 操作',
-settings:'AI 操作',settingsDesc:'通过编辑器菜单（右键）或命令面板，对所选文本（未选择时为光标所在行）运行 Claude Code（claude）。所选文本和笔记（不含属性）会发送给 Claude Code 的服务商；只有链接卡片、视频以及开启后的“查询含义”会使用网页搜索。仅在 macOS 上验证过。',
+settings:'AI 操作',settingsDesc:'通过编辑器菜单（右键）或命令面板，对所选文本（未选择时为光标所在行）应用 AI。所选文本和笔记（不含属性）会发送给下面选择的服务商（Claude Code 和 Codex 则发送给它们所用的服务）；只有链接卡片、视频以及开启后的“查询含义”会使用网页搜索。仅在 macOS 上验证过。',providerDesc:'Claude Code 和 Codex 在本机运行，使用本设置顶部所选的各自登录方式。OpenRouter 使用 OpenRouter API 密钥。与聊天面板的服务商分开选择。',
 displayLang:'Obsidian 的显示语言',
 linkFormat:'链接卡片格式',fmtMarkdown:'Markdown 链接',fmtEmbed:'兼容 Link Embed',fmtCard:'兼容 Auto Card Link',
-perAction:'操作',perActionDesc:'各操作写入结果的方式，以及传给 claude --model 的模型（例如 haiku）。模型留空则使用 Claude Code 的默认值。',
+perAction:'操作',perActionDesc:'各操作写入结果的方式，以及传给 claude --model 的模型（例如 haiku）。模型留空则使用 Claude Code 的默认值。',perActionDescCodex:'各操作写入结果的方式，以及传给 codex --model 的模型。模型留空则以低推理强度使用 Codex 的默认模型。',perActionDescRouter:'各操作写入结果的方式，以及 OpenRouter 模型（openrouter.ai 上列出的“提供方/模型”形式）。留空则使用面板中选择的 OpenRouter 模型，或 openrouter/auto。',
 modeReplace:'替换',modeAppend:'添加到下方',modifier:'替换指令的修饰键',modifierDesc:'在编辑器菜单中按住此键选择“执行所选指令”，会用结果替换指令。',
 defineSearch:'在“查询含义”中使用网页搜索',defineSearchDesc:'更准确，但更慢。',
 contextLimit:'随指令发送的笔记文本（字符）',contextLimitDesc:'笔记更长时，只发送包含指令的章节。',
@@ -2589,10 +2678,10 @@ menu:'AI 動作',list:'AI 動作…',run:'執行所選指令',runReplace:'執行
 translate:'翻譯…',proofread:'校對',summarize:'摘要',define:'查詢含義',diagram:'圖解或表格…',code:'轉為程式碼…',
 map:'嵌入地圖',video:'嵌入影片',linkCard:'產生連結卡片',cancel:'中止 AI 動作',cancelOne:'中止此 AI 動作',
 noTarget:'請選取文字，或將游標放在有文字的行上。',inFrontmatter:'無法在屬性（Front Matter）中執行 AI 動作。',
-notFound:'找不到 Claude Code（claude）。請安裝 Claude Code，或在 設定 → Neurodian → Claude Code: CLI 執行檔 中填寫 claude 的完整路徑。',
+notFound:'找不到 Claude Code（claude）。請安裝 Claude Code，或在 設定 → Neurodian → Claude Code: CLI 執行檔 中填寫 claude 的完整路徑。',notFoundCodex:'找不到 Codex（codex）。請安裝 Codex，或在 設定 → Neurodian → Codex: CLI 執行檔 中填寫 codex 的完整路徑。',
 tooOld:'Claude Code {version} 版本過舊，無法使用 AI 動作。請更新至 {min} 或更新版本（在終端機執行 claude update）。',
-noClaude:'AI 動作需要 Claude Code（claude）',authHint:'請在終端機執行 claude 並登入。',
-failed:'{action}：{reason}',badJson:'無法讀取 Claude Code 的回答。',noStructured:'回答不是預期的格式，因此沒有寫入任何內容。',
+noCli:'AI 動作需要 {name}',authHint:'請在終端機執行 claude 並登入。',authHintCodex:'請在終端機執行 codex 並登入。',authHintRouter:'請檢查 設定 → Neurodian 中的 OpenRouter API 金鑰。',noKey:'請在 設定 → Neurodian 中填寫 OpenRouter API 金鑰。',
+failed:'{action}：{reason}',badJson:'無法讀取 {name} 的回答。',noStructured:'回答不是預期的格式，因此沒有寫入任何內容。',
 timeout:'超過 {s} 秒的時間限制，已中止。',cancelled:'已中止。',cancelledAll:'已中止 AI 動作：{n} 個',nothingRunning:'沒有正在執行的 AI 動作。',
 queueFull:'等待中的 AI 動作過多。請在部分完成後再試。',busy:'此段文字已有 AI 動作正在執行。',
 edited:'等待期間文字被修改，因此結果已加在其下方，而未取代。',stale:'等待期間文字被修改。下方的結果是根據修改前的文字產生的。',cat_un:'聯合國官方語言',cat_eastAsia:'東亞',cat_southeastAsia:'東南亞',cat_southAsia:'南亞',cat_westCentralAsia:'西亞與中亞',cat_africa:'非洲',cat_western:'歐美',langSearch:'依名稱、英文名稱或語言代碼搜尋',langPinned:'已釘選',langRecent:'最近',langOther:'其他（自行輸入語言）…',langCustomTitle:'目標語言',langCustomPlaceholder:'例如：日文（關西）',langPin:'釘選',langUnpin:'取消釘選',instrMove:'移動',instrChoose:'選擇',instrPin:'釘選或取消釘選',resetDefault:'還原為預設',working:'AI 處理中… {s} 秒',waitingTurn:'排隊等待中…',statusRunning:'AI 動作：{n} 個處理中',fmtLinkCard:'連結卡片',linkFormatDesc:'連結卡片會顯示頁面的標題、說明和圖片。單獨一行會變成卡片，句子中的詞語則變成一般連結。',untranslated:'文字未經翻譯就傳回，因此沒有寫入任何內容。',cat_classical:'古典語言',enc_none:'無',enc_braille:'點字',enc_morse:'摩斯電碼',enc_spelling:'拼讀字母表',encLabel:'編碼為',encUnsupported:'不支援',encTitleBraille:'點字（{x}）',encTitleMorse:'摩斯電碼（{x}）',encTitleSpelling:'拼讀字母表（{x}）',encSep:'，',ueb2:'UEB 二級',morseWabun:'和文',morseIntl:'國際',spellJa:'日文',encSubst:'以其他字母代替：{x}',encDropped:'因無對應符號而省略：{x}',brailleNote:'此為機器轉換結果。交給點字讀者之前，建議請熟悉點字轉譯的人檢查。',langRemoveRecent:'從最近中移除',detect:'偵測語言',trSource:'來源語言',trTarget:'目標語言',dirFrom:'來源語言',dirTo:'目標語言',trRun:'翻譯',trSwap:'交換語言',trSourceDesc:'開啟「翻譯」時的來源語言。「偵測語言」會辨識原文的語言。',trTargetDesc:'尚未翻譯過的來源語言所用的目標語言。翻譯過的語言會從上次為該語言使用的目標語言開始（英文 → 日文、中文 → 法文等）。',gone:'等待期間文字被刪除，因此未寫入結果。',
@@ -2604,10 +2693,10 @@ mermaidFallback:'無法繪製圖表，因此改為寫入清單。',emptyPlace:'�
 promptTitle:'輸入指令後執行',promptPlaceholder:'要如何處理所選文字？（Enter 執行，Shift+Enter 換行）',runButton:'執行',
 mermaid:'Mermaid 圖',table:'表格',bullets:'項目符號清單',
 chooseLanguage:'翻譯為…',chooseFormat:'轉換為…',chooseCodeLang:'程式語言',chooseAction:'選擇 AI 動作',
-settings:'AI 動作',settingsDesc:'透過編輯器選單（右鍵）或命令面板，對所選文字（未選取時為游標所在行）執行 Claude Code（claude）。所選文字與筆記（不含屬性）會傳送給 Claude Code 的服務商；只有連結卡片、影片以及開啟後的「查詢含義」會使用網頁搜尋。僅在 macOS 上驗證過。',
+settings:'AI 動作',settingsDesc:'透過編輯器選單（右鍵）或命令面板，對所選文字（未選取時為游標所在行）套用 AI。所選文字與筆記（不含屬性）會傳送給下方選擇的服務商（Claude Code 與 Codex 則傳送給它們所用的服務）；只有連結卡片、影片以及開啟後的「查詢含義」會使用網頁搜尋。僅在 macOS 上驗證過。',providerDesc:'Claude Code 與 Codex 在本機執行，使用本設定頂端所選的各自登入方式。OpenRouter 使用 OpenRouter API 金鑰。與聊天面板的服務商分開選擇。',
 displayLang:'Obsidian 的顯示語言',
 linkFormat:'連結卡片格式',fmtMarkdown:'Markdown 連結',fmtEmbed:'相容 Link Embed',fmtCard:'相容 Auto Card Link',
-perAction:'動作',perActionDesc:'各動作寫入結果的方式，以及傳給 claude --model 的模型（例如 haiku）。模型留空則使用 Claude Code 的預設值。',
+perAction:'動作',perActionDesc:'各動作寫入結果的方式，以及傳給 claude --model 的模型（例如 haiku）。模型留空則使用 Claude Code 的預設值。',perActionDescCodex:'各動作寫入結果的方式，以及傳給 codex --model 的模型。模型留空則以低推理強度使用 Codex 的預設模型。',perActionDescRouter:'各動作寫入結果的方式，以及 OpenRouter 模型（openrouter.ai 上列出的「提供者/模型」形式）。留空則使用面板中選擇的 OpenRouter 模型，或 openrouter/auto。',
 modeReplace:'取代',modeAppend:'加到下方',modifier:'取代指令的輔助鍵',modifierDesc:'在編輯器選單中按住此鍵選擇「執行所選指令」，會以結果取代指令。',
 defineSearch:'在「查詢含義」中使用網頁搜尋',defineSearchDesc:'更準確，但更慢。',
 contextLimit:'隨指令傳送的筆記文字（字元）',contextLimitDesc:'筆記較長時，只傳送包含指令的章節。',
@@ -2806,6 +2895,70 @@ function aiArgs(req){
   if(req.model)args.push('--model',req.model);
   args.push('--system-prompt',req.system);
   return args;
+}
+// OpenAI's structured outputs (Codex, and many OpenRouter models) need every property required and no others
+// allowed. Optional fields become required ones: the prompts already ask for "" where there is nothing.
+function aiStrictSchema(schema){
+  if(!schema||typeof schema!=='object'||Array.isArray(schema))return schema;
+  const out={...schema};
+  if(out.enum && !out.type)out.type='string';
+  if(out.type==='object'||out.properties){
+    const props=out.properties||{};
+    out.type='object';
+    out.properties=Object.fromEntries(Object.entries(props).map(([k,v])=>[k,aiStrictSchema(v)]));
+    out.required=Object.keys(props);
+    out.additionalProperties=false;
+  }
+  if(out.items)out.items=aiStrictSchema(out.items);
+  return out;
+}
+// The JSON object in a model's answer, also when it is in a code fence or has words around it; null if none.
+function aiParseJson(text){
+  const t=String(text??'').trim().replace(/^```(?:json)?\s*\n?|\n?```\s*$/g,'').trim();
+  if(!t)return null;
+  try{return JSON.parse(t);}catch{}
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a<0||b<=a)return null;
+  try{return JSON.parse(t.slice(a,b+1));}catch{return null;}
+}
+// codex exec without the user's config.toml (no MCP servers, plugins, hooks or profiles; the sign-in still applies),
+// with nothing saved, a read-only sandbox and no tools but web search when it is needed.
+function aiCodexArgs(req,schemaFile,{model,effort}={}){
+  const web=req.tools==='websearch';
+  const args=['exec','--json','--ephemeral','--skip-git-repo-check','--ignore-user-config','--sandbox','read-only','--output-schema',schemaFile,
+    '-c','web_search="'+(web?'live':'disabled')+'"'];
+  for(const f of AI_CODEX_OFF)args.push('-c','features.'+f+'=false');
+  if(model)args.push('--model',model);
+  if(effort)args.push('-c','model_reasoning_effort="'+effort+'"');
+  // A JSON string is a TOML basic string, so the instructions arrive as they are written.
+  args.push('-c','developer_instructions='+JSON.stringify(req.system),'-');
+  return args;
+}
+// Codex reports API errors as a JSON text inside the message; its own message is kept.
+function aiCodexMessage(m){
+  const s=String(m||'');
+  try{const j=JSON.parse(s);return String(j?.error?.message||j?.message||s);}catch{return s;}
+}
+// How a finished codex exec --json run is judged: could not start, failed turn, no answer, answer of the wrong form, success.
+function aiJudgeCodex(r,schema){
+  if(r.error)return r.error.code==='ENOENT'?{ok:false,kind:'notFound'}:{ok:false,kind:'spawn',detail:r.error.message};
+  let text=null,failed='',error='',events=0;
+  for(const line of String(r.stdout||'').split('\n')){
+    let m;try{m=JSON.parse(line);}catch{continue;}
+    if(!m||typeof m!=='object')continue;
+    events++;
+    if(m.type==='item.completed' && m.item?.type==='agent_message')text=m.item.text;
+    else if(m.type==='turn.failed')failed=aiCodexMessage(m.error?.message)||'turn failed';
+    else if(m.type==='error')error=aiCodexMessage(m.message);
+  }
+  if(failed)return {ok:false,kind:'cliError',detail:failed};
+  if(text==null){
+    if(error||r.code)return {ok:false,kind:'cliError',detail:error||aiFirstLines(r.stderr)||'codex exited ('+r.code+')'};
+    return events?{ok:false,kind:'noStructured'}:{ok:false,kind:'badJson',detail:aiFirstLines(r.stderr)};
+  }
+  const v=aiParseJson(text);
+  if(v==null||!aiCheckSchema(schema,v))return {ok:false,kind:'noStructured'};
+  return {ok:true,value:v};
 }
 
 // ---- Prompts and the action registry ----
@@ -3240,7 +3393,7 @@ const AI_ACTIONS=[
       // more, with a stronger model unless the user chose one. If it comes back unchanged again, nothing is written.
       if(!ctx.routed && text.trim()===ctx.input.trim()){
         const {system,stdin}=ctx.action.buildPrompt(ctx.input,ctx,ctx.option);
-        const chosen=ctx.settings?.models?.['ai-translate'];
+        const chosen=aiUserModels(ctx.plugin)['ai-translate'];
         text=(await ctx.callCli({...(chosen?{}:{model:'sonnet'}),system:system+' The material is not written in the target language yet, even where it shares characters with it: translate every sentence.',stdin,schema:AI_TEXT})).text;
         if(text.trim()===ctx.input.trim())return aiFail(aiT(ctx.plugin,'untranslated'));
       }
@@ -3333,7 +3486,7 @@ function aiRouteSystem(acts){
     'Unless the instruction says otherwise, write in the language of the instruction.',AI_RULES].join('\n');
 }
 function aiModel(p,a){
-  const id=a.modelOf||a.id,v=p.s.ai.models[id];
+  const id=a.modelOf||a.id,v=aiUserModels(p)[id];
   return v!=null && v!==''?v:(aiAction(id).model||'');
 }
 function aiMode(p,a){return a.fixedMode?a.applyMode:(p.s.ai.applyModes[a.id]||a.applyMode);}
@@ -3495,8 +3648,17 @@ async function aiMermaidError(code){
   try{const r=await mermaid.parse(code);return r===false?'parse error':null;}catch(e){return e?.message||String(e);}
 }
 
-// ---- Running claude ----
+// ---- Running claude, codex or OpenRouter ----
 function aiEnv(p){try{return claudeEnv(p);}catch(e){throw new AIError('cliError',e.message);}}
+// codex exec takes an API key from CODEX_API_KEY; with a ChatGPT sign-in it uses ~/.codex as the panel does.
+function aiCodexEnv(p){
+  try{const l=codexLaunch(p);return l.apiKey?{...l.env,CODEX_API_KEY:l.apiKey}:l.env;}
+  catch(e){throw new AIError('cliError',e.message);}
+}
+function aiRouterKey(p){
+  let k='';try{k=p.app?.secretStorage?secret(p.app,'openrouter'):'';}catch{}
+  return k||process.env.OPENROUTER_API_KEY||'';
+}
 function aiStop(proc,force){
   if(proc.exitCode!==null||proc.signalCode!==null)return;
   if(force||process.platform==='win32'){proc.kill('SIGKILL');return;}
@@ -3504,11 +3666,12 @@ function aiStop(proc,force){
   const t=require('node:timers').setTimeout(()=>{if(proc.exitCode===null && proc.signalCode===null)proc.kill('SIGKILL');},3000);
   t.unref?.();
 }
-function aiSpawn(p,req,signal){
+// Starts a program in the working folder, writes the standard input and closes it, and collects the output.
+function aiProc(p,bin,args,makeEnv,stdin,signal){
   const A=p.ai;
   return new Promise(resolve=>{
     let proc;
-    try{aiEnsureDir(A);proc=spawn(executable('claude',p.s.claude),aiArgs(req),{cwd:A.dir,env:aiEnv(p),windowsHide:true,stdio:'pipe'});}
+    try{aiEnsureDir(A);proc=spawn(bin,args,{cwd:A.dir,env:makeEnv(),windowsHide:true,stdio:'pipe'});}
     catch(e){return resolve(e instanceof AIError?{fatal:e}:{error:e});}
     A.procs.add(proc);
     const out=[];let size=0,err='',done=false;
@@ -3519,31 +3682,72 @@ function aiSpawn(p,req,signal){
     proc.on('error',e=>{A.procs.delete(proc);finish({error:e});});
     proc.on('close',code=>{A.procs.delete(proc);finish({code,stdout:Buffer.concat(out).toString('utf8'),stderr:err});});
     proc.stdin.on('error',()=>{});
-    proc.stdin.end(req.stdin,'utf8');
+    proc.stdin.end(stdin,'utf8');
     if(signal.aborted)onAbort();else signal.addEventListener('abort',onAbort,{once:true});
   });
 }
+function aiSpawn(p,req,signal){return aiProc(p,executable('claude',p.s.claude),aiArgs(req),()=>aiEnv(p),req.stdin,signal);}
+// The schema is written to a file of its own in the working folder for --output-schema, and removed afterwards.
+async function aiSpawnCodex(p,req,signal){
+  const file=path.join(p.ai.dir,'schema-'+crypto.randomUUID()+'.json');
+  try{
+    try{aiEnsureDir(p.ai);fs.writeFileSync(file,JSON.stringify(aiStrictSchema(req.schema)),{mode:0o600});}catch(e){return {error:e};}
+    return await aiProc(p,executable('codex',p.s.codex),aiCodexArgs(req,file,aiModelFor(p,'codex',req.model)),()=>aiCodexEnv(p),req.stdin,signal);
+  }finally{try{fs.rmSync(file,{force:true});}catch{}}
+}
+// One chat completion with a JSON schema. The schema is also in the instructions, for models that ignore response_format.
+async function aiCallRouter(p,req,signal){
+  const key=aiRouterKey(p);
+  if(!key)throw new AIError('noKey');
+  const {model,effort}=aiModelFor(p,'openrouter',req.model),schema=aiStrictSchema(req.schema);
+  const body={model,messages:[
+    {role:'system',content:req.system+'\nAnswer with one JSON object that matches this JSON Schema, and nothing else: '+JSON.stringify(schema)},
+    {role:'user',content:req.stdin}],
+    response_format:{type:'json_schema',json_schema:{name:'result',strict:true,schema}}};
+  if(effort)body.reasoning={effort};
+  if(req.tools==='websearch')body.plugins=[{id:'web'}];
+  let res,json;
+  try{
+    res=await fetch(AI_ROUTER_URL,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body),signal});
+    json=await res.json().catch(()=>null);
+  }catch(e){
+    if(signal.aborted)throw new AIError('cancelled');
+    throw new AIError('cliError',e?.message||String(e));
+  }
+  if(signal.aborted)throw new AIError('cancelled');
+  if(!res.ok||!json||json.error)throw new AIError(json?'cliError':'badJson',json?.error?.message||'HTTP '+res.status);
+  let text=json.choices?.[0]?.message?.content;
+  if(Array.isArray(text))text=text.map(c=>c?.text||'').join('');
+  const v=aiParseJson(text);
+  if(v==null||!aiCheckSchema(req.schema,v))throw new AIError('noStructured');
+  return v;
+}
 async function aiCallCli(p,req,signal){
-  const r=await aiSpawn(p,req,signal);
+  const prov=aiProvider(p);
+  if(prov==='openrouter')return aiCallRouter(p,req,signal);
+  const r=prov==='codex'?await aiSpawnCodex(p,req,signal):await aiSpawn(p,req,signal);
   if(r.fatal)throw r.fatal;
   if(r.aborted||signal.aborted)throw new AIError('cancelled');
-  const v=aiJudge(r,req.schema);
+  const v=prov==='codex'?aiJudgeCodex(r,req.schema):aiJudge(r,req.schema);
   if(!v.ok){if(v.kind==='notFound')p.ai.probe=null;throw new AIError(v.kind,v.detail);}
   return v.value;
 }
+// The last check is reused only for the provider and the executable it was made for.
+function aiProbeKey(p){const prov=aiProvider(p);return prov==='openrouter'?prov:prov+':'+executable(prov,p.s[prov]);}
+// Claude Code and Codex: the program starts (and Claude Code is recent enough). OpenRouter: an API key is set.
 function aiProbe(p){
-  const A=p.ai,bin=executable('claude',p.s.claude);
-  if(A.probe?.bin===bin && (!A.probe.result||A.probe.result.ok))return A.probe.promise;
-  const promise=new Promise(resolve=>{
+  const A=p.ai,prov=aiProvider(p),key=aiProbeKey(p);
+  if(A.probe?.key===key && (!A.probe.result||A.probe.result.ok))return A.probe.promise;
+  const promise=prov==='openrouter'?Promise.resolve(aiRouterKey(p)?{ok:true}:{ok:false,kind:'noKey'}):new Promise(resolve=>{
     let proc;
-    try{proc=spawn(bin,['--version'],{env:env(),windowsHide:true,stdio:['ignore','pipe','pipe']});}catch{return resolve({ok:false,kind:'notFound'});}
+    try{proc=spawn(executable(prov,p.s[prov]),['--version'],{env:env(),windowsHide:true,stdio:['ignore','pipe','pipe']});}catch{return resolve({ok:false,kind:'notFound'});}
     let out='';
     const t=setTimeout(()=>{proc.kill('SIGKILL');resolve({ok:true});},15000);
     proc.stdout.on('data',d=>{out+=d;});
     proc.on('error',e=>{clearTimeout(t);resolve(e.code==='ENOENT'?{ok:false,kind:'notFound'}:{ok:true});});
-    proc.on('close',()=>{clearTimeout(t);const v=/(\d+\.\d+\.\d+)/.exec(out)?.[1];resolve(v && aiVersionLess(v,AI_MIN_CLAUDE)?{ok:false,kind:'tooOld',version:v}:{ok:true,version:v});});
+    proc.on('close',()=>{clearTimeout(t);const v=/(\d+\.\d+\.\d+)/.exec(out)?.[1];resolve(prov==='claude' && v && aiVersionLess(v,AI_MIN_CLAUDE)?{ok:false,kind:'tooOld',version:v}:{ok:true,version:v});});
   });
-  const entry={bin,promise,result:null};A.probe=entry;
+  const entry={key,promise,result:null};A.probe=entry;
   promise.then(r=>{entry.result=r;});
   return promise;
 }
@@ -3759,12 +3963,17 @@ function aiLog(p,entry){if(p.s.ai.debug)console.log('[Neurodian] AI action',entr
 function aiErrorText(p,e,job){
   const k=e?.kind;
   if(k==='cancelled')return job?.reason==='timeout'?aiT(p,'timeout',{s:p.s.ai.timeout}):aiT(p,'cancelled');
-  if(k==='notFound')return aiT(p,'notFound');
+  const prov=aiProvider(p);
+  if(k==='notFound')return aiT(p,prov==='codex'?'notFoundCodex':'notFound');
+  if(k==='noKey')return aiT(p,'noKey');
   if(k==='tooOld')return aiT(p,'tooOld',{version:e.detail,min:AI_MIN_CLAUDE});
-  if(k==='badJson')return aiT(p,'badJson')+(e.detail?'\n'+e.detail:'');
+  if(k==='badJson')return aiT(p,'badJson',{name:AI_PROVIDER_NAMES[prov]})+(e.detail?'\n'+e.detail:'');
   if(k==='noStructured')return aiT(p,'noStructured');
   if(k==='queueFull')return aiT(p,'queueFull');
-  if(k==='cliError'){const d=e.detail||'';return /auth|log ?in|sign ?in|credential|oauth|api key/i.test(d)?d+'\n'+aiT(p,'authHint'):d;}
+  if(k==='cliError'){
+    const d=e.detail||'',hint={claude:'authHint',codex:'authHintCodex',openrouter:'authHintRouter'}[prov];
+    return /auth|log(?:ged)? ?in|sign(?:ed)? ?in|credential|oauth|api key|user not found|\b401\b/i.test(d)?d+'\n'+aiT(p,hint):d;
+  }
   return e?.detail||e?.message||String(e);
 }
 
@@ -4296,7 +4505,7 @@ function aiCardClasses(box){
 }
 function aiSetup(p){
   const ai=p.s.ai||{};
-  p.s.ai={...aiDefaults,...ai,applyModes:{...ai.applyModes},models:{...ai.models}};
+  p.s.ai={...aiDefaults,...ai,applyModes:{...ai.applyModes},models:{...ai.models},codexModels:{...ai.codexModels},routerModels:{...ai.routerModels}};
   aiMigrate(p.s.ai);
   const A=p.ai={jobs:new Map(),views:new Set(),procs:new Set(),notices:new Set(),trackers:new Set(),probe:null,field:null,dir:path.join(os.tmpdir(),'note-cli-ai-'+process.pid)};
   A.queue=new AIQueue(()=>Math.max(1,Math.min(10,Math.round(Number(p.s.ai.concurrency)||aiDefaults.concurrency))));
@@ -4334,8 +4543,8 @@ function aiNativeMenus(p){
   return v==null?process.platform==='darwin':!!v;
 }
 function aiMenu(p,menu,editor,info){
-  // The last check of claude is used only for the executable it was made for; a failed one is repeated.
-  const tg=aiTarget(editor),known=p.ai.probe?.bin===executable('claude',p.s.claude)?p.ai.probe.result:null;
+  // The last check is used only for the provider and executable it was made for; a failed one is repeated.
+  const tg=aiTarget(editor),known=p.ai.probe?.key===aiProbeKey(p)?p.ai.probe.result:null;
   const probe=known && !known.ok?known:null;
   if(!known||!known.ok)aiProbe(p);
   menu.addItem(item=>{
@@ -4346,7 +4555,7 @@ function aiMenu(p,menu,editor,info){
     const target=sub||menu;
     if(!sub)item.setDisabled(true);
     if(probe && !probe.ok){
-      target.addItem(i=>i.setTitle(aiT(p,'noClaude')).setIcon('alert-triangle').onClick(()=>aiProbe(p).then(r=>{if(!r.ok)aiNotice(p,aiErrorText(p,new AIError(r.kind,r.version)));})));
+      target.addItem(i=>i.setTitle(aiT(p,'noCli',{name:aiNeeds(p)})).setIcon('alert-triangle').onClick(()=>aiProbe(p).then(r=>{if(!r.ok)aiNotice(p,aiErrorText(p,new AIError(r.kind,r.version)));})));
       return;
     }
     aiMenuGroups.forEach((group,n)=>{
@@ -4360,6 +4569,8 @@ function aiMenu(p,menu,editor,info){
     });
   });
 }
+// What the actions are missing, for the editor menu: the program, or the OpenRouter API key.
+function aiNeeds(p){const prov=aiProvider(p);return prov==='openrouter'?p.t('key'):AI_PROVIDER_NAMES[prov]+' ('+prov+')';}
 function aiKill(p){
   const A=p.ai;if(!A)return;
   for(const job of A.jobs.values()){job.reason='unload';job.ctrl.abort();}
@@ -4374,6 +4585,11 @@ function aiSettings(tab,h){
   const save=()=>p.save();
   new Setting(h).setName(T('settings')).setHeading();
   new Setting(h).setDesc(T('settingsDesc'));
+  const prov=aiProvider(p);
+  new Setting(h).setName(p.t('provider')).setDesc(T('providerDesc')).addDropdown(x=>{
+    for(const k of AI_PROVIDERS)x.addOption(k,AI_PROVIDER_NAMES[k]);
+    x.setValue(prov).onChange(v=>{s.provider=v;p.ai.probe=null;save();aiProbe(p);tab.display();});
+  });
   // The languages of the first choice in Translate, chosen with the same picker; a button resets each to its default.
   const side=(k,name,desc,shown,fallback)=>{
     let btn,reset;
@@ -4409,17 +4625,20 @@ function aiSettings(tab,h){
   num('timeout','timeoutSet','timeoutDesc',5,3600);
   num('mapHeight','mapHeight','',100,2000);
   new Setting(h).setName(T('debug')).setDesc(T('debugDesc')).addToggle(x=>x.setValue(!!s.debug).onChange(v=>{s.debug=v;save();}));
-  new Setting(h).setName(T('perAction')).setDesc(T('perActionDesc')).setHeading();
+  new Setting(h).setName(T('perAction')).setDesc(T({claude:'perActionDesc',codex:'perActionDescCodex',openrouter:'perActionDescRouter'}[prov])).setHeading();
+  const models=s[AI_MODEL_KEYS[prov]];
   for(const a of aiVisible()){
     if(a.modelOf)continue;
     const row=new Setting(h).setName(a.route?T('routing'):aiT(p,a.labelKey));
     if(!a.route)row.addDropdown(x=>x.addOption('append',T('modeAppend')).addOption('replace',T('modeReplace')).setValue(aiMode(p,a)).onChange(v=>{if(v===a.applyMode)delete s.applyModes[a.id];else s.applyModes[a.id]=v;save();}));
-    row.addText(x=>x.setPlaceholder(a.model||p.t('model')).setValue(s.models[a.id]||'').onChange(v=>{v=v.trim();if(v)s.models[a.id]=v;else delete s.models[a.id];save();}));
+    // The placeholder is the model used when the field is empty.
+    const shown=prov==='claude'?modelName(p,'claude',a.model):prov==='openrouter'?aiModelFor(p,prov,a.model).model:'';
+    row.addText(x=>x.setPlaceholder(shown||p.t('model')).setValue(models[a.id]||'').onChange(v=>{v=modelValue(p,prov,v);if(v)models[a.id]=v;else delete models[a.id];save();}));
   }
 }
 
 // Pure helpers of the AI actions, for the tests in test/.
-ClaudeNoteCli.aiInternals={aiMenuGroups,aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiFitReplace,aiLinkCard,aiVideoSiteOf,aiVideoEmbed,aiVideoItems,aiVideoUse,AI_VIDEO_SITES,AISiteModal,AI_MAP_SITES,aiMapMarkdown,aiSiteItems,aiSiteUse,aiCoords,aiCardMarkdown,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS};
+ClaudeNoteCli.aiInternals={aiMenuGroups,aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiStrictSchema,aiParseJson,aiCodexArgs,aiJudgeCodex,aiModelFor,aiModel,aiProvider,aiProbe,aiErrorText,aiNeeds,AI_CODEX_OFF,AIError,claudeModelNames,modelName,modelValue,answerModel,patchTurn,chatProviders:{claude,codex,router},aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiFitReplace,aiLinkCard,aiVideoSiteOf,aiVideoEmbed,aiVideoItems,aiVideoUse,AI_VIDEO_SITES,AISiteModal,AI_MAP_SITES,aiMapMarkdown,aiSiteItems,aiSiteUse,aiCoords,aiCardMarkdown,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS};
 ClaudeNoteCli.patchTurn=patchTurn;
 module.exports=ClaudeNoteCli;
 

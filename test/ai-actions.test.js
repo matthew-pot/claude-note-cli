@@ -821,3 +821,211 @@ test('Settings: pins and recent languages of removed entries are dropped without
   assert.equal(ai.aiMigrate({ pairA: 'en', autoTarget: 'ko-KR' }).autoTarget, 'ko-KR');
   assert.deepEqual(ai.aiMigrate({}).langPinned, []);
 });
+
+// ---------- Providers: Codex and OpenRouter ----------
+test('Strict schema: every property required, nothing else allowed, enums typed', () => {
+  const route = { type: 'object', properties: { action: { enum: ['none', 'map'] }, query: { type: 'string' }, urls: { type: 'array', items: { type: 'string' } } }, required: ['action'] };
+  const s = ai.aiStrictSchema(route);
+  assert.deepEqual(s.required, ['action', 'query', 'urls']);
+  assert.equal(s.additionalProperties, false);
+  assert.deepEqual(s.properties.action, { enum: ['none', 'map'], type: 'string' });
+  assert.deepEqual(route.required, ['action'], 'the original is unchanged');
+  assert.equal(ai.aiCheckSchema(route, { action: 'none', query: '', urls: [] }), true);
+});
+
+test('JSON in an answer: plain, fenced, with words around it, or none', () => {
+  assert.deepEqual(ai.aiParseJson('{"text":"a"}'), { text: 'a' });
+  assert.deepEqual(ai.aiParseJson('```json\n{"text":"a"}\n```'), { text: 'a' });
+  assert.deepEqual(ai.aiParseJson('Here it is: {"text":"a"} done'), { text: 'a' });
+  assert.equal(ai.aiParseJson('no json'), null);
+  assert.equal(ai.aiParseJson(''), null);
+  assert.equal(ai.aiParseJson(undefined), null);
+});
+
+test('Models per provider: Claude aliases become reasoning effort elsewhere', () => {
+  const p = { s: { models: { openrouter: 'vendor/chat' }, ai: {} } };
+  assert.deepEqual(ai.aiModelFor(p, 'claude', 'haiku'), { model: 'haiku', effort: '' });
+  assert.deepEqual(ai.aiModelFor(p, 'codex', 'haiku'), { model: '', effort: 'low' });
+  assert.deepEqual(ai.aiModelFor(p, 'codex', 'sonnet'), { model: '', effort: 'medium' });
+  assert.deepEqual(ai.aiModelFor(p, 'codex', 'gpt-x'), { model: 'gpt-x', effort: '' });
+  assert.deepEqual(ai.aiModelFor(p, 'openrouter', 'haiku'), { model: 'vendor/chat', effort: 'low' });
+  assert.deepEqual(ai.aiModelFor({ s: { ai: {} } }, 'openrouter', ''), { model: 'openrouter/auto', effort: '' });
+  // Each provider keeps its own models per action; a Claude model never reaches Codex.
+  const a = ai.aiAction('ai-translate');
+  const q = { s: { ai: { provider: 'codex', models: { 'ai-translate': 'opus' }, codexModels: {} } } };
+  assert.equal(ai.aiModel(q, a), 'haiku');
+  q.s.ai.codexModels['ai-translate'] = 'gpt-y';
+  assert.equal(ai.aiModel(q, a), 'gpt-y');
+  q.s.ai.provider = 'nonsense';
+  assert.equal(ai.aiProvider(q), 'claude');
+  assert.equal(ai.aiModel(q, a), 'opus');
+});
+
+test('Flags passed to codex exec', () => {
+  const args = ai.aiCodexArgs({ system: 'SYS "quoted"\nline', tools: 'none' }, '/tmp/s.json', { model: 'm', effort: 'low' });
+  assert.deepEqual(args.slice(0, 9), ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--ignore-user-config', '--sandbox', 'read-only', '--output-schema', '/tmp/s.json']);
+  assert.equal(args[args.indexOf('-c') + 1], 'web_search="disabled"');
+  for (const f of ['shell_tool', 'unified_exec', 'apps', 'plugins', 'hooks']) assert.ok(args.includes('features.' + f + '=false'), f);
+  assert.ok(!args.some(a => a.startsWith('--disable')), 'unknown features must not stop older versions');
+  assert.equal(args[args.indexOf('--model') + 1], 'm');
+  assert.ok(args.includes('model_reasoning_effort="low"'));
+  assert.equal(args.at(-2), 'developer_instructions="SYS \\"quoted\\"\\nline"');
+  assert.equal(args.at(-1), '-');
+  const web = ai.aiCodexArgs({ system: 'S', tools: 'websearch' }, 'f', {});
+  assert.ok(web.includes('web_search="live"') && !web.includes('--model') && !web.some(a => a.startsWith('model_reasoning_effort')));
+});
+
+test('Judging a codex run', () => {
+  const TEXT_S = { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] };
+  const lines = (...e) => e.map(x => JSON.stringify(x)).join('\n');
+  const msg = t => ({ type: 'item.completed', item: { type: 'agent_message', text: t } });
+  assert.deepEqual(ai.aiJudgeCodex({ error: Object.assign(Error('x'), { code: 'ENOENT' }) }, TEXT_S), { ok: false, kind: 'notFound' });
+  assert.deepEqual(ai.aiJudgeCodex({ code: 0, stdout: lines(msg('thinking'), msg('{"text":"hi"}'), { type: 'turn.completed' }) }, TEXT_S), { ok: true, value: { text: 'hi' } });
+  const failed = ai.aiJudgeCodex({ code: 1, stdout: lines({ type: 'turn.failed', error: { message: '{"type":"error","error":{"message":"Quota exceeded"}}' } }) }, TEXT_S);
+  assert.deepEqual(failed, { ok: false, kind: 'cliError', detail: 'Quota exceeded' });
+  // An error event followed by an answer (a reconnect) is not a failure.
+  assert.equal(ai.aiJudgeCodex({ code: 0, stdout: lines({ type: 'error', message: 'Reconnecting… 1/5' }, msg('{"text":"ok"}')) }, TEXT_S).ok, true);
+  assert.equal(ai.aiJudgeCodex({ code: 0, stdout: lines(msg('{"text":1}')) }, TEXT_S).kind, 'noStructured');
+  assert.equal(ai.aiJudgeCodex({ code: 0, stdout: lines({ type: 'turn.completed' }) }, TEXT_S).kind, 'noStructured');
+  const usage = ai.aiJudgeCodex({ code: 2, stdout: '', stderr: "error: unexpected argument '--x' found" }, TEXT_S);
+  assert.equal(usage.kind, 'cliError'); assert.match(usage.detail, /unexpected argument/);
+  assert.equal(ai.aiJudgeCodex({ code: 0, stdout: 'garbage', stderr: 'boom' }, TEXT_S).kind, 'badJson');
+});
+
+function codexPlugin(dir) {
+  return { s: { codex: FAKE, codexAuth: 'login', ai: { provider: 'codex' } }, app: {}, lang: 'en', t: k => k, ai: { dir, procs: new Set(), jobs: new Map() } };
+}
+test('Codex: flags, instructions, strict schema file removed afterwards, standard input', async () => {
+  const dir = tmp(), log = path.join(dir, '..', path.basename(dir) + '.log');
+  process.env.FAKE_CLAUDE_MODE = 'ok'; process.env.FAKE_CLAUDE_LOG = log; process.env.FAKE_CLAUDE_OUTPUT = '{"text":"result"}';
+  const p = codexPlugin(path.join(dir, 'work'));
+  const out = await ai.aiCallCli(p, { system: 'SYS', stdin: '<material>\nhello\n</material>', schema: TEXT, tools: 'none', model: 'haiku' }, new AbortController().signal);
+  assert.deepEqual(out, { text: 'result' });
+  const seen = JSON.parse(fs.readFileSync(log, 'utf8'));
+  assert.equal(seen.args[0], 'exec');
+  assert.equal(seen.stdin, '<material>\nhello\n</material>');
+  assert.equal(fs.realpathSync(seen.cwd), fs.realpathSync(path.join(dir, 'work')));
+  assert.equal(seen.schema.additionalProperties, false);
+  assert.ok(seen.args.includes('developer_instructions="SYS"') && seen.args.includes('model_reasoning_effort="low"') && !seen.args.includes('--model'));
+  assert.deepEqual(fs.readdirSync(seen.cwd), [], 'the schema file is removed');
+  assert.equal(seen.codexKey, '');
+  fs.rmSync(log, { force: true }); delete process.env.FAKE_CLAUDE_LOG;
+});
+
+test('Codex: failures are reported, never written', async () => {
+  const p = codexPlugin(tmp()), sig = new AbortController().signal;
+  process.env.FAKE_CLAUDE_MODE = 'auth';
+  await assert.rejects(ai.aiCallCli(p, { system: 's', stdin: 'x', schema: TEXT }, sig), e => e.kind === 'cliError' && e.detail === 'Not logged in');
+  assert.match(ai.aiErrorText(p, new ai.AIError('cliError', 'Not logged in')), /codex in a terminal/);
+  process.env.FAKE_CLAUDE_MODE = 'badshape';
+  await assert.rejects(ai.aiCallCli(p, { system: 's', stdin: 'x', schema: TEXT }, sig), e => e.kind === 'noStructured');
+  process.env.FAKE_CLAUDE_MODE = 'usage';
+  await assert.rejects(ai.aiCallCli(p, { system: 's', stdin: 'x', schema: TEXT }, sig), e => e.kind === 'cliError' && /unexpected argument/.test(e.detail));
+  const missing = codexPlugin(tmp()); missing.s.codex = '/nonexistent/codex';
+  await assert.rejects(ai.aiCallCli(missing, { system: 's', stdin: 'x', schema: TEXT }, sig), e => e.kind === 'notFound');
+  assert.match(ai.aiErrorText(missing, new ai.AIError('notFound')), /^Codex \(codex\) was not found/);
+  assert.deepEqual(await ai.aiProbe(missing), { ok: false, kind: 'notFound' });
+  assert.equal(ai.aiNeeds(missing), 'Codex (codex)');
+});
+
+function routerPlugin(key) {
+  return { s: { models: {}, ai: { provider: 'openrouter' } }, app: {}, lang: 'en', t: k => k === 'key' ? 'OpenRouter API key' : k, ai: { dir: tmp(), procs: new Set(), jobs: new Map() } };
+}
+async function withFetch(fake, fn) {
+  const real = global.fetch, key = process.env.OPENROUTER_API_KEY;
+  global.fetch = fake; process.env.OPENROUTER_API_KEY = 'sk-test';
+  try { return await fn(); } finally { global.fetch = real; if (key === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = key; }
+}
+const reply = (status, json) => ({ ok: status < 400, status, json: async () => json });
+
+test('OpenRouter: request with a JSON schema, web search and effort; answer checked', async () => {
+  const p = routerPlugin(); let sent;
+  await withFetch(async (url, init) => { sent = { url, init, body: JSON.parse(init.body) }; return reply(200, { choices: [{ message: { content: '```json\n{"text":"hola"}\n```' } }] }); }, async () => {
+    const out = await ai.aiCallCli(p, { system: 'SYS', stdin: '<material>hi</material>', schema: TEXT, tools: 'websearch', model: 'haiku' }, new AbortController().signal);
+    assert.deepEqual(out, { text: 'hola' });
+  });
+  assert.equal(sent.url, 'https://openrouter.ai/api/v1/chat/completions');
+  assert.equal(sent.init.headers.Authorization, 'Bearer sk-test');
+  assert.equal(sent.body.model, 'openrouter/auto');
+  assert.deepEqual(sent.body.reasoning, { effort: 'low' });
+  assert.deepEqual(sent.body.plugins, [{ id: 'web' }]);
+  assert.equal(sent.body.response_format.json_schema.schema.additionalProperties, false);
+  assert.equal(sent.body.messages[0].role, 'system'); assert.match(sent.body.messages[0].content, /^SYS\n/);
+  assert.equal(sent.body.messages[1].content, '<material>hi</material>');
+  // A model chosen for the action is sent as it is, without an effort.
+  p.s.ai.routerModels = { 'ai-translate': 'vendor/model' };
+  assert.equal(ai.aiModel(p, ai.aiAction('ai-translate')), 'vendor/model');
+});
+
+test('OpenRouter: missing key, HTTP errors, unreadable and wrong answers, cancelling', async () => {
+  const p = routerPlugin(), sig = new AbortController().signal, req = { system: 's', stdin: 'x', schema: TEXT };
+  const key = process.env.OPENROUTER_API_KEY; delete process.env.OPENROUTER_API_KEY;
+  await assert.rejects(ai.aiCallCli(p, req, sig), e => e.kind === 'noKey');
+  assert.deepEqual(await ai.aiProbe(p), { ok: false, kind: 'noKey' });
+  assert.equal(ai.aiErrorText(p, new ai.AIError('noKey')), 'Enter the OpenRouter API key in Settings → Neurodian.');
+  assert.equal(ai.aiNeeds(p), 'OpenRouter API key');
+  if (key !== undefined) process.env.OPENROUTER_API_KEY = key;
+  await withFetch(async () => reply(401, { error: { message: 'No auth credentials found' } }), async () => {
+    await assert.rejects(ai.aiCallCli(p, req, sig), e => e.kind === 'cliError' && e.detail === 'No auth credentials found');
+    assert.match(ai.aiErrorText(p, new ai.AIError('cliError', 'No auth credentials found')), /Check the OpenRouter API key/);
+  });
+  await withFetch(async () => ({ ok: false, status: 502, json: async () => { throw SyntaxError('html'); } }), () =>
+    assert.rejects(ai.aiCallCli(p, req, sig), e => e.kind === 'badJson' && e.detail === 'HTTP 502'));
+  assert.equal(ai.aiErrorText(p, new ai.AIError('badJson')), 'OpenRouter returned an answer that could not be read.');
+  await withFetch(async () => reply(200, { choices: [{ message: { content: 'Sorry, I cannot.' } }] }), () =>
+    assert.rejects(ai.aiCallCli(p, req, sig), e => e.kind === 'noStructured'));
+  await withFetch(async () => reply(200, { choices: [{ message: { content: '{"text":3}' } }] }), () =>
+    assert.rejects(ai.aiCallCli(p, req, sig), e => e.kind === 'noStructured'));
+  const ctrl = new AbortController();
+  await withFetch((url, init) => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(Object.assign(Error('aborted'), { name: 'AbortError' })))), async () => {
+    const run = ai.aiCallCli(p, req, ctrl.signal);
+    ctrl.abort();
+    await assert.rejects(run, e => e.kind === 'cancelled');
+  });
+  assert.deepEqual(await withFetch(null, () => ai.aiProbe(routerPlugin())), { ok: true });
+});
+
+// ---------- Model names from Claude Code ----------
+test('Claude model names: aliases and IDs get the display name, the default is named, names map back to aliases', () => {
+  const list = [
+    { value: 'default', resolvedModel: 'claude-opus-5-5', displayName: 'Default (recommended)', description: 'Opus 5.5 · Best for everyday, complex tasks' },
+    { value: 'opus', resolvedModel: 'claude-opus-5-5', displayName: 'Opus 5.5' },
+    { value: 'fable', resolvedModel: 'claude-fable-5-2', displayName: 'Fable 5.2' },
+    { value: 'claude-opus-4-8', resolvedModel: 'claude-opus-4-8', displayName: 'Opus 4.8', overflow: true },
+    { value: 'broken' }, null,
+  ];
+  const n = ai.claudeModelNames(list);
+  assert.deepEqual(n, { opus: 'Opus 5.5', fable: 'Fable 5.2', 'claude-opus-4-8': 'Opus 4.8', 'claude-opus-5-5': 'Opus 5.5', 'claude-fable-5-2': 'Fable 5.2', '': 'Opus 5.5' });
+  // Without a model of the same ID, the default's description gives its name.
+  assert.equal(ai.claudeModelNames([{ value: 'default', resolvedModel: 'x', description: 'Sonnet 9 · Fast' }])[''], 'Sonnet 9');
+  assert.deepEqual(ai.claudeModelNames([]), {});
+  const p = { s: { modelNames: { claude: n } } };
+  assert.equal(ai.modelName(p, 'claude', 'opus'), 'Opus 5.5');
+  assert.equal(ai.modelName(p, 'claude', 'claude-opus-5-5'), 'Opus 5.5');
+  assert.equal(ai.modelName(p, 'claude', 'opus[1m]'), 'opus[1m]');
+  assert.equal(ai.modelName(p, 'claude', ''), 'Opus 5.5');
+  assert.equal(ai.modelName(p, 'codex', 'opus'), 'opus');
+  assert.equal(ai.modelValue(p, 'claude', ' opus 5.5 '), 'opus');
+  assert.equal(ai.modelValue(p, 'claude', 'Opus 4.8'), 'claude-opus-4-8');
+  assert.equal(ai.modelValue(p, 'claude', 'sonnet'), 'sonnet');
+  assert.equal(ai.modelValue(p, 'claude', ''), '');
+  assert.equal(ai.modelValue({ s: {} }, 'claude', 'Opus 5.5'), 'Opus 5.5');
+});
+
+test('Answer heading names the model: Claude names, IDs read as names, Codex names, OpenRouter IDs', () => {
+  const p = { s: { modelNames: { claude: { opus: 'Opus 5.5', 'claude-opus-5-5': 'Opus 5.5' }, codex: { 'gpt-6.1-sol': 'GPT-6.1-Sol' } } } };
+  assert.equal(ai.answerModel(p, 'claude', 'claude-opus-5-5'), 'Opus 5.5');
+  assert.equal(ai.answerModel(p, 'claude', 'claude-opus-5-5[1m]'), 'Opus 5.5 (1M)');
+  assert.equal(ai.answerModel(p, 'claude', 'claude-fable-5-2'), 'Fable 5.2');
+  assert.equal(ai.answerModel(p, 'claude', 'claude-haiku-4-5-20251001'), 'Haiku 4.5');
+  assert.equal(ai.answerModel(p, 'claude', 'claude-sonnet-5'), 'Sonnet 5');
+  assert.equal(ai.answerModel(p, 'claude', 'custom-model'), 'custom-model');
+  assert.equal(ai.answerModel(p, 'claude', '<synthetic>'), '');
+  assert.equal(ai.answerModel(p, 'claude', undefined), '');
+  assert.equal(ai.answerModel({ s: {} }, 'claude', 'claude-opus-5-5'), 'Opus 5.5');
+  assert.equal(ai.answerModel(p, 'codex', 'gpt-6.1-sol'), 'GPT-6.1-Sol');
+  assert.equal(ai.answerModel(p, 'codex', 'gpt-x'), 'gpt-x');
+  assert.equal(ai.answerModel(p, 'openrouter', 'openai/gpt-6'), 'openai/gpt-6');
+  const note = ai.patchTurn('', { id: 'i', user: 'You', question: 'Q', provider: 'Claude Code · Opus 5.5', answer: 'A', date: '' });
+  assert.match(note, /\*\*Claude Code · Opus 5\.5\*\*\n\nA\n/);
+});

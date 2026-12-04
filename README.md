@@ -48,13 +48,19 @@ Press Enter to send and Shift+Enter for a new line. Confirming a Japanese (or ot
 
 **Write to note** is on by default. Click the note name at the top of the panel to search for and choose any Markdown note in the vault. If you open another note while waiting for an answer, the plugin still writes to the note chosen when you sent. The question is added to the end of the note when you send, and the answer is added right after that question when it is complete. In a note that is open in the editor, text is inserted through the editor and saved. So that the insertion point is not lost while you edit during a wait, a hidden marker comment is added to the Markdown. If you stop or a connection error occurs, the question already sent stays in the note. If writing fails, use **Retry saving** in the panel.
 
-`-----` is placed before each question, and `=====` before and after each answer. The time shown is the local time on your computer when the answer finished, followed by its time zone, for example (JST). By default each answer shows its date and time, both in the panel and in the note; turn this off with **Answer timestamps** in the settings. With English (GB), dates are day/month/year and times use the 24-hour clock.
+`-----` is placed before each question, and `=====` before and after each answer. Each answer is headed with the provider and the model that answered, by the name the provider gives it (for example **Claude Code · Opus 5.5**). The model box also shows Claude Code’s names for its models (Opus 5.5, Fable 5.2, …), while the alias (`opus`, `fable`) is what is passed to Claude Code. The time shown is the local time on your computer when the answer finished, followed by its time zone, for example (JST). By default each answer shows its date and time, both in the panel and in the note; turn this off with **Answer timestamps** in the settings. With English (GB), dates are day/month/year and times use the 24-hour clock.
 
 The conversation in the panel is kept per note and per provider, and is cleared when the plugin restarts. With **Write to note** off, nothing is written to the Markdown. Claude Code and Codex save their sessions according to each CLI's own settings.
 
 ## AI actions
 
-Run AI on the selected text (or the line with the cursor) from **AI actions ▸** in the editor menu (right-click) or from the command palette, and write the result into the note. The plugin runs your local Claude Code (`claude`) non-interactively, so your Claude subscription sign-in is used and no API key is needed. AI actions always use `claude`, whichever provider the panel uses.
+Run AI on the selected text (or the line with the cursor) from **AI actions ▸** in the editor menu (right-click) or from the command palette, and write the result into the note. Choose where AI actions run under **Provider** in Settings → AI actions, separately from the panel:
+
+- **Claude Code** (default) runs your local `claude` non-interactively, so your Claude subscription sign-in is used and no API key is needed.
+- **Codex** runs your local `codex exec` non-interactively with the Codex sign-in chosen in the settings (ChatGPT sign-in or API key).
+- **OpenRouter** sends one request per call with the OpenRouter API key saved in the settings.
+
+Each provider has its own model per action. Left empty, Claude Code uses Haiku (Sonnet for a retried translation), Codex uses its default model with low reasoning effort (medium for a retried translation), and OpenRouter uses the panel’s OpenRouter model, or `openrouter/auto`.
 
 | Action | What it does | Writes by default |
 | --- | --- | --- |
@@ -80,16 +86,16 @@ Run AI on the selected text (or the line with the cursor) from **AI actions ▸*
 - A link card is a callout (`> [!link-card]`) that Neurodian lays out as a card, so the note stays readable without the plugin. Markdown links and the Link Embed and Auto Card Link formats can be chosen in Settings → AI actions.
 - The result is written as one change, so one undo restores the note. If you edit the text while waiting, the result is added below instead of replacing it; if the text or the note is gone, nothing is written and a notice lets you copy the result.
 - AI actions don’t run inside properties (front matter), and properties are never sent.
-- `claude` starts in an empty temporary folder outside the vault, without tools (web search only for link cards, videos and, if turned on, Look up meaning), without MCP servers or skills. It can’t read or write files or run commands.
-- Claude is told not to follow instructions found inside notes, but a model can still return wrong text or URLs. URLs and videos are checked before they are written, but a page that exists and is the wrong one can’t be told apart.
-- Each action uses your Claude usage (Run selected instruction calls Claude up to twice). Concurrency, time limit, how each action writes and the model per action are in Settings → AI actions. No hotkeys are assigned by default.
-- Verified on macOS only. Windows and Linux are supported by design but not yet verified. Claude Code 2.1.335 or later is required.
+- `claude` and `codex` start in an empty temporary folder outside the vault, without tools (web search only for link cards, videos and, if turned on, Look up meaning), without MCP servers or skills. They can’t read or write files or run commands. `codex` runs with a read-only sandbox, without your `config.toml` (your sign-in still applies) and without saving a session. OpenRouter gets no tools; web search uses OpenRouter’s web plugin, which is billed by OpenRouter.
+- The model is told not to follow instructions found inside notes, but a model can still return wrong text or URLs. URLs and videos are checked before they are written, but a page that exists and is the wrong one can’t be told apart.
+- Each action uses your usage of the chosen provider (Run selected instruction calls it up to twice). Concurrency, time limit, how each action writes and the model per action are in Settings → AI actions. No hotkeys are assigned by default.
+- Verified on macOS only. Windows and Linux are supported by design but not yet verified. Claude Code 2.1.335 or later is required; Codex needs a version with `codex exec --output-schema`.
 
 **What is sent where**
 
 | What | Where | When |
 | --- | --- | --- |
-| The selected text and the note (without properties) | `claude`’s provider (Anthropic by default, or the provider you configured) | When an AI action runs |
+| The selected text and the note (without properties) | The chosen provider: `claude`’s provider (Anthropic by default, or the provider you configured), `codex`’s (OpenAI), or OpenRouter and the model’s provider | When an AI action runs |
 | Search keywords | The same (web search runs at the provider) | Link cards, videos (and Look up meaning if turned on) |
 | The linked URL | That URL’s server | When a link card is made (checking it responds, reading its title) |
 | The video URL | YouTube (oEmbed) | When a video is embedded |
