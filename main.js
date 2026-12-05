@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='2.1.0';
+const VERSION='2.1.1';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -3717,12 +3717,12 @@ function aiSpelling(text,system){
 }
 
 // liblouis, compiled to WebAssembly. Its code is below; its tables are data, downloaded the first time braille is
-// chosen: braille-tables.json from the GitHub release of this version, checked against the SHA-256 below and kept in
+// chosen: braille-tables.json from the tag of this version in the GitHub repository, checked against the SHA-256 below and kept in
 // the plugin folder. A file that does not match is never used, and nothing downloaded is ever run as code.
 // Japanese braille (aiBrailleJa) does not use liblouis.
 const AI_LOUIS_FILE='braille-tables.json';
 const AI_LOUIS_SHA256='cc8d86c71feb272b5ea47be28b1a123afc3c36313378f138ebb34b24b1574f24';
-const AI_LOUIS_URL='https://github.com/matthew-pot/neurodian/releases/download/'+VERSION+'/'+AI_LOUIS_FILE;
+const AI_LOUIS_URL='https://raw.githubusercontent.com/matthew-pot/neurodian/'+VERSION+'/'+AI_LOUIS_FILE;
 let aiLouis=null,aiLouisHost=null;
 function aiLouisHash(text){return crypto.createHash('sha256').update(String(text),'utf8').digest('hex');}
 async function aiLouisData(){

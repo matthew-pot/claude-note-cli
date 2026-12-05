@@ -19,8 +19,8 @@ compiled to WebAssembly by
 [tools/build-liblouis.sh](tools/build-liblouis.sh). From Neurodian 2.1,
 [tools/embed-braille.js](tools/embed-braille.js) writes the compiled code into
 main.js (between the `<liblouis>` markers), and the braille tables listed below
-(unmodified, gzipped, base64) into braille-tables.json, a data file attached to
-each GitHub release: the plugin downloads it the first time braille is used and
+(unmodified, gzipped, base64) into braille-tables.json, a data file in this
+repository: the plugin downloads it from the tag of its version the first time braille is used and
 checks it against the SHA-256 in main.js. Nothing downloaded is run as code. To
 use another or a modified liblouis, build it with the first script and run the
 second (which also updates the SHA-256 in main.js), then place main.js and

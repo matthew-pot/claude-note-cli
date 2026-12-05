@@ -1,4 +1,4 @@
-# Neurodian 2.1.0
+# Neurodian 2.1.1
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
@@ -46,11 +46,11 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Neurodian-2.1.0.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/2.1.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Neurodian-2.1.1.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/2.1.1), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Neurodian under **Community plugins**.
 4. Open a Markdown note, click the **Neurodian** tab in the status bar, and choose a provider.
 
-The release also carries `main.js`, `manifest.json`, `styles.css` and `braille-tables.json` on their own. The first three are enough for everything except the macOS on-device speech recognition, which needs `NoteSpeech.app` in the plugin folder. `braille-tables.json` holds the braille tables, as data only; the plugin downloads it from the release of its version the first time you choose braille, checks it against the SHA-256 written in `main.js` (a file that does not match is never used) and keeps it in the plugin folder. **Delete braille tables** in Settings → AI actions removes it.
+The release also carries `main.js`, `manifest.json` and `styles.css` on their own. They are enough for everything except the macOS on-device speech recognition, which needs `NoteSpeech.app` in the plugin folder. `braille-tables.json` holds the braille tables, as data only; the plugin downloads it from the tag of its version in this repository the first time you choose braille, checks it against the SHA-256 written in `main.js` (a file that does not match is never used) and keeps it in the plugin folder. **Delete braille tables** in Settings → AI actions removes it.
 
 ## Providers
 
@@ -153,7 +153,20 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | The linked URL | That URL’s server | When a link card is made (checking it responds, reading its title) |
 | The video URL | YouTube (oEmbed) | When a video is embedded |
 | The place name | Google Maps | Each time the map is shown |
-| Nothing (a download only) | GitHub (the release of this version) | The first time braille is chosen in Translate… (`braille-tables.json`, the braille tables) |
+| Nothing (a download only) | GitHub (`raw.githubusercontent.com`, the tag of this version) | The first time braille is chosen in Translate… (`braille-tables.json`, the braille tables) |
+
+**Network requests.** The plugin connects to the network only for something you start, and only to these hosts:
+
+| Host | Used for |
+| --- | --- |
+| `openrouter.ai` | The chat and AI actions when OpenRouter is the provider; the list of its models. Never contacted unless you choose OpenRouter and save an API key |
+| `api.openai.com`, `api.groq.com`, `api.deepgram.com`, `generativelanguage.googleapis.com` | Voice input, only for the speech service you choose and give a key for |
+| `api.crossref.org`, `openlibrary.org`, `ndlsearch.ndl.go.jp` | Add sources and Show related sources: checking that a paper (DOI) or a book exists |
+| `www.youtube.com` | Embed video: checking that a YouTube video exists (oEmbed) |
+| The URL of a link card, a video page or a suggested source | Checking that it responds and reading its title |
+| `raw.githubusercontent.com` | Downloading the braille tables the first time braille is chosen |
+
+Claude Code and Codex are separate programs on your computer; they make their own connections to their providers. Maps and video players written into a note load from their services when the note is shown. The plugin has no telemetry.
 
 ## Attaching files
 

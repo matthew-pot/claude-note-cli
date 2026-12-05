@@ -19,7 +19,7 @@ body, .theme-dark { --nd-accent: #FF9E6B; --nd-on-accent: #1b1b1b; }
 .cnc-dock[hidden] { display: none; }
 .cnc-glyph { display: inline-flex; align-items: center; }
 .cnc-glyph svg { width: 14px; height: 14px; }
-.nd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.nd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* In a view (sidebar, under a pane, a tab): the chat fills it. */
 .workspace-leaf-content .view-content.nd-view-host { padding: 0; overflow: hidden; }
@@ -335,7 +335,7 @@ body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { con
   mix-blend-mode: normal;
 }
 .callout[data-callout="link-card"] > .callout-title { font-weight: var(--bold-weight); }
-.callout[data-callout="link-card"] > .callout-title a { text-decoration: none; }
+.callout[data-callout="link-card"] > .callout-title { --link-decoration: none; --link-decoration-hover: none; --link-external-decoration: none; --link-external-decoration-hover: none; }
 .callout[data-callout="link-card"] > .callout-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -437,7 +437,6 @@ body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { con
 .nd-diff-op{flex:none;width:1ch;color:var(--text-faint)}
 .nd-diff-line.nd-diff-del,.nd-diff-legend .nd-diff-del{background:rgba(var(--color-red-rgb),.12)}
 .nd-diff-line.nd-diff-add,.nd-diff-legend .nd-diff-add{background:rgba(var(--color-green-rgb),.12)}
-.nd-diff-line.nd-diff-del span:last-child{text-decoration:line-through;text-decoration-color:rgba(var(--color-red-rgb),.6)}
 .nd-menu-row .setting-item-name{font-size:var(--font-ui-small)}
 /* The input of the floating bar: its height follows the text (set by main.js as --nd-input-h), up to six lines. */
 .cnc-dock textarea{height:var(--nd-input-h,auto);overflow-y:hidden}

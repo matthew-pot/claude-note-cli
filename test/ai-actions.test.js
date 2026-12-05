@@ -1148,7 +1148,7 @@ test('Look up meaning searches the web by default; saved settings from before 1.
 // ---------- 2.0 ----------
 test('Braille tables: braille-tables.json matches the SHA-256 in main.js; a file that does not match is never used', async () => {
   assert.equal(ai.aiLouisHash(fs.readFileSync(BRAILLE, 'utf8')), ai.AI_LOUIS_SHA256);
-  assert.match(ai.AI_LOUIS_URL, /^https:\/\/github\.com\/matthew-pot\/neurodian\/releases\/download\/[\d.]+\/braille-tables\.json$/);
+  assert.match(ai.AI_LOUIS_URL, /^https:\/\/raw\.githubusercontent\.com\/matthew-pot\/neurodian\/[\d.]+\/braille-tables\.json$/);
   // Nothing downloaded is run as code: main.js has no Function constructor or eval, and the download is JSON.
   const src = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   assert.equal(/new Function\(|\beval\(/.test(src), false);

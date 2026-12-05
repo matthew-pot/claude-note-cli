@@ -1,4 +1,4 @@
-# Neurodian 2.1.0
+# Neurodian 2.1.1
 
 旧称 Claude Note CLI。1.7.0 で表示名を「Neurodian」（仮称）に改めました。プラグインID（`note-cli`）は変わらないため、設定・ホットキー・保存したAPIキーはそのまま引き継がれます。
 
@@ -46,7 +46,7 @@ Obsidian デスクトップ版 1.11.4 以降用です。ステータスバーの
 3. Obsidianを再起動し、「コミュニティプラグイン」で Neurodian を有効にします。
 4. Markdownノートを開いてステータスバーの「Neurodian」をクリックし、接続先を選びます。
 
-リリースには `main.js`、`manifest.json`、`styles.css`、`braille-tables.json` も個別に置いています。`braille-tables.json` は点字の変換表（データのみ）で、翻訳で初めて点字を選んだときに、プラグインが同じ版のリリースから取得し、`main.js` に書いた SHA-256 と照合して（合わないファイルは使いません）、プラグインのフォルダに保存します。設定 → AIアクションの「点字の変換表を削除」で消せます。
+リリースには `main.js`、`manifest.json`、`styles.css` も個別に置いています。`braille-tables.json` は点字の変換表（データのみ）で、翻訳で初めて点字を選んだときに、プラグインがこのリポジトリの同じ版のタグから取得し、`main.js` に書いた SHA-256 と照合して（合わないファイルは使いません）、プラグインのフォルダに保存します。設定 → AIアクションの「点字の変換表を削除」で消せます。
 
 ## 接続先
 
@@ -149,7 +149,20 @@ Enterで送信し、Shift+Enterで改行します。日本語入力の変換確�
 | リンク先のURL | そのURLのサーバー | リンクカードの作成時（応答とOGPの確認） |
 | 動画のURL | YouTube（oEmbed） | 動画の埋め込み時 |
 | 地名 | Google マップ | 地図を表示するたび |
-| （送るものなし。取得のみ） | GitHub（この版のリリース） | 翻訳で初めて点字を選んだとき（点字の変換表 `braille-tables.json`） |
+| （送るものなし。取得のみ） | GitHub（`raw.githubusercontent.com`、この版のタグ） | 翻訳で初めて点字を選んだとき（点字の変換表 `braille-tables.json`） |
+
+**ネットワークへの接続**：プラグインがネットワークに接続するのは、利用者が始めた操作のためだけで、接続先は次のホストだけです。
+
+| ホスト | 用途 |
+| --- | --- |
+| `openrouter.ai` | 接続先に OpenRouter を選んだときのチャットとAIアクション、モデルの一覧。OpenRouter を選んで API キーを保存しない限り接続しません |
+| `api.openai.com`、`api.groq.com`、`api.deepgram.com`、`generativelanguage.googleapis.com` | 音声入力（選んでキーを設定した音声認識サービスだけ） |
+| `api.crossref.org`、`openlibrary.org`、`ndlsearch.ndl.go.jp` | 「出典を付ける」「関連する出典を表示する」：論文（DOI）と書籍の実在の確認 |
+| `www.youtube.com` | 「動画を埋め込む」：YouTube の動画の実在の確認（oEmbed） |
+| リンクカード・動画のページ・出典の候補のURL | 応答の確認と題名の取得 |
+| `raw.githubusercontent.com` | 翻訳で初めて点字を選んだときの、点字の変換表の取得 |
+
+Claude Code と Codex は利用者のコンピューターにある別のプログラムで、それぞれの接続先へ自分で接続します。ノートに書いた地図と動画のプレーヤーは、ノートを表示したときにそのサービスから読み込まれます。利用状況の送信（テレメトリー）はありません。
 
 ## ファイルの添付
 

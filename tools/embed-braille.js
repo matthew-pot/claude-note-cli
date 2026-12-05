@@ -1,7 +1,7 @@
 // Writes liblouis (built by tools/build-liblouis.sh) into main.js, and the braille tables the translate action uses
 // to braille-tables.json, whose SHA-256 goes into main.js. Usage: node tools/embed-braille.js <louis.js> <liblouis tables folder>
 // 2.0.1: only data is downloaded. The code of liblouis is in main.js, so the plugin never runs code it downloads;
-// braille-tables.json (gzipped tables, base64, in JSON) is attached to each GitHub release and fetched on first use.
+// braille-tables.json (gzipped tables, base64, in JSON) is committed to the repository and fetched from the tag of the version on first use.
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),crypto=require('crypto');
 const main=path.join(__dirname,'..','main.js');
 function build(louis,dir){
