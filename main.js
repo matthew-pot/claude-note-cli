@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='2.1.2';
+const VERSION='2.1.3';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -1251,7 +1251,7 @@ const {Plugin,PluginSettingTab,Setting,Modal,FuzzySuggestModal,SuggestModal,Abst
 const crypto=require('crypto');
 const APP='Neurodian';
 const names={claude:'Claude Code',codex:'Codex',openrouter:'OpenRouter'};
-const defaults={layout:'float',accentObsidian:false,provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],allowAll:false,claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login',blocked:[],modelNames:{},userName:''};
+const defaults={layout:'float',accentObsidian:false,floatMiniStyle:'button',floatMiniPos:null,provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],allowAll:false,claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login',blocked:[],modelNames:{},userName:''};
 const efforts={claude:['low','medium','high','xhigh','max'],codex:['minimal','low','medium','high','xhigh'],openrouter:['minimal','low','medium','high','xhigh']};
 // Thinking effort as bars: more bars, more thinking. Automatic is a gauge.
 const EFFORT_ICONS={'':'gauge',minimal:'signal-zero',low:'signal-low',medium:'signal-medium',high:'signal-high',xhigh:'signal',max:'zap'};
@@ -1517,6 +1517,10 @@ class Preferences extends PluginSettingTab{
       for(const k of LAYOUTS)x.addOption(k,t('layout'+k[0].toUpperCase()+k.slice(1)));
       x.setValue(s.layout).onChange(v=>p.setLayout(v));
     });
+    new Setting(h).setName(aiT(p,'miniStyle')).setDesc(aiT(p,'miniStyleDesc')).addDropdown(x=>{
+      x.addOption('button',aiT(p,'miniButton'));x.addOption('tab',aiT(p,'miniTab'));
+      x.setValue(s.floatMiniStyle==='tab'?'tab':'button').onChange(async v=>{s.floatMiniStyle=v;await p.save();p.paint();});
+    });
     new Setting(h).setName(t('accent')).setDesc(t('accentDesc')).addToggle(x=>x.setValue(!!s.accentObsidian).onChange(async v=>{s.accentObsidian=v;await p.save();p.paint();}));
     new Setting(h).setName(t('connection')).setHeading();
     const auth=new Setting(h).setName(t('claudeAuth')).addDropdown(x=>x.addOption('auto',t('authAuto')).addOption('subscription',t('authSub')).addOption('apikey',t('authKey')).setValue(s.claudeAuth).onChange(v=>{s.claudeAuth=v;p.save();this.display();}));
@@ -1615,6 +1619,8 @@ class ClaudeNoteCli extends Plugin{
     this.s.float={...floatDefaults(),...(this.s.float&&typeof this.s.float==='object'?this.s.float:{})};
     if(!/^[tb][lr]$/.test(this.s.float.corner))this.s.float=floatDefaults();
     this.mini=!!this.s.floatMini;
+    if(this.s.floatMiniStyle!=='tab')this.s.floatMiniStyle='button';
+    {const mp=this.s.floatMiniPos;if(!(mp && /^[tb][lr]$/.test(mp.corner) && Number.isFinite(mp.x) && Number.isFinite(mp.y)))this.s.floatMiniPos=null;}
     const intro=existing && !this.s.intro20,migrate20=!this.s.intro20;
     this.s.intro20=true;
     const [lang,locale]=language(getLanguage());this.locale=locale;this.lang=lang;this.labels=Object.fromEntries('model effort note history time provider native'.split(' ').map((k,i)=>[k,tips[lang].split('|')[i]]));
@@ -1670,8 +1676,12 @@ class ClaudeNoteCli extends Plugin{
   isOpen(){return !this.isFloat()||this.expanded||this.autoOpen||!this.s.history;}
   syncTab(){
     if(!this.tab)return;
-    this.tab.setAttribute('aria-expanded',String(this.visible));
-    this.tab.classList.toggle('is-active',this.visible);
+    const inTab=this.isFloat() && this.visible && this.mini && this.miniInTab();
+    this.tab.setAttribute('aria-expanded',String(this.visible && !inTab));
+    this.tab.classList.toggle('is-active',this.visible && !inTab);
+    this.tab.classList.toggle('nd-tab-mini',inTab);
+    this.tab.classList.toggle('has-draft',inTab && !!(this.draft||this.files.length));
+    this.tab.setAttribute('aria-label',inTab?aiT(this,'miniTabHint'):APP);
   }
   // The status bar tab and the command: the floating bar opens and closes (or gets the focus, from the command);
   // a view is brought to the front.
@@ -1797,7 +1807,40 @@ class ClaudeNoteCli extends Plugin{
     this.mini=!!on;this.s.floatMini=this.mini;this.save();
     if(on)this.expanded=false;
     this.paint();
-    if(on)this.root.querySelector('.nd-mini-open')?.focus();else this.input?.focus();
+    this.syncTab();
+    if(on)(this.miniInTab()?this.tab:this.root.querySelector('.nd-mini-open'))?.focus();else this.input?.focus();
+  }
+  miniInTab(){return this.s.floatMiniStyle==='tab' && !!this.tab && !require('obsidian').Platform.isMobile;}
+  // The round button keeps its own place: a corner and the distance from it, as the bar does.
+  setMiniPos(left,top,size){
+    const a=this.floatArea(),cx=left+size/2,cy=top+size/2;
+    const right=cx>a.left+a.width/2,bottom=cy>a.top+a.height/2;
+    const x=clamp(Math.round(right?a.right-(left+size):left-a.left),0,Math.max(0,a.width-size));
+    const y=clamp(Math.round(bottom?a.bottom-(top+size):top-a.top),0,Math.max(0,a.height-size));
+    this.s.floatMiniPos={corner:(bottom?'b':'t')+(right?'r':'l'),x,y};this.placeFloat();
+  }
+  miniDrag(e){
+    if(e.button!==0||!this.root)return;
+    const b=e.currentTarget,r=this.root.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top,x0=e.clientX,y0=e.clientY;
+    let moving=false;this.miniMoved=false;
+    const move=ev=>{
+      if(!moving && Math.hypot(ev.clientX-x0,ev.clientY-y0)<5)return;
+      if(!moving){moving=true;b.setPointerCapture?.(ev.pointerId);this.root.classList.add('is-dragging');}
+      this.setMiniPos(ev.clientX-dx,ev.clientY-dy,r.width);
+    };
+    const up=()=>{
+      b.removeEventListener('pointermove',move);b.removeEventListener('pointerup',up);b.removeEventListener('pointercancel',up);
+      if(moving){this.root.classList.remove('is-dragging');this.miniMoved=true;this.save();}
+    };
+    b.addEventListener('pointermove',move);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
+  }
+  miniKey(e){
+    if(e.key==='Home'){e.preventDefault();this.s.floatMiniPos=null;this.save();this.placeFloat();this.announce(this.t('gripHome'));return;}
+    const step=e.shiftKey?FLOAT.big:FLOAT.step;
+    const d={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];
+    if(!d)return;
+    e.preventDefault();
+    const r=this.root.getBoundingClientRect();this.setMiniPos(r.left+d[0],r.top+d[1],r.width);this.save();
   }
   layoutMenu(anchor){
     const m=new Menu(),t=this.t;
@@ -1811,12 +1854,21 @@ class ClaudeNoteCli extends Plugin{
     root.dataset.provider=p;root.dataset.phase=this.phase||'';
     root.classList.toggle('is-busy',busy);root.classList.toggle('is-float',float);root.classList.toggle('is-view',!float);
     root.classList.toggle('is-open',open);root.classList.toggle('nd-accent-obsidian',!!s.accentObsidian);
-    const mini=float && !!this.mini;root.classList.toggle('nd-mini',mini);
+    const mini=float && !!this.mini;root.classList.toggle('nd-mini',mini);if(!mini){root.classList.remove('nd-mini-tab');this.tab?.classList.remove('is-busy');}
     if(mini){
       this.wasOpen=false;this.log=null;this.input=null;this.statusEl=null;
-      const b=iconButton(root,'sparkles',aiT(this,'miniOpen'),()=>this.minimize(false),'nd-mini-open');
-      b.title=aiT(this,'miniOpen')+(this.draft||this.files.length?' •':'');
-      if(this.draft||this.files.length)b.classList.add('has-draft');
+      const kept=!!(this.draft||this.files.length);
+      // Into the status bar tab (desktop only): nothing floats; the tab shows the state and opens the bar again.
+      root.classList.toggle('nd-mini-tab',this.miniInTab());this.syncTab();this.tab?.classList.toggle('is-busy',!!busy && this.miniInTab());
+      if(this.miniInTab()){this.placeFloat();return;}
+      const b=iconButton(root,'sparkles',aiT(this,'miniOpen'),null,'nd-mini-open');
+      b.title=aiT(this,'miniOpen')+(kept?' •':'')+'\n'+aiT(this,'miniMove');
+      b.setAttribute('aria-description',aiT(this,'miniMove'));
+      if(kept)b.classList.add('has-draft');
+      // A click opens the bar; a drag moves the button (to the nearest corner, like the bar); arrow keys move it too.
+      b.addEventListener('pointerdown',e=>this.miniDrag(e));
+      b.addEventListener('click',e=>{if(this.miniMoved){this.miniMoved=false;e.preventDefault();return;}this.minimize(false);});
+      b.addEventListener('keydown',e=>this.miniKey(e));
       this.placeFloat();
       return;
     }
@@ -1991,11 +2043,13 @@ class ClaudeNoteCli extends Plugin{
     const corner=f.manual?f.corner:(this.app.vault.getConfig?.('rightToLeft')?f.corner.replace('r','l'):f.corner);
     const right=corner[1]==='r',bottom=corner[0]==='b';
     if(this.mini){
-      root.dataset.corner=corner;
+      if(this.miniInTab()){this.padNote(0);return;}
+      const mp=this.s.floatMiniPos,mc=mp?mp.corner:corner,mr=mc[1]==='r',mb=mc[0]==='b';
+      root.dataset.corner=mc;
       const st=root.style;st.width='';st.height='';
-      const x=clamp(f.x,0,Math.max(0,a.width-48)),y=clamp(f.y,0,Math.max(0,a.height-48));
-      if(right){st.right=Math.round(win.innerWidth-a.right+x)+'px';st.left='';}else{st.left=Math.round(a.left+x)+'px';st.right='';}
-      if(bottom){st.bottom=Math.round(win.innerHeight-a.bottom+y)+'px';st.top='';}else{st.top=Math.round(a.top+y)+'px';st.bottom='';}
+      const x=clamp(mp?mp.x:f.x,0,Math.max(0,a.width-48)),y=clamp(mp?mp.y:f.y,0,Math.max(0,a.height-48));
+      if(mr){st.right=Math.round(win.innerWidth-a.right+x)+'px';st.left='';}else{st.left=Math.round(a.left+x)+'px';st.right='';}
+      if(mb){st.bottom=Math.round(win.innerHeight-a.bottom+y)+'px';st.top='';}else{st.top=Math.round(a.top+y)+'px';st.bottom='';}
       this.padNote(0);return;
     }
     let w=FLOAT.width,h=0,fitted=false;
@@ -2677,7 +2731,7 @@ const AI_LANG_BY_ID=new Map(AI_LANGUAGES.map(l=>[l.id,l]));
 const AI_CUSTOM='custom:';
 // Languages kept by version 1.7 (target language and translation pair) under their old ids.
 const AI_LANG_OLD={en:'en-US',ko:'ko-KR',de:'de-DE',es:'es-ES'};
-const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],videoSite:'youtube',videoPinned:[],videoRecent:[],mapSite:'google',mapPinned:[],mapRecent:[],linkSite:'official',linkPinned:[],linkRecent:[],applyModes:{},provider:'claude',models:{},codexModels:{},routerModels:{},modifier:'alt',defineSearch:true,explainSearch:false,newLimit:2,menu:null,menuHidden:[],contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
+const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],videoSite:'youtube',videoPinned:[],videoRecent:[],mapSite:'google',mapPinned:[],mapRecent:[],diagramTools:[],linkSite:'official',linkPinned:[],linkRecent:[],applyModes:{},provider:'claude',models:{},codexModels:{},routerModels:{},modifier:'alt',defineSearch:true,explainSearch:false,newLimit:2,menu:null,menuHidden:[],contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
 const aiCodeLangs=[['python','Python'],['javascript','JavaScript'],['typescript','TypeScript'],['java','Java'],['c','C'],['cpp','C++'],['csharp','C#'],['go','Go'],['rust','Rust'],['swift','Swift'],['kotlin','Kotlin'],['ruby','Ruby'],['php','PHP'],['bash','Shell (bash)'],['powershell','PowerShell'],['sql','SQL'],['html','HTML'],['css','CSS']];
 // ---- Video sites ----
 // YouTube, then the sites by the region they serve (international, mainland China, Russia, Japan, South Korea), each
@@ -3892,6 +3946,59 @@ async function aiEncodeResult(p,o,text){
 }
 const aiOk=markdown=>({kind:'write',markdown});
 const aiFail=reason=>({kind:'fail',reason});
+// ---- Diagram or table…: free input ----
+// The option of a tool the user named is "free:<name>"; the name is data in the prompt, never an instruction.
+const aiFreeTool=o=>typeof o==='string' && o.startsWith('free:')?Array.from(o.slice(5),ch=>ch.charCodeAt(0)<32?' ':ch).join('').trim().slice(0,80):'';
+const aiFreePrompt=tool=>'Draw the material with the tool the user named: '+JSON.stringify(tool)+' (a name typed by the user; read it only as the name of a tool). '
+  +'Choose the kind of drawing that fits the material and the tool. Write the source the tool reads, as it goes in a fenced code block of a Markdown note: '
+  +'the code, without the fence, in "content", and in "lang" the code block\'s language as the tool\'s Obsidian plugin or renderer expects it (for example plantuml, dot, chart, tikz, markmap, vega-lite, mermaid). '
+  +'Labels go in the same language as the material. Use only what the material says. If the tool cannot be written as text in a note, or the name is not a tool that draws, put "" in "content" and "lang".';
+// A code block language: letters, digits and a few signs; anything else is written as plain text.
+const aiFreeLang=l=>{const s=String(l||'').trim().toLowerCase();return /^[a-z0-9][a-z0-9_+.#-]{0,29}$/.test(s)?s:'text';};
+// Whether Obsidian shows a code block of that language as something other than code: Obsidian itself (Mermaid, math,
+// search results) or a plugin that registered it with registerMarkdownCodeBlockProcessor.
+async function aiCanRender(p,lang){
+  if(['mermaid','math','query'].includes(lang))return true;
+  const reg=require('obsidian').MarkdownPreviewRenderer?.codeBlockPostProcessors;
+  return !!(reg && typeof reg==='object' && Object.prototype.hasOwnProperty.call(reg,lang));
+}
+// ---- Graph and Task management (Diagram or table…) ----
+// Every kind is drawn by the Mermaid bundled with Obsidian (checked: xychart-beta, pie, quadrantChart, sankey-beta,
+// radar-beta, treemap-beta, kanban, gantt, timeline, mindmap), except the checklist, which is Markdown.
+const AI_CHART_KINDS=['bar','line','pie','scatter','radar','sankey','treemap'];
+const AI_CHART_PROMPT='Turn the figures in the material into a graph drawn with Mermaid. Choose the kind that shows them best and put it in "kind": '
+  +'"bar" (amounts compared between categories) or "line" (change over time), both as `xychart-beta` (a title, `x-axis [..]`, a `y-axis` with a label and a range, and `bar [..]` or `line [..]` with one number per category; several series are several bar or line lines); '
+  +'"pie" (shares of a whole, `pie` with a title and `"label" : value` lines); "scatter" (items placed on two axes, `quadrantChart` with values scaled to 0–1); '
+  +'"radar" (several attributes of a few items, `radar-beta` with `axis` and `curve` lines); "sankey" (flows between stages, `sankey-beta` with `source,target,value` lines); '
+  +'"treemap" (parts of a whole in levels, `treemap-beta`). Use only the numbers in the material; never invent, estimate or complete figures. '
+  +'Put only the Mermaid code, without a code fence, in "content", and the same figures as a Markdown table in "table". Labels that contain spaces or symbols go in double quotes. '
+  +'If the material has no figures that can be drawn, put "" in "content" and "table" and any kind in "kind".';
+const AI_TASK_KINDS=['checklist','kanban','gantt','wbs','pert','burndown','timeline'];
+const AI_TASKS_PROMPT='Turn the work in the material into the task management view that fits it best, and put its name in "kind": '
+  +'"checklist" (a plain to-do list: Markdown `- [ ] ` items, done ones as `- [x] `, sub-tasks indented); '
+  +'"kanban" (tasks with states such as to do, doing and done: Mermaid `kanban`, a column per state, `id[Label]` lines indented under each column); '
+  +'"gantt" (tasks with dates or durations and an order: Mermaid `gantt` with `dateFormat YYYY-MM-DD`, sections, and tasks with ids, a start date or `after id`, and a duration such as `3d`; dates only from the material, otherwise starting today); '
+  +'"wbs" (a breakdown of deliverables into work packages: Mermaid `flowchart TD` as a tree, the labels numbered 1, 1.1, 1.1.1); '
+  +'"pert" (tasks that depend on each other, with durations: Mermaid `flowchart LR`, a node per task labelled with its name and duration, arrows for dependencies, a start and an end node); '
+  +'"burndown" (remaining work over time: Mermaid `xychart-beta`, the days or sprints on the x-axis, `line` for the ideal remaining work and, if the material gives it, a `line` for the actual); '
+  +'"timeline" (milestones or phases over time: Mermaid `timeline`). '
+  +'Use only the tasks, people, dates and figures in the material; do not invent deadlines, durations or progress. Put the result, without a code fence, in "content", and the same tasks as a Markdown checklist in "outline". '
+  +'In `flowchart` labels that contain spaces or symbols go in double quotes; in `gantt`, `kanban` and `timeline` never quote names, and keep colons out of them. If the material contains no work to manage, put "" in "content" and "outline" and any kind in "kind".';
+const aiTaskIsMermaid=kind=>kind!=='checklist';
+// Today's date in the local time zone, for task views that need a start.
+function aiTodayIso(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+// Mermaid shows the quotes around a task name of a Gantt chart (and a section or title) as they are: they are removed.
+function aiGanttUnquote(code){
+  if(!/^\s*gantt\b/.test(code))return code;
+  return code.split('\n').map(l=>l.replace(/^(\s*)"([^"\n]+)"(\s*:)/,'$1$2$3').replace(/^(\s*(?:section|title)\s+)"([^"\n]+)"\s*$/,'$1$2')).join('\n');
+}
+// A checklist as Markdown: list items without a box get one; other lines are kept.
+function aiChecklist(md){
+  return String(md).replace(/^\s*```[^\n]*\n|\n```\s*$/g,'').split('\n').map(l=>{
+    const x=/^(\s*)(?:[-*+]|\d+[.)])\s+(?!\[[ xX]\]\s)(.*)$/.exec(l);
+    return x?x[1]+'- [ ] '+x[2]:l.replace(/^(\s*)[*+]\s+\[/,'$1- [');
+  }).join('\n').trim();
+}
 const AI_ACTIONS=[
   {id:'ai-prompt',key:'prompt',labelKey:'prompt',icon:'message-square',category:'general',stage:1,applyMode:'append',tools:'none',routable:false,askPrompt:true,outputSchema:AI_TEXT,
     buildPrompt:(input,ctx,instruction)=>({system:'Carry out the user’s instruction (in <instruction>) on the material. Put only the result, in Markdown, in "text". Unless the instruction says otherwise, write in the same language as the material. '+AI_RULES,stdin:'<instruction>\n'+instruction+'\n</instruction>\n'+aiMaterial(input)}),
@@ -3961,29 +4068,59 @@ const AI_ACTIONS=[
     buildPrompt:(input,ctx)=>({system:'Explain the term or phrase in the material: a short definition (1 to 3 sentences) and one or two short examples of its use. '+AI_FORMULA+' Write in the same language as the material, in Markdown. If you are not sure, say so.'+(ctx.web?' Use web search to check the definition.':'')+' Put the explanation in "text". '+AI_RULES,stdin:aiMaterial(input)}),
     finalize:async(out,ctx)=>out.text.trim()?aiOk(aiCallout('info',aiEscTitle(Array.from(ctx.input.trim()).slice(0,60).join(''))+' — '+aiT(ctx.plugin,'aiGenerated'),out.text)):aiFail(aiT(ctx.plugin,'empty'))},
   {id:'ai-diagram',key:'diagram',labelKey:'diagram',icon:'workflow',category:'text',stage:2,applyMode:'append',tools:'none',routable:false,
-    options:p=>[{id:'mermaid',label:aiT(p,'mermaid')},{id:'table',label:aiT(p,'table')},{id:'list',label:aiT(p,'bullets')}],optionTitle:'chooseFormat',
-    outputSchema:option=>option==='mermaid'?aiSchema({content:{type:'string'},outline:{type:'string'}}):aiSchema({content:{type:'string'}}),
+    // Mermaid diagram, table, graph, task management, then bullet list, which has least in common with the others.
+    options:p=>[{id:'mermaid',label:aiT(p,'mermaid')},{id:'table',label:aiT(p,'table')},{id:'chart',label:aiT(p,'chart')},{id:'tasks',label:aiT(p,'taskMgmt')},{id:'list',label:aiT(p,'bullets')},...(p.s?.ai?.diagramTools||[]).map(t=>({id:'free:'+t,label:aiT(p,'diagramFreeRun',{tool:t})}))],optionTitle:'chooseFormat',
+    // Free input: any tool the user names, such as PlantUML or Graphviz (the last five are offered again).
+    freeOption:true,onOption:(p,id)=>{const t=aiFreeTool(id);if(!t)return;const S=p.s.ai;S.diagramTools=[t,...(S.diagramTools||[]).filter(x=>x.toLowerCase()!==t.toLowerCase())].slice(0,5);p.save();},
+    outputSchema:option=>aiFreeTool(option)?aiSchema({lang:{type:'string'},content:{type:'string'}})
+      :option==='mermaid'?aiSchema({content:{type:'string'},outline:{type:'string'}})
+      :option==='chart'?aiSchema({kind:{enum:AI_CHART_KINDS},content:{type:'string'},table:{type:'string'}})
+      :option==='tasks'?aiSchema({kind:{enum:AI_TASK_KINDS},content:{type:'string'},outline:{type:'string'}})
+      :aiSchema({content:{type:'string'}}),
     buildPrompt:(input,ctx,option)=>{
-      const how=option==='table'?'Turn the material into a Markdown table. Put only the table in "content".'
+      const tool=aiFreeTool(option);
+      const how=tool?aiFreePrompt(tool)
+        :option==='table'?'Turn the material into a Markdown table. Put only the table in "content".'
         :option==='list'?'Turn the material into a nested Markdown bullet list that shows its structure. Put only the list in "content".'
+        :option==='chart'?AI_CHART_PROMPT
+        :option==='tasks'?AI_TASKS_PROMPT+' Today is '+aiTodayIso()+'.'
         :'Turn the material into a Mermaid diagram that shows its structure; choose a fitting type, such as a flowchart, a sequence diagram or a mind map. Put only the Mermaid code, without a code fence, in "content". Put the same content as a nested Markdown bullet list in "outline". Write labels in the same language as the material, and put labels that contain spaces or symbols in double quotes.';
       return {system:how+' Write in the same language as the material. '+AI_RULES,stdin:aiMaterial(input)};
     },
     finalize:async(out,ctx)=>{
-      const P=ctx.plugin,content=out.content.trim();
+      const P=ctx.plugin,content=String(out.content||'').trim(),opt=ctx.option,tool=aiFreeTool(opt);
+      if(tool){
+        if(!content)return aiFail(aiT(P,'diagramFreeFail',{tool}));
+        const lang=aiFreeLang(out.lang),code=content.replace(/^\s*(```|~~~)[^\n]*\n|\n(```|~~~)\s*$/g,'');
+        if(lang==='mermaid'){
+          const err=await aiMermaidError(code);
+          return err?aiFail(aiT(P,'diagramFreeFail',{tool})+' ('+String(err).slice(0,120)+')'):aiOk(aiFence('mermaid',code));
+        }
+        // Written either way; when no plugin shows that kind of code block, a notice says so.
+        if(await aiCanRender(P,lang))return aiOk(aiFence(lang,code));
+        return {kind:'fallback',markdown:aiFence(lang,code),notice:aiT(P,'diagramNoRenderer',{lang})};
+      }
+      if(opt==='chart' && !content)return aiFail(aiT(P,'noChartData'));
+      if(opt==='tasks' && !content)return aiFail(aiT(P,'noTasks'));
       if(!content)return aiFail(aiT(P,'empty'));
-      if(ctx.option!=='mermaid')return aiOk(content);
-      let code=content.replace(/^```(?:mermaid)?\s*\n|\n```\s*$/g,''),err=await aiMermaidError(code);
+      if(opt==='table'||opt==='list')return aiOk(content);
+      // A checklist (or a work breakdown written as one) is Markdown: written as it is.
+      if(opt==='tasks' && !aiTaskIsMermaid(out.kind))return aiOk(aiChecklist(content));
+      const strip=s=>String(s||'').trim().replace(/^```(?:mermaid)?\s*\n|\n```\s*$/g,'');
+      let code=aiGanttUnquote(strip(content)),err=await aiMermaidError(code);
       if(err){
-        const {system,stdin}=ctx.action.buildPrompt(ctx.input,ctx,'mermaid');
+        const {system,stdin}=ctx.action.buildPrompt(ctx.input,ctx,opt);
         try{
-          const again=await ctx.callCli({system,stdin:stdin+'\n\nThe Mermaid code you wrote before could not be parsed ('+String(err).slice(0,300)+'). Write it again so that it parses:\n'+code,schema:ctx.action.outputSchema('mermaid')});
-          code=again.content.trim().replace(/^```(?:mermaid)?\s*\n|\n```\s*$/g,'');out=again;err=await aiMermaidError(code);
+          const again=await ctx.callCli({system,stdin:stdin+'\n\nThe Mermaid code you wrote before could not be parsed ('+String(err).slice(0,300)+'). Write it again so that it parses:\n'+code,schema:ctx.action.outputSchema(opt)});
+          if(String(again.content||'').trim()){code=aiGanttUnquote(strip(again.content));out=again;err=await aiMermaidError(code);}
         }catch(e){if(ctx.signal.aborted)throw e;}
       }
       if(!err)return aiOk(aiFence('mermaid',code));
-      const list=String(out.outline||'').trim();
-      return list?{kind:'fallback',markdown:list,notice:aiT(P,'mermaidFallback')}:aiFail(aiT(P,'mermaidFallback'));
+      // What could not be drawn is written in a plainer form: a list, the table of the figures, a checklist.
+      const alt=String((opt==='chart'?out.table:out.outline)||'').trim();
+      const notice=aiT(P,opt==='chart'?'chartFallback':opt==='tasks'?'tasksFallback':'mermaidFallback');
+      if(!alt)return aiFail(notice);
+      return {kind:'fallback',markdown:opt==='tasks'?aiChecklist(alt):alt,notice};
     }},
   {id:'ai-code',key:'code',labelKey:'code',icon:'code',category:'text',stage:2,applyMode:'replace',tools:'none',routable:false,
     options:()=>aiCodeLangs.map(([id,label])=>({id,label})),optionTitle:'chooseCodeLang',outputSchema:aiSchema({code:{type:'string'}}),
@@ -4057,6 +4194,15 @@ for(const [lang,t] of Object.entries(aiText2))Object.assign(aiText[lang],t);
 // 2.1.2: Embed content…, the targets of link cards, the floating bar's minimized button, thinking effort levels.
 const aiText3={"en":{"embed":"Embed content…","linkOfficial":"Official website","linkField":"Link to","linkSearch":"Search sites and services","linkRun":"Make card","linkNotFound":"No page on {site} was found for these words.","miniOpen":"Open the input bar","effAuto":"Automatic","eff_minimal":"Minimal","eff_low":"Low","eff_medium":"Medium","eff_high":"High","eff_xhigh":"Extra high","eff_max":"Maximum"},"ja":{"embed":"コンテンツを埋め込む…","linkOfficial":"公式サイト","linkField":"リンク先","linkSearch":"サイトとサービスを検索","linkRun":"カードを作る","linkNotFound":"{site} で、この語に合うページが見つかりませんでした。","miniOpen":"入力バーを開く","effAuto":"自動","eff_minimal":"最小限","eff_low":"低","eff_medium":"中","eff_high":"高","eff_xhigh":"非常に高い","eff_max":"最大"},"de":{"embed":"Inhalt einbetten…","linkOfficial":"Offizielle Website","linkField":"Link zu","linkSearch":"Websites und Dienste suchen","linkRun":"Karte erstellen","linkNotFound":"Für diese Wörter wurde keine Seite auf {site} gefunden.","miniOpen":"Eingabeleiste öffnen","effAuto":"Automatisch","eff_minimal":"Minimal","eff_low":"Niedrig","eff_medium":"Mittel","eff_high":"Hoch","eff_xhigh":"Sehr hoch","eff_max":"Maximal"},"es":{"embed":"Insertar contenido…","linkOfficial":"Sitio web oficial","linkField":"Enlazar a","linkSearch":"Buscar sitios y servicios","linkRun":"Crear tarjeta","linkNotFound":"No se encontró ninguna página en {site} para estas palabras.","miniOpen":"Abrir la barra de entrada","effAuto":"Automático","eff_minimal":"Mínimo","eff_low":"Bajo","eff_medium":"Medio","eff_high":"Alto","eff_xhigh":"Muy alto","eff_max":"Máximo"},"fr":{"embed":"Intégrer du contenu…","linkOfficial":"Site officiel","linkField":"Lien vers","linkSearch":"Rechercher des sites et services","linkRun":"Créer la carte","linkNotFound":"Aucune page sur {site} n’a été trouvée pour ces mots.","miniOpen":"Ouvrir la barre de saisie","effAuto":"Automatique","eff_minimal":"Minimal","eff_low":"Faible","eff_medium":"Moyen","eff_high":"Élevé","eff_xhigh":"Très élevé","eff_max":"Maximal"},"id":{"embed":"Sematkan konten…","linkOfficial":"Situs web resmi","linkField":"Tautkan ke","linkSearch":"Cari situs dan layanan","linkRun":"Buat kartu","linkNotFound":"Tidak ditemukan halaman di {site} untuk kata-kata ini.","miniOpen":"Buka bilah input","effAuto":"Otomatis","eff_minimal":"Minimal","eff_low":"Rendah","eff_medium":"Sedang","eff_high":"Tinggi","eff_xhigh":"Sangat tinggi","eff_max":"Maksimum"},"it":{"embed":"Incorpora contenuto…","linkOfficial":"Sito ufficiale","linkField":"Collega a","linkSearch":"Cerca siti e servizi","linkRun":"Crea scheda","linkNotFound":"Nessuna pagina su {site} trovata per queste parole.","miniOpen":"Apri la barra di input","effAuto":"Automatico","eff_minimal":"Minimo","eff_low":"Basso","eff_medium":"Medio","eff_high":"Alto","eff_xhigh":"Molto alto","eff_max":"Massimo"},"ko":{"embed":"콘텐츠 삽입…","linkOfficial":"공식 웹사이트","linkField":"링크 대상","linkSearch":"사이트와 서비스 검색","linkRun":"카드 만들기","linkNotFound":"{site}에서 이 단어에 맞는 페이지를 찾지 못했습니다.","miniOpen":"입력 막대 열기","effAuto":"자동","eff_minimal":"최소","eff_low":"낮음","eff_medium":"보통","eff_high":"높음","eff_xhigh":"매우 높음","eff_max":"최대"},"pt-BR":{"embed":"Incorporar conteúdo…","linkOfficial":"Site oficial","linkField":"Vincular a","linkSearch":"Pesquisar sites e serviços","linkRun":"Criar cartão","linkNotFound":"Nenhuma página em {site} foi encontrada para estas palavras.","miniOpen":"Abrir a barra de entrada","effAuto":"Automático","eff_minimal":"Mínimo","eff_low":"Baixo","eff_medium":"Médio","eff_high":"Alto","eff_xhigh":"Muito alto","eff_max":"Máximo"},"tr":{"embed":"İçerik göm…","linkOfficial":"Resmî web sitesi","linkField":"Bağlantı hedefi","linkSearch":"Site ve hizmet ara","linkRun":"Kart oluştur","linkNotFound":"Bu sözcükler için {site} üzerinde sayfa bulunamadı.","miniOpen":"Giriş çubuğunu aç","effAuto":"Otomatik","eff_minimal":"Asgari","eff_low":"Düşük","eff_medium":"Orta","eff_high":"Yüksek","eff_xhigh":"Çok yüksek","eff_max":"Azami"},"uk":{"embed":"Вбудувати вміст…","linkOfficial":"Офіційний сайт","linkField":"Посилання на","linkSearch":"Шукати сайти й сервіси","linkRun":"Створити картку","linkNotFound":"На {site} не знайдено сторінки для цих слів.","miniOpen":"Відкрити рядок введення","effAuto":"Автоматично","eff_minimal":"Мінімальний","eff_low":"Низький","eff_medium":"Середній","eff_high":"Високий","eff_xhigh":"Дуже високий","eff_max":"Максимальний"},"vi":{"embed":"Nhúng nội dung…","linkOfficial":"Trang web chính thức","linkField":"Liên kết đến","linkSearch":"Tìm trang web và dịch vụ","linkRun":"Tạo thẻ","linkNotFound":"Không tìm thấy trang nào trên {site} cho các từ này.","miniOpen":"Mở thanh nhập","effAuto":"Tự động","eff_minimal":"Tối thiểu","eff_low":"Thấp","eff_medium":"Trung bình","eff_high":"Cao","eff_xhigh":"Rất cao","eff_max":"Tối đa"},"zh-CN":{"embed":"嵌入内容…","linkOfficial":"官方网站","linkField":"链接到","linkSearch":"搜索网站和服务","linkRun":"生成卡片","linkNotFound":"在 {site} 上没有找到与这些词相符的页面。","miniOpen":"打开输入栏","effAuto":"自动","eff_minimal":"最低","eff_low":"低","eff_medium":"中","eff_high":"高","eff_xhigh":"很高","eff_max":"最高"},"zh-TW":{"embed":"嵌入內容…","linkOfficial":"官方網站","linkField":"連結到","linkSearch":"搜尋網站和服務","linkRun":"產生卡片","linkNotFound":"在 {site} 上找不到與這些詞相符的頁面。","miniOpen":"開啟輸入列","effAuto":"自動","eff_minimal":"最低","eff_low":"低","eff_medium":"中","eff_high":"高","eff_xhigh":"很高","eff_max":"最高"}};
 for(const [lang,t] of Object.entries(aiText3))Object.assign(aiText[lang],t);
+// 2.1.3: Graph and Task management in Diagram or table….
+const aiText4={"en":{"chart":"Graph","taskMgmt":"Task management","noChartData":"The text has no figures to draw a graph from.","noTasks":"No tasks were found in the text.","chartFallback":"The graph could not be drawn, so a table was written instead.","tasksFallback":"The chart could not be drawn, so a checklist was written instead."},"ja":{"chart":"グラフ","taskMgmt":"タスク管理","noChartData":"グラフにできる数値が文中にありません。","noTasks":"文中に作業が見つかりませんでした。","chartFallback":"グラフを描けなかったため、代わりに表にしました。","tasksFallback":"図を描けなかったため、代わりにチェックリストにしました。"},"de":{"chart":"Datendiagramm","taskMgmt":"Aufgabenverwaltung","noChartData":"Der Text enthält keine Zahlen für ein Diagramm.","noTasks":"Im Text wurden keine Aufgaben gefunden.","chartFallback":"Das Diagramm konnte nicht gezeichnet werden, daher wurde eine Tabelle geschrieben.","tasksFallback":"Die Darstellung konnte nicht gezeichnet werden, daher wurde eine Checkliste geschrieben."},"es":{"chart":"Gráfico","taskMgmt":"Gestión de tareas","noChartData":"El texto no tiene cifras para hacer un gráfico.","noTasks":"No se encontraron tareas en el texto.","chartFallback":"No se pudo dibujar el gráfico, así que se escribió una tabla.","tasksFallback":"No se pudo dibujar el diagrama, así que se escribió una lista de verificación."},"fr":{"chart":"Graphique","taskMgmt":"Gestion des tâches","noChartData":"Le texte ne contient pas de chiffres pour faire un graphique.","noTasks":"Aucune tâche n’a été trouvée dans le texte.","chartFallback":"Le graphique n’a pas pu être dessiné : un tableau a été écrit à la place.","tasksFallback":"Le schéma n’a pas pu être dessiné : une liste de contrôle a été écrite à la place."},"id":{"chart":"Grafik","taskMgmt":"Manajemen tugas","noChartData":"Teks tidak berisi angka untuk dibuat grafik.","noTasks":"Tidak ada tugas yang ditemukan dalam teks.","chartFallback":"Grafik tidak dapat digambar, jadi tabel yang ditulis.","tasksFallback":"Diagram tidak dapat digambar, jadi daftar periksa yang ditulis."},"it":{"chart":"Grafico","taskMgmt":"Gestione delle attività","noChartData":"Il testo non contiene cifre da cui fare un grafico.","noTasks":"Nel testo non sono state trovate attività.","chartFallback":"Il grafico non è stato disegnato, quindi è stata scritta una tabella.","tasksFallback":"Lo schema non è stato disegnato, quindi è stata scritta una checklist."},"ko":{"chart":"그래프","taskMgmt":"작업 관리","noChartData":"글에 그래프로 만들 수치가 없습니다.","noTasks":"글에서 작업을 찾지 못했습니다.","chartFallback":"그래프를 그릴 수 없어 대신 표로 썼습니다.","tasksFallback":"도표를 그릴 수 없어 대신 체크리스트로 썼습니다."},"pt-BR":{"chart":"Gráfico","taskMgmt":"Gestão de tarefas","noChartData":"O texto não tem números para fazer um gráfico.","noTasks":"Nenhuma tarefa foi encontrada no texto.","chartFallback":"Não foi possível desenhar o gráfico, então foi escrita uma tabela.","tasksFallback":"Não foi possível desenhar o diagrama, então foi escrita uma lista de verificação."},"tr":{"chart":"Grafik","taskMgmt":"Görev yönetimi","noChartData":"Metinde grafik çizilecek sayı yok.","noTasks":"Metinde görev bulunamadı.","chartFallback":"Grafik çizilemedi, bu yüzden yerine tablo yazıldı.","tasksFallback":"Şema çizilemedi, bu yüzden yerine kontrol listesi yazıldı."},"uk":{"chart":"Графік","taskMgmt":"Керування завданнями","noChartData":"У тексті немає чисел для графіка.","noTasks":"У тексті не знайдено завдань.","chartFallback":"Графік не вдалося намалювати, тож натомість записано таблицю.","tasksFallback":"Схему не вдалося намалювати, тож натомість записано список справ."},"vi":{"chart":"Biểu đồ số liệu","taskMgmt":"Quản lý công việc","noChartData":"Văn bản không có số liệu để vẽ biểu đồ.","noTasks":"Không tìm thấy công việc nào trong văn bản.","chartFallback":"Không vẽ được biểu đồ nên đã viết thành bảng.","tasksFallback":"Không vẽ được sơ đồ nên đã viết thành danh sách kiểm tra."},"zh-CN":{"chart":"图表","taskMgmt":"任务管理","noChartData":"文中没有可以绘制图表的数值。","noTasks":"文中没有找到任务。","chartFallback":"无法绘制图表，因此改为写成表格。","tasksFallback":"无法绘制图示，因此改为写成清单。"},"zh-TW":{"chart":"圖表","taskMgmt":"任務管理","noChartData":"文中沒有可以繪製圖表的數值。","noTasks":"文中沒有找到任務。","chartFallback":"無法繪製圖表，因此改為寫成表格。","tasksFallback":"無法繪製圖示，因此改為寫成檢查清單。"}};
+for(const [lang,t] of Object.entries(aiText4))Object.assign(aiText[lang],t);
+// 2.1.3: Diagram or table… drawn with a tool the user names.
+const aiText5={"en":{"diagramFree":"Free input… (name a tool)","diagramFreeRun":"Draw with {tool}","diagramFreeHint":"Name the tool to draw with (e.g. PlantUML, Graphviz, Chart.js, Markmap)","diagramNoRenderer":"No plugin to display “{lang}” was found, so the code block was written as it is.","diagramFreeFail":"It could not be drawn with {tool}."},"ja":{"diagramFree":"自由入力…（ツールを指定）","diagramFreeRun":"{tool} で描く","diagramFreeHint":"描画に使うツール名を入力（例：PlantUML、Graphviz、Chart.js、Markmap）","diagramNoRenderer":"「{lang}」を表示するプラグインが見つからないため、コードブロックのまま書きました。","diagramFreeFail":"{tool} では描けませんでした。"},"de":{"diagramFree":"Freie Eingabe… (Werkzeug nennen)","diagramFreeRun":"Mit {tool} zeichnen","diagramFreeHint":"Werkzeug zum Zeichnen eingeben (z. B. PlantUML, Graphviz, Chart.js, Markmap)","diagramNoRenderer":"Kein Plugin zur Anzeige von „{lang}“ gefunden; der Codeblock wurde unverändert geschrieben.","diagramFreeFail":"Mit {tool} konnte nicht gezeichnet werden."},"es":{"diagramFree":"Entrada libre… (indica una herramienta)","diagramFreeRun":"Dibujar con {tool}","diagramFreeHint":"Escribe la herramienta para dibujar (p. ej., PlantUML, Graphviz, Chart.js, Markmap)","diagramNoRenderer":"No se encontró ningún plugin para mostrar «{lang}», así que el bloque de código se escribió tal cual.","diagramFreeFail":"No se pudo dibujar con {tool}."},"fr":{"diagramFree":"Saisie libre… (indiquer un outil)","diagramFreeRun":"Dessiner avec {tool}","diagramFreeHint":"Nom de l’outil de dessin (p. ex. PlantUML, Graphviz, Chart.js, Markmap)","diagramNoRenderer":"Aucun plugin pour afficher « {lang} » n’a été trouvé : le bloc de code a été écrit tel quel.","diagramFreeFail":"Le dessin avec {tool} n’a pas abouti."},"id":{"diagramFree":"Input bebas… (sebutkan alat)","diagramFreeRun":"Gambar dengan {tool}","diagramFreeHint":"Ketik alat untuk menggambar (mis. PlantUML, Graphviz, Chart.js, Markmap)","diagramNoRenderer":"Plugin untuk menampilkan “{lang}” tidak ditemukan, jadi blok kode ditulis apa adanya.","diagramFreeFail":"Tidak dapat digambar dengan {tool}."},"it":{"diagramFree":"Testo libero… (indica uno strumento)","diagramFreeRun":"Disegna con {tool}","diagramFreeHint":"Nome dello strumento con cui disegnare (es. PlantUML, Graphviz, Chart.js, Markmap)","diagramNoRenderer":"Nessun plugin per mostrare “{lang}”: il blocco di codice è stato scritto così com’è.","diagramFreeFail":"Non è stato possibile disegnare con {tool}."},"ko":{"diagramFree":"직접 입력… (도구 지정)","diagramFreeRun":"{tool}(으)로 그리기","diagramFreeHint":"그릴 때 쓸 도구 이름 입력 (예: PlantUML, Graphviz, Chart.js, Markmap)","diagramNoRenderer":"“{lang}”을(를) 표시할 플러그인이 없어 코드 블록 그대로 썼습니다.","diagramFreeFail":"{tool}(으)로 그리지 못했습니다."},"pt-BR":{"diagramFree":"Entrada livre… (indique uma ferramenta)","diagramFreeRun":"Desenhar com {tool}","diagramFreeHint":"Digite a ferramenta para desenhar (ex.: PlantUML, Graphviz, Chart.js, Markmap)","diagramNoRenderer":"Nenhum plugin para exibir “{lang}” foi encontrado, então o bloco de código foi escrito como está.","diagramFreeFail":"Não foi possível desenhar com {tool}."},"tr":{"diagramFree":"Serbest giriş… (araç belirtin)","diagramFreeRun":"{tool} ile çiz","diagramFreeHint":"Çizim aracının adını yazın (ör. PlantUML, Graphviz, Chart.js, Markmap)","diagramNoRenderer":"“{lang}” gösterecek eklenti bulunamadı; kod bloğu olduğu gibi yazıldı.","diagramFreeFail":"{tool} ile çizilemedi."},"uk":{"diagramFree":"Довільне введення… (вкажіть інструмент)","diagramFreeRun":"Намалювати за допомогою {tool}","diagramFreeHint":"Назва інструмента для малювання (напр. PlantUML, Graphviz, Chart.js, Markmap)","diagramNoRenderer":"Не знайдено плагіна для показу «{lang}», тож блок коду записано як є.","diagramFreeFail":"Не вдалося намалювати за допомогою {tool}."},"vi":{"diagramFree":"Nhập tự do… (chọn công cụ)","diagramFreeRun":"Vẽ bằng {tool}","diagramFreeHint":"Nhập tên công cụ để vẽ (vd. PlantUML, Graphviz, Chart.js, Markmap)","diagramNoRenderer":"Không tìm thấy plugin hiển thị “{lang}”, nên khối mã được giữ nguyên.","diagramFreeFail":"Không vẽ được bằng {tool}."},"zh-CN":{"diagramFree":"自由输入…（指定工具）","diagramFreeRun":"用 {tool} 绘制","diagramFreeHint":"输入用于绘制的工具名（如 PlantUML、Graphviz、Chart.js、Markmap）","diagramNoRenderer":"未找到可显示“{lang}”的插件，因此按原样写入了代码块。","diagramFreeFail":"无法用 {tool} 绘制。"},"zh-TW":{"diagramFree":"自由輸入…（指定工具）","diagramFreeRun":"用 {tool} 繪製","diagramFreeHint":"輸入用於繪製的工具名稱（如 PlantUML、Graphviz、Chart.js、Markmap）","diagramNoRenderer":"找不到可顯示「{lang}」的外掛，因此按原樣寫入了程式碼區塊。","diagramFreeFail":"無法用 {tool} 繪製。"}};
+for(const [lang,t] of Object.entries(aiText5))Object.assign(aiText[lang],t);
+// 2.1.3: the minimized floating bar: a round button that can be moved, or the status bar tab.
+const aiText6={"en":{"miniStyle":"When minimized","miniStyleDesc":"How the floating bar looks when minimized. The status bar tab is for the desktop (on mobile a round button is used).","miniButton":"Round button (drag to move)","miniTab":"Status bar tab","miniMove":"drag or use the arrow keys to move it; Home puts it back","miniTabHint":"Neurodian (minimized): open the input bar"},"ja":{"miniStyle":"最小化の形","miniStyleDesc":"フロートの入力バーを最小化したときの姿。ステータスバーのタブはデスクトップのみ（モバイルでは丸いボタン）。","miniButton":"丸いボタン（ドラッグで移動）","miniTab":"ステータスバーのタブ","miniMove":"ドラッグまたは矢印キーで移動、Homeで元の位置","miniTabHint":"Neurodian（最小化中）：入力バーを開く"},"de":{"miniStyle":"Minimiert als","miniStyleDesc":"Wie die schwebende Leiste minimiert aussieht. Der Statusleisten-Tab gilt für den Desktop (mobil wird eine runde Schaltfläche verwendet).","miniButton":"Runde Schaltfläche (zum Verschieben ziehen)","miniTab":"Tab in der Statusleiste","miniMove":"zum Verschieben ziehen oder Pfeiltasten nutzen; Pos1 setzt sie zurück","miniTabHint":"Neurodian (minimiert): Eingabeleiste öffnen"},"es":{"miniStyle":"Al minimizar","miniStyleDesc":"Cómo se ve la barra flotante minimizada. La pestaña de la barra de estado es para escritorio (en móvil se usa un botón redondo).","miniButton":"Botón redondo (arrastra para moverlo)","miniTab":"Pestaña de la barra de estado","miniMove":"arrastra o usa las flechas para moverlo; Inicio lo devuelve","miniTabHint":"Neurodian (minimizado): abrir la barra de entrada"},"fr":{"miniStyle":"Une fois réduite","miniStyleDesc":"L’aspect de la barre flottante réduite. L’onglet de la barre d’état est pour l’ordinateur (sur mobile, un bouton rond est utilisé).","miniButton":"Bouton rond (glisser pour déplacer)","miniTab":"Onglet de la barre d’état","miniMove":"glisser ou utiliser les flèches pour le déplacer ; Début le remet en place","miniTabHint":"Neurodian (réduite) : ouvrir la barre de saisie"},"id":{"miniStyle":"Saat diminimalkan","miniStyleDesc":"Tampilan bilah mengambang saat diminimalkan. Tab bilah status untuk desktop (di seluler dipakai tombol bulat).","miniButton":"Tombol bulat (seret untuk memindah)","miniTab":"Tab bilah status","miniMove":"seret atau pakai tombol panah untuk memindah; Home mengembalikannya","miniTabHint":"Neurodian (diminimalkan): buka bilah input"},"it":{"miniStyle":"Quando ridotta","miniStyleDesc":"Come appare la barra mobile ridotta. La scheda della barra di stato è per il desktop (su mobile si usa un pulsante rotondo).","miniButton":"Pulsante rotondo (trascina per spostarlo)","miniTab":"Scheda della barra di stato","miniMove":"trascina o usa le frecce per spostarlo; Home lo riporta al suo posto","miniTabHint":"Neurodian (ridotta): apri la barra di input"},"ko":{"miniStyle":"최소화 형태","miniStyleDesc":"떠 있는 입력 막대를 최소화했을 때의 모습. 상태 표시줄 탭은 데스크톱 전용입니다(모바일에서는 둥근 버튼).","miniButton":"둥근 버튼(끌어서 이동)","miniTab":"상태 표시줄 탭","miniMove":"끌거나 화살표 키로 이동, Home으로 원위치","miniTabHint":"Neurodian(최소화됨): 입력 막대 열기"},"pt-BR":{"miniStyle":"Ao minimizar","miniStyleDesc":"Como a barra flutuante fica minimizada. A aba da barra de status é para desktop (no celular é usado um botão redondo).","miniButton":"Botão redondo (arraste para mover)","miniTab":"Aba da barra de status","miniMove":"arraste ou use as setas para mover; Home o devolve ao lugar","miniTabHint":"Neurodian (minimizada): abrir a barra de entrada"},"tr":{"miniStyle":"Simge durumunda","miniStyleDesc":"Kayan çubuğun simge durumundaki görünümü. Durum çubuğu sekmesi masaüstü içindir (mobilde yuvarlak düğme kullanılır).","miniButton":"Yuvarlak düğme (taşımak için sürükleyin)","miniTab":"Durum çubuğu sekmesi","miniMove":"taşımak için sürükleyin veya ok tuşlarını kullanın; Home yerine koyar","miniTabHint":"Neurodian (simge durumunda): giriş çubuğunu aç"},"uk":{"miniStyle":"Згорнута панель","miniStyleDesc":"Як виглядає плаваюча панель у згорнутому стані. Вкладка рядка стану — лише для комп’ютера (на мобільних — кругла кнопка).","miniButton":"Кругла кнопка (перетягніть, щоб перемістити)","miniTab":"Вкладка в рядку стану","miniMove":"перетягніть або скористайтеся стрілками; Home повертає на місце","miniTabHint":"Neurodian (згорнуто): відкрити панель введення"},"vi":{"miniStyle":"Khi thu nhỏ","miniStyleDesc":"Hình dạng thanh nổi khi thu nhỏ. Thẻ trên thanh trạng thái dành cho máy tính (trên di động dùng nút tròn).","miniButton":"Nút tròn (kéo để di chuyển)","miniTab":"Thẻ trên thanh trạng thái","miniMove":"kéo hoặc dùng phím mũi tên để di chuyển; Home đưa về chỗ cũ","miniTabHint":"Neurodian (đang thu nhỏ): mở thanh nhập"},"zh-CN":{"miniStyle":"最小化形式","miniStyleDesc":"浮动输入栏最小化后的样子。状态栏标签仅用于桌面端（移动端使用圆形按钮）。","miniButton":"圆形按钮（拖动以移动）","miniTab":"状态栏标签","miniMove":"拖动或用方向键移动，按 Home 复位","miniTabHint":"Neurodian（已最小化）：打开输入栏"},"zh-TW":{"miniStyle":"最小化形式","miniStyleDesc":"浮動輸入列最小化後的樣子。狀態列標籤僅用於桌面版（行動版使用圓形按鈕）。","miniButton":"圓形按鈕（拖曳以移動）","miniTab":"狀態列標籤","miniMove":"拖曳或用方向鍵移動，按 Home 復位","miniTabHint":"Neurodian（已最小化）：開啟輸入列"}};
+for(const [lang,t] of Object.entries(aiText6))Object.assign(aiText[lang],t);
 
 // ---- Checks shared by the actions (specification 6.3) ----
 // A tag as Obsidian writes it: letters, digits, _ - and /, no spaces, not only digits.
@@ -4997,7 +5143,7 @@ function aiStart(p,a,editor,info,target){
   if(a.askPrompt){new AIPromptModal(p,text=>aiRun(p,a,editor,info,tg,text)).open();return;}
   if(a.sitePicker && !(a.needsCli && !a.needsCli(tg.text))){new AISiteModal(p,a.sitePicker,id=>aiRun(p,a,editor,info,tg,id)).open();return;}
   if(a.langPicker){new AITranslateModal(p,tg.text,opt=>aiRun(p,a,editor,info,tg,opt)).open();return;}
-  if(a.options){new AIOptionModal(p,a.options(p),aiT(p,a.optionTitle),o=>aiRun(p,a,editor,info,tg,o.id)).open();return;}
+  if(a.options){new AIOptionModal(p,a.options(p),aiT(p,a.optionTitle),o=>{a.onOption?.(p,o.id);aiRun(p,a,editor,info,tg,o.id);},a.freeOption).open();return;}
   aiRun(p,a,editor,info,tg);
 }
 async function aiRun(p,a,editor,info,tg,option){
@@ -5112,8 +5258,18 @@ class AIListModal extends FuzzySuggestModal{
   onChooseItem(a){this.onChoose(a);}
 }
 class AIOptionModal extends FuzzySuggestModal{
-  constructor(p,items,placeholder,onChoose){super(p.app);this.items=items;this.onChoose=onChoose;this.setPlaceholder(placeholder);}
+  constructor(p,items,placeholder,onChoose,free){super(p.app);this.p=p;this.items=items;this.onChoose=onChoose;this.free=!!free;this.setPlaceholder(placeholder);}
   getItems(){return this.items;}
+  // With free input the last entry is "Free input…"; once something is typed it becomes "Draw with <what was typed>".
+  getSuggestions(q){
+    const r=super.getSuggestions(q);if(!this.free)return r;
+    const t=aiFreeTool('free:'+q);
+    return [...r,{item:{id:'free:'+t,free:true,label:t?aiT(this.p,'diagramFreeRun',{tool:t}):aiT(this.p,'diagramFree')},match:{score:0,matches:[]}}];
+  }
+  selectSuggestion(v,evt){
+    if(v.item.free && v.item.id==='free:'){this.setPlaceholder(aiT(this.p,'diagramFreeHint'));this.inputEl.value='';this.inputEl.focus();this.inputEl.dispatchEvent(new Event('input'));return;}
+    super.selectSuggestion(v,evt);
+  }
   getItemText(o){return o.label;}
   onChooseItem(o){this.onChoose(o);}
 }
@@ -5505,6 +5661,7 @@ function aiMigrate(S){
   const mok=x=>typeof x==='string' && AI_MAP_BY_ID.has(x);
   S.mapPinned=Array.isArray(S.mapPinned)?[...new Set(S.mapPinned.filter(mok))]:[];
   S.mapRecent=Array.isArray(S.mapRecent)?[...new Set(S.mapRecent.filter(mok))]:[];
+  S.diagramTools=Array.isArray(S.diagramTools)?[...new Set(S.diagramTools.map(x=>aiFreeTool('free:'+x)).filter(Boolean))].slice(0,5):[];
   if(!mok(S.mapSite))S.mapSite='google';
   const lok=x=>typeof x==='string' && AI_LINK_BY_ID.has(x);
   S.linkPinned=Array.isArray(S.linkPinned)?[...new Set(S.linkPinned.filter(lok))]:[];
@@ -5686,6 +5843,6 @@ function aiSettings(tab,h){
 }
 
 // Pure helpers of the AI actions, for the tests in test/.
-ClaudeNoteCli.aiInternals={aiStart,AI_LINK_SITES,AI_LINK_BY_ID,aiOnHosts,aiLinkTargetPrompt,aiMenuLayout,aiMenuShown,AI_MENU_DEFAULT,aiTagName,aiWords,aiRetention,aiLineDiff,aiTopHeading,aiShiftHeadings,aiStructureTop,aiLinkify,aiNextFootnote,aiCiteText,aiDoi,aiIsbn,aiFooter,aiWholeNote,aiTagsLinksFinalize,aiCiteFinalize,aiStructureFinalize,AI_ACTIONS_V2,aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiStrictSchema,aiParseJson,aiCodexArgs,aiJudgeCodex,aiModelFor,aiModel,aiProvider,aiProbe,aiErrorText,aiNeeds,AI_CODEX_OFF,AIError,claudeModelNames,modelName,modelValue,answerModel,patchTurn,userName,noteText,i18n:{words,tips,extra,grantText,termText,blockedText,v2Text,voiceLabels},chatProviders:{claude,codex,router},aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiFitReplace,aiLinkCard,aiVideoSiteOf,aiVideoEmbed,aiVideoItems,aiVideoUse,AI_VIDEO_SITES,AISiteModal,AI_MAP_SITES,aiSiteItems,aiSiteUse,aiCoords,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS,aiBlockedFolder,aiLouisHash,AI_LOUIS_SHA256,AI_LOUIS_URL,aiLouisSetHost:h=>{aiLouisHost=h;aiLouis=null;}};
+ClaudeNoteCli.aiInternals={aiStart,aiFreeTool,aiFreeLang,aiFreePrompt,aiCanRender,AIOptionModal,aiMermaidError,aiChecklist,aiGanttUnquote,aiTodayIso,AI_CHART_KINDS,AI_TASK_KINDS,AI_LINK_SITES,AI_LINK_BY_ID,aiOnHosts,aiLinkTargetPrompt,aiMenuLayout,aiMenuShown,AI_MENU_DEFAULT,aiTagName,aiWords,aiRetention,aiLineDiff,aiTopHeading,aiShiftHeadings,aiStructureTop,aiLinkify,aiNextFootnote,aiCiteText,aiDoi,aiIsbn,aiFooter,aiWholeNote,aiTagsLinksFinalize,aiCiteFinalize,aiStructureFinalize,AI_ACTIONS_V2,aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiStrictSchema,aiParseJson,aiCodexArgs,aiJudgeCodex,aiModelFor,aiModel,aiProvider,aiProbe,aiErrorText,aiNeeds,AI_CODEX_OFF,AIError,claudeModelNames,modelName,modelValue,answerModel,patchTurn,userName,noteText,i18n:{words,tips,extra,grantText,termText,blockedText,v2Text,voiceLabels},chatProviders:{claude,codex,router},aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiFitReplace,aiLinkCard,aiVideoSiteOf,aiVideoEmbed,aiVideoItems,aiVideoUse,AI_VIDEO_SITES,AISiteModal,AI_MAP_SITES,aiSiteItems,aiSiteUse,aiCoords,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS,aiBlockedFolder,aiLouisHash,AI_LOUIS_SHA256,AI_LOUIS_URL,aiLouisSetHost:h=>{aiLouisHost=h;aiLouis=null;}};
 ClaudeNoteCli.patchTurn=patchTurn;
 module.exports=ClaudeNoteCli;

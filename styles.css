@@ -452,3 +452,10 @@ body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { con
 .cnc-dock.nd-mini .nd-mini-open.has-draft::after { content: ""; position: absolute; top: 8px; inset-inline-end: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--nd-accent); }
 .cnc-dock.nd-mini.is-busy .nd-mini-open::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--nd-accent); }
 @media (prefers-reduced-motion: no-preference) { .cnc-dock.nd-mini.is-busy .nd-mini-open::before { animation: cnc-spin 1s linear infinite; } }
+/* Minimized into the status bar tab: nothing floats; the tab is marked (accent, a dot for a kept draft, a pulse while waiting). */
+.cnc-dock.nd-mini.nd-mini-tab { display: none; }
+.cnc-tab.nd-tab-mini { color: var(--nd-accent, var(--interactive-accent)); position: relative; }
+.cnc-tab.nd-tab-mini.has-draft::after { content: ""; position: absolute; top: 2px; inset-inline-end: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--interactive-accent); }
+@media (prefers-reduced-motion: no-preference) { .cnc-tab.nd-tab-mini.is-busy { animation: cnc-breathe 1.6s ease-in-out infinite; } }
+.cnc-dock.nd-mini .nd-mini-open { cursor: pointer; touch-action: none; }
+.cnc-dock.nd-mini.is-dragging .nd-mini-open { cursor: grabbing; }

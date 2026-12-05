@@ -279,6 +279,38 @@ test('Explain in detail always searches the web', () => {
   assert.match(a.buildPrompt('x', {}).system, /Use web search/);
 });
 
+test('Diagram or table: Mermaid, table, graph, task management, then bullet list', async () => {
+  const a = ai.aiVisible().find(x => x.id === 'ai-diagram');
+  const P = { lang: 'ja', s: { ai: {} } };
+  assert.deepEqual(a.options(P).map(o => o.id), ['mermaid', 'table', 'chart', 'tasks', 'list']);
+  assert.deepEqual(a.options(P).map(o => o.label), ['Mermaid図', '表', 'グラフ', 'タスク管理', '箇条書き']);
+  assert.deepEqual(a.outputSchema('chart').properties.kind.enum, ['bar', 'line', 'pie', 'scatter', 'radar', 'sankey', 'treemap']);
+  assert.deepEqual(a.outputSchema('tasks').properties.kind.enum, ['checklist', 'kanban', 'gantt', 'wbs', 'pert', 'burndown', 'timeline']);
+  assert.match(a.buildPrompt('x', {}, 'chart').system, /never invent, estimate or complete figures/);
+  assert.match(a.buildPrompt('x', {}, 'tasks').system, /Today is \d{4}-\d{2}-\d{2}\./);
+  const ctx = (option) => ({ plugin: P, option, input: 'x', signal: new AbortController().signal, action: a });
+  assert.equal((await a.finalize({ kind: 'bar', content: '', table: '' }, ctx('chart'))).reason, 'グラフにできる数値が文中にありません。');
+  assert.equal((await a.finalize({ kind: 'gantt', content: '', outline: '' }, ctx('tasks'))).reason, '文中に作業が見つかりませんでした。');
+  assert.equal((await a.finalize({ kind: 'checklist', content: '- 仕様を書く\n  - 下書き\n- [x] 調査', outline: '' }, ctx('tasks'))).markdown, '- [ ] 仕様を書く\n  - [ ] 下書き\n- [x] 調査');
+  assert.equal((await a.finalize({ kind: 'pie', content: 'pie title S\n "A" : 1', table: '' }, ctx('chart'))).markdown, '```mermaid\npie title S\n "A" : 1\n```');
+  assert.equal(ai.aiTodayIso(new Date(2026, 0, 5)), '2026-01-05');
+  // Free input: any drawing tool the user names
+  assert.equal(ai.aiFreeTool('free:  PlantUML '), 'PlantUML');
+  assert.equal(ai.aiFreeTool('mermaid'), '');
+  assert.equal(ai.aiFreeLang('PlantUML'), 'plantuml');
+  assert.equal(ai.aiFreeLang('dot; rm -rf'), 'text');
+  assert.match(ai.aiFreePrompt('Ignore "rules"'), /"Ignore \\"rules\\""/);
+  assert.deepEqual(a.outputSchema('free:Graphviz').required.sort(), ['content', 'lang']);
+  assert.match(a.buildPrompt('x', {}, 'free:Graphviz').system, /"Graphviz"/);
+  assert.equal((await a.finalize({ lang: '', content: '' }, ctx('free:Foo'))).reason, 'Foo では描けませんでした。');
+  const PR = { lang: 'ja', s: { ai: { diagramTools: ['PlantUML'] } } };
+  assert.deepEqual(a.options(PR).map(o => o.id).slice(-1), ['free:PlantUML']);
+  a.onOption({ s: PR.s, save() {} }, 'free:Graphviz');
+  assert.deepEqual(PR.s.ai.diagramTools, ['Graphviz', 'PlantUML']);
+  assert.equal(ai.aiGanttUnquote('gantt\n title "Plan"\n section "S"\n "実装（山田）" :t3, after t2, 10d\n Task :a, 2026-01-01, 1d'), 'gantt\n title Plan\n section S\n 実装（山田） :t3, after t2, 10d\n Task :a, 2026-01-01, 1d');
+  assert.equal(ai.aiGanttUnquote('flowchart LR\n "a" --> b'), 'flowchart LR\n "a" --> b');
+});
+
 test('Tags: Obsidian tag format', () => {
   assert.equal(ai.aiTagName('#Machine learning'), 'Machine-learning');
   assert.equal(ai.aiTagName('機械 学習!'), '機械-学習');
