@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='2.1.1';
+const VERSION='2.1.2';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -1253,6 +1253,9 @@ const APP='Neurodian';
 const names={claude:'Claude Code',codex:'Codex',openrouter:'OpenRouter'};
 const defaults={layout:'float',accentObsidian:false,provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],allowAll:false,claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login',blocked:[],modelNames:{},userName:''};
 const efforts={claude:['low','medium','high','xhigh','max'],codex:['minimal','low','medium','high','xhigh'],openrouter:['minimal','low','medium','high','xhigh']};
+// Thinking effort as bars: more bars, more thinking. Automatic is a gauge.
+const EFFORT_ICONS={'':'gauge',minimal:'signal-zero',low:'signal-low',medium:'signal-medium',high:'signal-high',xhigh:'signal',max:'zap'};
+const effortName=(p,x)=>x?aiT(p,'eff_'+x):aiT(p,'effAuto');
 const options={claude:['fable','opus','sonnet','haiku'],codex:[],openrouter:['openrouter/auto','openrouter/free']};
 // Claude Code's own names for its models, from its initialize response: alias or ID → display name
 // ("opus" → "Opus 5.5", "claude-opus-5-5" → "Opus 5.5"); the key "" names the model used by default.
@@ -1611,6 +1614,7 @@ class ClaudeNoteCli extends Plugin{
     if(!LAYOUTS.includes(this.s.layout))this.s.layout='float';
     this.s.float={...floatDefaults(),...(this.s.float&&typeof this.s.float==='object'?this.s.float:{})};
     if(!/^[tb][lr]$/.test(this.s.float.corner))this.s.float=floatDefaults();
+    this.mini=!!this.s.floatMini;
     const intro=existing && !this.s.intro20,migrate20=!this.s.intro20;
     this.s.intro20=true;
     const [lang,locale]=language(getLanguage());this.locale=locale;this.lang=lang;this.labels=Object.fromEntries('model effort note history time provider native'.split(' ').map((k,i)=>[k,tips[lang].split('|')[i]]));
@@ -1674,6 +1678,7 @@ class ClaudeNoteCli extends Plugin{
   toggle(command){
     if(!this.root||this.dead)return;
     if(!this.isFloat()){this.revealView(true);return;}
+    if(this.visible && this.mini){this.minimize(false);return;}
     if(this.visible && command && this.input && this.root.ownerDocument.activeElement!==this.input){this.input.focus();return;}
     if(this.visible)this.hideFloat();else this.showFloat();
   }
@@ -1782,6 +1787,18 @@ class ClaudeNoteCli extends Plugin{
     toggle.toggleEl.setAttribute('aria-label',t('history'));
     el(sw,'span',t('history')).onclick=()=>{const v=!s.history;set(v);toggle.setValue(v);};
   }
+  effortMenu(anchor){
+    const m=new Menu(),s=this.s,p=s.provider,cur=s.efforts[p]||'';
+    for(const x of ['',...efforts[p]])m.addItem(i=>i.setTitle(effortName(this,x)).setIcon(EFFORT_ICONS[x]).setChecked(x===cur).onClick(()=>{s.efforts[p]=x;this.save();this.paint();this.input?.focus();}));
+    const r=anchor.getBoundingClientRect();m.showAtPosition({x:r.left,y:r.top});
+  }
+  // The floating bar minimized to a round button at its corner, and back; the draft and attachments are kept.
+  minimize(on){
+    this.mini=!!on;this.s.floatMini=this.mini;this.save();
+    if(on)this.expanded=false;
+    this.paint();
+    if(on)this.root.querySelector('.nd-mini-open')?.focus();else this.input?.focus();
+  }
   layoutMenu(anchor){
     const m=new Menu(),t=this.t;
     for(const k of LAYOUTS)m.addItem(i=>i.setTitle(t('layout'+k[0].toUpperCase()+k.slice(1))).setChecked(k===this.s.layout).onClick(()=>this.setLayout(k)));
@@ -1794,6 +1811,15 @@ class ClaudeNoteCli extends Plugin{
     root.dataset.provider=p;root.dataset.phase=this.phase||'';
     root.classList.toggle('is-busy',busy);root.classList.toggle('is-float',float);root.classList.toggle('is-view',!float);
     root.classList.toggle('is-open',open);root.classList.toggle('nd-accent-obsidian',!!s.accentObsidian);
+    const mini=float && !!this.mini;root.classList.toggle('nd-mini',mini);
+    if(mini){
+      this.wasOpen=false;this.log=null;this.input=null;this.statusEl=null;
+      const b=iconButton(root,'sparkles',aiT(this,'miniOpen'),()=>this.minimize(false),'nd-mini-open');
+      b.title=aiT(this,'miniOpen')+(this.draft||this.files.length?' •':'');
+      if(this.draft||this.files.length)b.classList.add('has-draft');
+      this.placeFloat();
+      return;
+    }
     // The opening animation plays only when the conversation of the floating bar opens, not on every repaint.
     root.classList.toggle('nd-opening',float && open && !this.wasOpen);this.wasOpen=float && open;
     this.live=el(root,'div',null,'nd-sr');this.live.setAttribute('aria-live','polite');
@@ -1803,7 +1829,7 @@ class ClaudeNoteCli extends Plugin{
       this.providerGroup(bar,busy);
       const tune=el(bar,'div',null,'cnc-tune');
       if(!float)this.modelField(tune);
-      this.effortBox=select(tune,t('effort'),[['',t('effort')+': '+t('auto')],...efforts[p].map(x=>[x,x])],s.efforts[p]||'',v=>{s.efforts[p]=v;this.save();});
+      this.effortBox=select(tune,t('effort'),[['',t('effort')+': '+effortName(this,'')],...efforts[p].map(x=>[x,t('effort')+': '+effortName(this,x)])],s.efforts[p]||'',v=>{s.efforts[p]=v;this.save();if(float)this.paint();});
       const note=el(bar,'div',null,'cnc-note');
       if(!float)this.notePick(note);
       this.historySwitch(note);
@@ -1811,7 +1837,7 @@ class ClaudeNoteCli extends Plugin{
       iconButton(tools,'message-square-plus',t('newChat'),()=>this.reset(),'cnc-new').disabled=busy;
       const lay=iconButton(tools,'layout-dashboard',t('layout'),()=>this.layoutMenu(lay));lay.setAttribute('aria-haspopup','menu');
       iconButton(tools,'settings',t('settings'),()=>{this.app.setting?.open();this.app.setting?.openTabById(this.manifest.id);});
-      if(float)iconButton(tools,'minus',t('minimize'),()=>this.hideFloat());
+      if(float)iconButton(tools,'minus',t('minimize'),()=>this.minimize(true));
       else iconButton(tools,'x',t('close'),()=>this.viewHost?.leaf.detach());
 
       this.log=el(root,'div',null,'cnc-log');this.log.setAttribute('role','log');
@@ -1859,7 +1885,7 @@ class ClaudeNoteCli extends Plugin{
       if(e.key==='Escape'){
         if(this.menu.firstChild){this.menu.replaceChildren();return;}
         // Esc on an empty input minimizes the floating bar; the status bar tab or the command brings it back.
-        if(float && !this.input.value){e.preventDefault();this.hideFloat();}
+        if(float && !this.input.value){e.preventDefault();this.minimize(true);}
         return;
       }
       if(e.key==='ArrowDown' && this.menu.firstChild){e.preventDefault();this.menu.firstChild.focus();return;}
@@ -1879,6 +1905,11 @@ class ClaudeNoteCli extends Plugin{
       this.notePick(row);
       const hist=iconButton(row,'messages-square',open?t('hideHistory'):t('showHistory'),()=>{const o=this.isOpen();this.expanded=!o;this.autoOpen=false;this.paint();this.input?.focus();},'nd-history');
       hist.setAttribute('aria-expanded',String(open));hist.disabled=!s.history;
+      const cur=s.efforts[p]||'';
+      const eff=iconButton(row,EFFORT_ICONS[cur]||'gauge',t('effort')+': '+effortName(this,cur),()=>this.effortMenu(eff),'nd-effort');
+      eff.title=t('effort')+': '+effortName(this,cur);eff.dataset.level=cur||'auto';eff.setAttribute('aria-haspopup','menu');
+      const lay=iconButton(row,'layout-dashboard',t('layout'),()=>this.layoutMenu(lay),'nd-layout');lay.setAttribute('aria-haspopup','menu');
+      iconButton(row,'minus',t('minimize'),()=>this.minimize(true),'nd-min');
       const size=el(root,'div',null,'nd-resize');size.setAttribute('aria-hidden','true');size.title=t('resize');
       size.addEventListener('pointerdown',e=>this.resizeStart(e));
     }
@@ -1925,7 +1956,7 @@ class ClaudeNoteCli extends Plugin{
     live.textContent='';window.setTimeout(()=>{if(live.isConnected)live.textContent=text;},50);
   }
   // Opens the conversation of the floating bar for something the user must see (a request, a failure, command output).
-  openTemp(){if(this.isFloat() && !this.isOpen()){this.autoOpen=true;this.paint();}}
+  openTemp(){if(this.isFloat() && (this.mini||!this.isOpen())){this.mini=false;this.s.floatMini=false;this.autoOpen=true;this.paint();}}
   // ---- Position and size of the floating bar (specification 3.3, 3.4) ----
   // The editor area: the root split without the ribbon and the sidebars, above the status bar.
   floatArea(){
@@ -1954,8 +1985,19 @@ class ClaudeNoteCli extends Plugin{
   placeFloat(){
     const root=this.root;
     if(!root||this.dead||!this.visible||!this.isFloat()||root.hidden||!root.isConnected){this.padNote(0);return;}
-    const a=this.floatArea(),f=this.s.float,open=this.isOpen(),win=root.ownerDocument.defaultView;
-    const right=f.corner[1]==='r',bottom=f.corner[0]==='b';
+    const a=this.floatArea(),f=this.s.float,open=this.isOpen()&&!this.mini,win=root.ownerDocument.defaultView;
+    // Bottom right by default (beside the end of left-to-right lines, away from the file list and the start of lines);
+    // in a right-to-left editor the mirror place, bottom left. A bar the user moved stays where it was put.
+    const corner=f.manual?f.corner:(this.app.vault.getConfig?.('rightToLeft')?f.corner.replace('r','l'):f.corner);
+    const right=corner[1]==='r',bottom=corner[0]==='b';
+    if(this.mini){
+      root.dataset.corner=corner;
+      const st=root.style;st.width='';st.height='';
+      const x=clamp(f.x,0,Math.max(0,a.width-48)),y=clamp(f.y,0,Math.max(0,a.height-48));
+      if(right){st.right=Math.round(win.innerWidth-a.right+x)+'px';st.left='';}else{st.left=Math.round(a.left+x)+'px';st.right='';}
+      if(bottom){st.bottom=Math.round(win.innerHeight-a.bottom+y)+'px';st.top='';}else{st.top=Math.round(a.top+y)+'px';st.bottom='';}
+      this.padNote(0);return;
+    }
     let w=FLOAT.width,h=0,fitted=false;
     if(f.manual){w=f.w||FLOAT.width;if(open)h=f.h||0;}
     else{
@@ -1970,7 +2012,7 @@ class ClaudeNoteCli extends Plugin{
     if(open && !h){const hi=Math.min(640,a.height*0.75);h=clamp(a.height*0.55,Math.min(360,hi),hi);}
     w=Math.max(200,Math.min(w,a.width-2*FLOAT.gap));
     if(h)h=Math.max(160,Math.min(h,a.height-2*FLOAT.gap));
-    root.dataset.corner=f.corner;
+    root.dataset.corner=corner;
     const st=root.style;st.width=Math.round(w)+'px';st.height=h?Math.round(h)+'px':'';
     const rh=h||root.offsetHeight||120;
     const x=clamp(f.x,0,Math.max(0,a.width-w)),y=clamp(f.y,0,Math.max(0,a.height-rh));
@@ -2104,6 +2146,7 @@ class ClaudeNoteCli extends Plugin{
     return out;
   }
   showMenu(){
+    if(!this.input||!this.menu)return;
     this.menu.replaceChildren();
     const found=suggestions(this,this.input.value);
     if(!found)return;
@@ -2275,7 +2318,7 @@ class ClaudeNoteCli extends Plugin{
     if(engine==='whisper' && !this.s.voiceModel){new Notice(this.t('settings')+': '+this.t('voiceModel'));return;}
     if(cloudVoice[engine] && !secret(this.app,cloudVoice[engine].secret)){new Notice(this.t('settings')+': '+cloudVoice[engine].label+' API key');return;}
     const ctrl=new AbortController();this.voiceAbort=ctrl;this.voicePhase='waiting';this.paint();
-    const clean=()=>{this.finishVoice=null;this.voiceAbort=null;this.voicePhase=null;this.paint();if(this.visible&&!this.dead)this.input.focus();};
+    const clean=()=>{this.finishVoice=null;this.voiceAbort=null;this.voicePhase=null;this.paint();if(this.visible&&!this.dead)this.input?.focus();};
     const error=e=>{if(!ctrl.signal.aborted && !this.dead)new Notice(this.t('mic')+': '+e.message,10000);};
     try{
       const stop=await captureAudio(ctrl.signal,()=>this.voice());
@@ -2293,7 +2336,7 @@ class ClaudeNoteCli extends Plugin{
     }catch(e){error(e);clean();}
   }
   async submit(){
-    let text=this.input.value.trim();
+    let text=(this.input?this.input.value:this.draft).trim();
     if((!text && !this.files.length)||this.controller||(this.voiceAbort && !/^\/voice$/i.test(text)))return;
     if(text && !this.files.length){
       if(this.command(text))return;
@@ -2309,7 +2352,7 @@ class ClaudeNoteCli extends Plugin{
       }
     }
     const target=this.target,s=this.s,provider=s.provider,c=this.conversation(),log=s.history && text!=='/compact',stamp=s.time;
-    if(log && !target){this.draft=this.input.value;new NotePicker(this,()=>this.submit()).open();return;}
+    if(log && !target){this.draft=this.input?this.input.value:this.draft;new NotePicker(this,()=>this.submit()).open();return;}
     const pendingFiles=this.files;
     const ctrl=new AbortController();this.controller=ctrl;this.draft='';this.files=[];
     // The waiting display starts; a conversation opened for the last failure or command closes again.
@@ -2374,7 +2417,7 @@ class ClaudeNoteCli extends Plugin{
       const doc=this.root.ownerDocument,focus=doc.activeElement;
       const refocus=!focus || focus===doc.body || focus===this.input || focus===this.sendButton;
       this.controller=null;this.paint();
-      if(refocus && this.visible && !this.dead)this.input.focus();
+      if(refocus && this.visible && !this.dead)this.input?.focus();
     }
   }
 }
@@ -2634,7 +2677,7 @@ const AI_LANG_BY_ID=new Map(AI_LANGUAGES.map(l=>[l.id,l]));
 const AI_CUSTOM='custom:';
 // Languages kept by version 1.7 (target language and translation pair) under their old ids.
 const AI_LANG_OLD={en:'en-US',ko:'ko-KR',de:'de-DE',es:'es-ES'};
-const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],videoSite:'youtube',videoPinned:[],videoRecent:[],mapSite:'google',mapPinned:[],mapRecent:[],applyModes:{},provider:'claude',models:{},codexModels:{},routerModels:{},modifier:'alt',defineSearch:true,explainSearch:false,newLimit:2,menu:null,menuHidden:[],contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
+const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],videoSite:'youtube',videoPinned:[],videoRecent:[],mapSite:'google',mapPinned:[],mapRecent:[],linkSite:'official',linkPinned:[],linkRecent:[],applyModes:{},provider:'claude',models:{},codexModels:{},routerModels:{},modifier:'alt',defineSearch:true,explainSearch:false,newLimit:2,menu:null,menuHidden:[],contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false};
 const aiCodeLangs=[['python','Python'],['javascript','JavaScript'],['typescript','TypeScript'],['java','Java'],['c','C'],['cpp','C++'],['csharp','C#'],['go','Go'],['rust','Rust'],['swift','Swift'],['kotlin','Kotlin'],['ruby','Ruby'],['php','PHP'],['bash','Shell (bash)'],['powershell','PowerShell'],['sql','SQL'],['html','HTML'],['css','CSS']];
 // ---- Video sites ----
 // YouTube, then the sites by the region they serve (international, mainland China, Russia, Japan, South Korea), each
@@ -3284,6 +3327,42 @@ const AI_MAP_SITES=[
   {id:'2gis',name:'2GIS',local:'2ГИС',cat:'russia',hosts:['2gis.ru'],embed:q=>'https://2gis.ru/search/'+q,link:q=>'https://2gis.ru/search/'+q}
 ];
 const AI_MAP_BY_ID=new Map(AI_MAP_SITES.map(v=>[v.id,v]));
+// What a link card links to: the official website (the default), an encyclopedia, or the official account on a social
+// network. A page found must be on that service (its hosts); the plugin then checks that it responds, as for any card.
+const AI_LINK_SITES=[
+  {id:'official',nameKey:'linkOfficial',name:'Official website',alias:['公式','official','官方','공식'],cat:'global',hosts:[]},
+  {id:'wikipedia',name:'Wikipedia',alias:['ウィキペディア','维基百科','維基百科','위키백과'],cat:'global',hosts:['wikipedia.org'],kind:'encyclopedia'},
+  {id:'britannica',name:'Encyclopædia Britannica',alias:['Britannica','ブリタニカ'],cat:'global',hosts:['britannica.com'],kind:'encyclopedia'},
+  {id:'facebook',name:'Facebook',cat:'global',hosts:['facebook.com','fb.com']},
+  {id:'youtube',name:'YouTube',cat:'global',hosts:['youtube.com']},
+  {id:'instagram',name:'Instagram',cat:'global',hosts:['instagram.com']},
+  {id:'wechat',name:'WeChat',local:'微信',cat:'global',hosts:['weixin.qq.com','wechat.com']},
+  {id:'tiktok',name:'TikTok',cat:'global',hosts:['tiktok.com']},
+  {id:'douyin',name:'Douyin',local:'抖音',cat:'global',hosts:['douyin.com']},
+  {id:'qq',name:'QQ',cat:'global',hosts:['qq.com']},
+  {id:'weibo',name:'Weibo',local:'微博',cat:'global',hosts:['weibo.com','weibo.cn']},
+  {id:'kuaishou',name:'Kuaishou',local:'快手',cat:'global',hosts:['kuaishou.com']},
+  {id:'x',name:'X (Twitter)',alias:['Twitter','ツイッター'],cat:'global',hosts:['x.com','twitter.com']},
+  {id:'snapchat',name:'Snapchat',cat:'global',hosts:['snapchat.com']},
+  {id:'telegram',name:'Telegram',cat:'global',hosts:['t.me','telegram.me']}
+];
+const AI_LINK_BY_ID=new Map(AI_LINK_SITES.map(v=>[v.id,v]));
+const aiSiteName=(p,v)=>v.nameKey?aiT(p,v.nameKey):v.name;
+// Whether a URL is on one of the hosts of a service (the host itself or a subdomain of it).
+function aiOnHosts(url,hosts){
+  const u=aiHttpUrl(url);if(!u)return false;
+  const h=u.hostname.toLowerCase().replace(/\.$/,'');
+  return hosts.some(x=>h===x||h.endsWith('.'+x));
+}
+// The search asked for a link card to a service other than the official website.
+function aiLinkTargetPrompt(p,v){
+  if(v.id==='wikipedia'){
+    const w=String(p.lang||'en').split('-')[0].toLowerCase();
+    return 'Use web search to find the Wikipedia article about the subject of the keywords in the material, on '+w+'.wikipedia.org; if there is no article in that language, on en.wikipedia.org. Put the URL of the article in "url". If there is none, put "".';
+  }
+  if(v.kind==='encyclopedia')return 'Use web search to find the article of '+v.name+' ('+v.hosts[0]+') about the subject of the keywords in the material. Put the URL of the article in "url". If there is none, put "".';
+  return 'Use web search to find the official account on '+v.name+' ('+v.hosts.join(', ')+') of the company, organization, brand, product or public figure named by the keywords in the material. Only an official account of a company, an organization or a public figure, verified where the service shows it: never the account of a private individual, and never a fan or parody account. Put the URL of the account page on that service in "url". If there is no such account, or the keywords name a private person, put "".';
+}
 // Coordinates the model gave, when they are plain numbers in range.
 function aiCoords(lat,lon){
   const x=String(lat??'').trim(),y=String(lon??'').trim(),a=Number(x),o=Number(y);
@@ -3937,11 +4016,23 @@ const AI_ACTIONS=[
       if(!place)return aiFail(aiT(P,'emptyPlace'));
       return aiOk(aiMapMarkdown(place,ctx.settings.mapHeight,aiT(P,'openMap',{place,service:site.name}),site,site.coords?aiCoords(out.lat,out.lon):null));
     }},
-  {id:'ai-link-card',key:'link-card',labelKey:'linkCard',icon:'link',category:'embed',stage:3,applyMode:'replace',tools:'websearch',routable:true,outputSchema:aiSchema({url:{type:'string'}}),
+  {id:'ai-link-card',key:'link-card',labelKey:'linkCard',icon:'link',category:'embed',stage:3,applyMode:'replace',tools:'websearch',routable:true,sitePicker:'link',outputSchema:aiSchema({url:{type:'string'}}),
     needsCli:input=>!aiIsUrl(input),
     routeHint:'"link-card": the instruction asks for a link (card) to a website. Put the keywords, or the URL if one is given, in "query" and "" in "text".',
-    buildPrompt:(input,ctx)=>({system:'Use web search to find the official website for the keywords in the material. Put its URL in "url": the home page of that website, unless the keywords name a particular page of it. If the keywords name a song, a music video or another video, put instead the URL of the page of that video on '+aiVideoPrompt(aiVideoSite(ctx.plugin))+', searching that site only; never a video on another site. If it is not on that site, return the official website as above. Only return a URL that appeared in the search results; never make one up. '+AI_RULES,stdin:aiMaterial(input)}),
-    finalize:(out,ctx)=>aiLinkCard(out?String(out.url||'').trim():ctx.input.trim().replace(/^<|>$/g,''),!out && ctx.userUrl,{...ctx,keyword:out && !ctx.routed?ctx.input.trim():''})}
+    buildPrompt:(input,ctx,option)=>{
+      const v=AI_LINK_BY_ID.get(option);
+      if(v && v.id!=='official')return {system:aiLinkTargetPrompt(ctx.plugin,v)+' Only return a URL that appeared in the search results; never make one up. '+AI_RULES,stdin:aiMaterial(input)};
+      return {system:'Use web search to find the official website for the keywords in the material. Put its URL in "url": the home page of that website, unless the keywords name a particular page of it. If the keywords name a song, a music video or another video, put instead the URL of the page of that video on '+aiVideoPrompt(aiVideoSite(ctx.plugin))+', searching that site only; never a video on another site. If it is not on that site, return the official website as above. Only return a URL that appeared in the search results; never make one up. '+AI_RULES,stdin:aiMaterial(input)};
+    },
+    finalize:(out,ctx)=>{
+      const v=AI_LINK_BY_ID.get(ctx.option);
+      if(out && v && v.id!=='official'){
+        const url=String(out.url||'').trim();
+        if(!url||!aiOnHosts(url,v.hosts))return aiFail(aiT(ctx.plugin,'linkNotFound',{site:v.name}));
+        return aiLinkCard(url,false,{...ctx,noVideo:true,keyword:!ctx.routed?ctx.input.trim():''});
+      }
+      return aiLinkCard(out?String(out.url||'').trim():ctx.input.trim().replace(/^<|>$/g,''),!out && ctx.userUrl,{...ctx,keyword:out && !ctx.routed?ctx.input.trim():''});
+    }}
 ];
 /* ===== 2.0, stage 2 (specification 4, 5.1–5.4, 6.2, 6.3) =====
    Explain in detail; Add tags and links…; Add sources and Show related sources; Structure the note; Embed…;
@@ -3963,6 +4054,9 @@ vi:{remove:'Xóa',explain:'Giải thích chi tiết',tagsLinks:'Thêm thẻ và 
 'zh-TW':{remove:'刪除',explain:'詳細說明',tagsLinks:'加入標籤和連結…',cite:'加入出處',sources:'顯示相關出處',structure:'整理筆記結構',embed:'嵌入…',chooseEmbed:'嵌入為',code:'撰寫程式碼…',confirmApply:'套用',confirmCancel:'取消',tlTitle:'要加入的標籤和連結',tlTags:'標籤（屬性）',tlLinks:'內文中的連結',tlExisting:'既有',tlNew:'新建',tlNone:'沒有可建議的標籤或連結。',citeTitle:'要加入的註腳',citeUnverified:'有 {n} 個建議的出處無法查證，未寫入。',citeNone:'沒有可查證的出處，因此未寫入任何內容。',sourcesTitle:'相關出處',structTitle:'整理筆記結構：修改前與修改後',structWarn:'原文的詞語和數字只保留了 {p}%。套用前請確認沒有遺漏。',structSame:'文字已經有結構，未作變更。',menuItems:'編輯器選單項目',menuItemsDesc:'顯示、隱藏編輯器選單中的 AI 動作並調整順序。隱藏的動作仍可在命令面板和「AI 動作…」中使用。',separator:'分隔線',moveUp:'上移',moveDown:'下移',addSeparator:'加入分隔線',explainSearch:'在「詳細說明」中使用網頁搜尋',newLimit:'每次新建的標籤和筆記數',newLimitDesc:'「加入標籤和連結」建議的新標籤數，以及指向尚不存在之筆記的連結數，各自的上限。',aiMark:'（AI）',before:'修改前',after:'修改後'}
 };
 for(const [lang,t] of Object.entries(aiText2))Object.assign(aiText[lang],t);
+// 2.1.2: Embed content…, the targets of link cards, the floating bar's minimized button, thinking effort levels.
+const aiText3={"en":{"embed":"Embed content…","linkOfficial":"Official website","linkField":"Link to","linkSearch":"Search sites and services","linkRun":"Make card","linkNotFound":"No page on {site} was found for these words.","miniOpen":"Open the input bar","effAuto":"Automatic","eff_minimal":"Minimal","eff_low":"Low","eff_medium":"Medium","eff_high":"High","eff_xhigh":"Extra high","eff_max":"Maximum"},"ja":{"embed":"コンテンツを埋め込む…","linkOfficial":"公式サイト","linkField":"リンク先","linkSearch":"サイトとサービスを検索","linkRun":"カードを作る","linkNotFound":"{site} で、この語に合うページが見つかりませんでした。","miniOpen":"入力バーを開く","effAuto":"自動","eff_minimal":"最小限","eff_low":"低","eff_medium":"中","eff_high":"高","eff_xhigh":"非常に高い","eff_max":"最大"},"de":{"embed":"Inhalt einbetten…","linkOfficial":"Offizielle Website","linkField":"Link zu","linkSearch":"Websites und Dienste suchen","linkRun":"Karte erstellen","linkNotFound":"Für diese Wörter wurde keine Seite auf {site} gefunden.","miniOpen":"Eingabeleiste öffnen","effAuto":"Automatisch","eff_minimal":"Minimal","eff_low":"Niedrig","eff_medium":"Mittel","eff_high":"Hoch","eff_xhigh":"Sehr hoch","eff_max":"Maximal"},"es":{"embed":"Insertar contenido…","linkOfficial":"Sitio web oficial","linkField":"Enlazar a","linkSearch":"Buscar sitios y servicios","linkRun":"Crear tarjeta","linkNotFound":"No se encontró ninguna página en {site} para estas palabras.","miniOpen":"Abrir la barra de entrada","effAuto":"Automático","eff_minimal":"Mínimo","eff_low":"Bajo","eff_medium":"Medio","eff_high":"Alto","eff_xhigh":"Muy alto","eff_max":"Máximo"},"fr":{"embed":"Intégrer du contenu…","linkOfficial":"Site officiel","linkField":"Lien vers","linkSearch":"Rechercher des sites et services","linkRun":"Créer la carte","linkNotFound":"Aucune page sur {site} n’a été trouvée pour ces mots.","miniOpen":"Ouvrir la barre de saisie","effAuto":"Automatique","eff_minimal":"Minimal","eff_low":"Faible","eff_medium":"Moyen","eff_high":"Élevé","eff_xhigh":"Très élevé","eff_max":"Maximal"},"id":{"embed":"Sematkan konten…","linkOfficial":"Situs web resmi","linkField":"Tautkan ke","linkSearch":"Cari situs dan layanan","linkRun":"Buat kartu","linkNotFound":"Tidak ditemukan halaman di {site} untuk kata-kata ini.","miniOpen":"Buka bilah input","effAuto":"Otomatis","eff_minimal":"Minimal","eff_low":"Rendah","eff_medium":"Sedang","eff_high":"Tinggi","eff_xhigh":"Sangat tinggi","eff_max":"Maksimum"},"it":{"embed":"Incorpora contenuto…","linkOfficial":"Sito ufficiale","linkField":"Collega a","linkSearch":"Cerca siti e servizi","linkRun":"Crea scheda","linkNotFound":"Nessuna pagina su {site} trovata per queste parole.","miniOpen":"Apri la barra di input","effAuto":"Automatico","eff_minimal":"Minimo","eff_low":"Basso","eff_medium":"Medio","eff_high":"Alto","eff_xhigh":"Molto alto","eff_max":"Massimo"},"ko":{"embed":"콘텐츠 삽입…","linkOfficial":"공식 웹사이트","linkField":"링크 대상","linkSearch":"사이트와 서비스 검색","linkRun":"카드 만들기","linkNotFound":"{site}에서 이 단어에 맞는 페이지를 찾지 못했습니다.","miniOpen":"입력 막대 열기","effAuto":"자동","eff_minimal":"최소","eff_low":"낮음","eff_medium":"보통","eff_high":"높음","eff_xhigh":"매우 높음","eff_max":"최대"},"pt-BR":{"embed":"Incorporar conteúdo…","linkOfficial":"Site oficial","linkField":"Vincular a","linkSearch":"Pesquisar sites e serviços","linkRun":"Criar cartão","linkNotFound":"Nenhuma página em {site} foi encontrada para estas palavras.","miniOpen":"Abrir a barra de entrada","effAuto":"Automático","eff_minimal":"Mínimo","eff_low":"Baixo","eff_medium":"Médio","eff_high":"Alto","eff_xhigh":"Muito alto","eff_max":"Máximo"},"tr":{"embed":"İçerik göm…","linkOfficial":"Resmî web sitesi","linkField":"Bağlantı hedefi","linkSearch":"Site ve hizmet ara","linkRun":"Kart oluştur","linkNotFound":"Bu sözcükler için {site} üzerinde sayfa bulunamadı.","miniOpen":"Giriş çubuğunu aç","effAuto":"Otomatik","eff_minimal":"Asgari","eff_low":"Düşük","eff_medium":"Orta","eff_high":"Yüksek","eff_xhigh":"Çok yüksek","eff_max":"Azami"},"uk":{"embed":"Вбудувати вміст…","linkOfficial":"Офіційний сайт","linkField":"Посилання на","linkSearch":"Шукати сайти й сервіси","linkRun":"Створити картку","linkNotFound":"На {site} не знайдено сторінки для цих слів.","miniOpen":"Відкрити рядок введення","effAuto":"Автоматично","eff_minimal":"Мінімальний","eff_low":"Низький","eff_medium":"Середній","eff_high":"Високий","eff_xhigh":"Дуже високий","eff_max":"Максимальний"},"vi":{"embed":"Nhúng nội dung…","linkOfficial":"Trang web chính thức","linkField":"Liên kết đến","linkSearch":"Tìm trang web và dịch vụ","linkRun":"Tạo thẻ","linkNotFound":"Không tìm thấy trang nào trên {site} cho các từ này.","miniOpen":"Mở thanh nhập","effAuto":"Tự động","eff_minimal":"Tối thiểu","eff_low":"Thấp","eff_medium":"Trung bình","eff_high":"Cao","eff_xhigh":"Rất cao","eff_max":"Tối đa"},"zh-CN":{"embed":"嵌入内容…","linkOfficial":"官方网站","linkField":"链接到","linkSearch":"搜索网站和服务","linkRun":"生成卡片","linkNotFound":"在 {site} 上没有找到与这些词相符的页面。","miniOpen":"打开输入栏","effAuto":"自动","eff_minimal":"最低","eff_low":"低","eff_medium":"中","eff_high":"高","eff_xhigh":"很高","eff_max":"最高"},"zh-TW":{"embed":"嵌入內容…","linkOfficial":"官方網站","linkField":"連結到","linkSearch":"搜尋網站和服務","linkRun":"產生卡片","linkNotFound":"在 {site} 上找不到與這些詞相符的頁面。","miniOpen":"開啟輸入列","effAuto":"自動","eff_minimal":"最低","eff_low":"低","eff_medium":"中","eff_high":"高","eff_xhigh":"很高","eff_max":"最高"}};
+for(const [lang,t] of Object.entries(aiText3))Object.assign(aiText[lang],t);
 
 // ---- Checks shared by the actions (specification 6.3) ----
 // A tag as Obsidian writes it: letters, digits, _ - and /, no spaces, not only digits.
@@ -4187,7 +4281,7 @@ const aiConfirmDiff=(p,o)=>new Promise(r=>new AIDiffModal(p,o,r).open());
 // ---- The editor menu (specification 4.1, 4.3) ----
 // Link card, video and map are chosen in Embed…; their commands stay for the command palette and hotkeys.
 const AI_EMBED_KINDS=['ai-link-card','ai-video','ai-map'];
-const AI_MENU_DEFAULT=['ai-prompt','ai-run-instruction','|','ai-translate','ai-proofread','ai-summarize','ai-define','ai-explain','|','ai-tags-links','ai-cite','ai-sources','ai-structure','|','ai-diagram','ai-code','ai-embed'];
+const AI_MENU_DEFAULT=['ai-prompt','ai-run-instruction','|','ai-translate','ai-proofread','ai-summarize','ai-define','ai-explain','|','ai-structure','ai-tags-links','ai-cite','ai-sources','|','ai-embed','ai-diagram','ai-code'];
 const aiInMenu=a=>!a.modelOf && !AI_EMBED_KINDS.includes(a.id);
 // The saved order of the menu ('|' is a separator), with actions it does not name yet added in their default place.
 function aiMenuLayout(p){
@@ -4315,9 +4409,12 @@ async function aiStructureFinalize(out,ctx){
   }};
 }
 const AI_ACTIONS_V2=[
-  {id:'ai-explain',key:'explain',labelKey:'explain',icon:'book-open-text',category:'text',stage:2,noCommand:true,applyMode:'append',tools:'none',routable:false,outputSchema:AI_TEXT,searchSetting:'explainSearch',
-    buildPrompt:(input,ctx)=>({system:'Explain the material in detail for someone who does not know it: what it is, its background, how it works, and one or two concrete examples. Use short paragraphs and, where they help, bullet points, in Markdown, without headings. '+AI_FORMULA+' Write in the same language as the material. If you are not sure of something, say so.'+(ctx.web?' Use web search to check the facts.':'')+' Put the explanation in "text". '+AI_RULES,stdin:aiMaterial(input)}),
+  {id:'ai-explain',key:'explain',labelKey:'explain',icon:'book-open-text',category:'text',stage:2,noCommand:true,applyMode:'append',tools:'websearch',routable:false,outputSchema:AI_TEXT,
+    buildPrompt:(input,ctx)=>({system:'Explain the material in detail for someone who does not know it: what it is, its background, how it works, and one or two concrete examples. Use short paragraphs and, where they help, bullet points, in Markdown, without headings. '+AI_FORMULA+' Write in the same language as the material. Use web search and base the explanation on what you find, not on memory alone. If you are not sure of something, say so.'+' Put the explanation in "text". '+AI_RULES,stdin:aiMaterial(input)}),
     finalize:async(out,ctx)=>out.text.trim()?aiOk(aiCallout('info',aiEscTitle(Array.from(ctx.input.trim()).slice(0,60).join(''))+' — '+aiT(ctx.plugin,'aiGenerated'),out.text)):aiFail(aiT(ctx.plugin,'empty'))},
+  {id:'ai-structure',key:'structure',labelKey:'structure',icon:'heading',category:'organize',stage:2,noCommand:true,applyMode:'replace',fixedMode:true,tools:'none',routable:false,wholeNote:true,outputSchema:AI_TEXT,
+    buildPrompt:input=>({system:'Reorganize the material logically with Markdown headings, paragraphs and bullet points. Keep every fact, name, number, link and piece of code; do not add new content, do not summarize, do not translate. Keep the language and the wording as far as possible: move and group sentences rather than rewrite them. Put only the reorganized text in "text". '+AI_RULES,stdin:aiMaterial(input)}),
+    finalize:aiStructureFinalize},
   {id:'ai-tags-links',key:'tags-links',labelKey:'tagsLinks',icon:'tags',category:'organize',stage:2,noCommand:true,applyMode:'replace',fixedMode:true,tools:'none',routable:false,wholeNote:true,
     outputSchema:aiSchema({tags:{type:'array',items:aiSchema({name:{type:'string'},isNew:{type:'boolean'}})},links:{type:'array',items:aiSchema({text:{type:'string'},target:{type:'string'},isNew:{type:'boolean'}})}}),
     buildPrompt:(input,ctx)=>{
@@ -4335,9 +4432,6 @@ const AI_ACTIONS_V2=[
     outputSchema:aiSchema({sources:{type:'array',items:AI_SOURCE}}),
     buildPrompt:input=>({system:'Use web search to find up to 6 sources on the topic of the material that are worth reading next: books, papers and reputable web pages, best first, in "sources". '+AI_SOURCE_RULES+' '+AI_RULES,stdin:aiMaterial(input)}),
     finalize:aiSourcesFinalize},
-  {id:'ai-structure',key:'structure',labelKey:'structure',icon:'heading',category:'organize',stage:2,noCommand:true,applyMode:'replace',fixedMode:true,tools:'none',routable:false,wholeNote:true,outputSchema:AI_TEXT,
-    buildPrompt:input=>({system:'Reorganize the material logically with Markdown headings, paragraphs and bullet points. Keep every fact, name, number, link and piece of code; do not add new content, do not summarize, do not translate. Keep the language and the wording as far as possible: move and group sentences rather than rewrite them. Put only the reorganized text in "text". '+AI_RULES,stdin:aiMaterial(input)}),
-    finalize:aiStructureFinalize},
   {id:'ai-embed',key:'embed',labelKey:'embed',icon:'square-plus',category:'embed',stage:2,noCommand:true,applyMode:'replace',tools:'none',routable:false,embedPicker:true,noSettings:true}
 ];
 
@@ -4901,7 +4995,7 @@ function aiStart(p,a,editor,info,target){
     tg={...tg,tracker:t};
   }
   if(a.askPrompt){new AIPromptModal(p,text=>aiRun(p,a,editor,info,tg,text)).open();return;}
-  if(a.sitePicker){new AISiteModal(p,a.sitePicker,id=>aiRun(p,a,editor,info,tg,id)).open();return;}
+  if(a.sitePicker && !(a.needsCli && !a.needsCli(tg.text))){new AISiteModal(p,a.sitePicker,id=>aiRun(p,a,editor,info,tg,id)).open();return;}
   if(a.langPicker){new AITranslateModal(p,tg.text,opt=>aiRun(p,a,editor,info,tg,opt)).open();return;}
   if(a.options){new AIOptionModal(p,a.options(p),aiT(p,a.optionTitle),o=>aiRun(p,a,editor,info,tg,o.id)).open();return;}
   aiRun(p,a,editor,info,tg);
@@ -5258,7 +5352,8 @@ class AITranslateModal extends Modal{
 // grouped by region with a line between groups; map services are in alphabetical order with their region beside them.
 const AI_PICKERS={
   video:{sites:()=>AI_VIDEO_SITES,by:()=>AI_VIDEO_BY_ID,cur:'videoSite',pin:'videoPinned',rec:'videoRecent',def:'youtube',groups:true,title:'video',field:'videoSite',search:'videoSearch',run:'videoRun'},
-  map:{sites:()=>AI_MAP_SITES,by:()=>AI_MAP_BY_ID,cur:'mapSite',pin:'mapPinned',rec:'mapRecent',def:'google',groups:false,title:'map',field:'mapSite',search:'mapSearch',run:'mapRun'}
+  map:{sites:()=>AI_MAP_SITES,by:()=>AI_MAP_BY_ID,cur:'mapSite',pin:'mapPinned',rec:'mapRecent',def:'google',groups:false,title:'map',field:'mapSite',search:'mapSearch',run:'mapRun'},
+  link:{sites:()=>AI_LINK_SITES,by:()=>AI_LINK_BY_ID,cur:'linkSite',pin:'linkPinned',rec:'linkRecent',def:'official',groups:false,title:'linkCard',field:'linkField',search:'linkSearch',run:'linkRun'}
 };
 const aiSiteOk=(kind,id)=>AI_PICKERS[kind].by().has(id);
 const aiSiteOf=(p,kind)=>{const k=AI_PICKERS[kind],by=k.by();return by.get(p.s.ai[k.cur])||by.get(k.def);};
@@ -5269,7 +5364,7 @@ function aiSiteItems(p,kind,query){
     const hits=[];
     all.forEach((v,i)=>{
       let r=9;
-      for(const f of [v.name,v.local,v.en,v.id,...(v.alias||[]),...v.hosts]){if(!f)continue;const x=aiFold(f).replace(/\s+/g,''),k=x.indexOf(q);if(k===0)r=Math.min(r,0);else if(k>0)r=Math.min(r,1);}
+      for(const f of [aiSiteName(p,v),v.name,v.local,v.en,v.id,...(v.alias||[]),...v.hosts]){if(!f)continue;const x=aiFold(f).replace(/\s+/g,''),k=x.indexOf(q);if(k===0)r=Math.min(r,0);else if(k>0)r=Math.min(r,1);}
       if(r<9)hits.push([r,i,v]);
     });
     return hits.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(h=>item(h[2],'all'));
@@ -5290,10 +5385,10 @@ function aiSiteRender(host,it,el){
   if(it.first)el.addClass('cnc-lang-first');
   if(it.group)el.addClass('cnc-lang-group');
   const name=el.createSpan({cls:'cnc-lang-name'});
-  aiHighlight(name,v.name,q);
+  aiHighlight(name,aiSiteName(p,v),q);
   const sub=el.createSpan({cls:'cnc-lang-sub'});
-  if(v.local){aiHighlight(sub,v.local,q);sub.appendText(' · ');}
-  aiHighlight(sub,v.hosts[0],q);
+  if(v.local){aiHighlight(sub,v.local,q);if(v.hosts[0])sub.appendText(' · ');}
+  if(v.hosts[0])aiHighlight(sub,v.hosts[0],q);
   const m=el.createSpan({cls:'cnc-lang-meta'});
   if(it.section==='recent')m.createSpan({cls:'cnc-lang-tag',text:aiT(p,'langRecent')});
   if(v.cat && v.cat!=='global')m.createSpan({cls:'cnc-lang-cat',text:aiT(p,'vcat_'+v.cat)});
@@ -5339,7 +5434,7 @@ class AISiteSuggest extends AbstractInputSuggest{
 // The Embed video and Embed map windows: the site, a drop-down list that starts at the one last used, and a button.
 class AISiteModal extends Modal{
   constructor(p,kind,onRun){super(p.app);Object.assign(this,{p,kind,onRun,site:aiSiteOf(p,kind).id});}
-  label(){const v=AI_PICKERS[this.kind].by().get(this.site);return v.name+(v.local?' ('+v.local+')':'');}
+  label(){const v=AI_PICKERS[this.kind].by().get(this.site);return aiSiteName(this.p,v)+(v.local?' ('+v.local+')':'');}
   onOpen(){
     const p=this.p,c=this.contentEl,K=AI_PICKERS[this.kind];
     this.modalEl.addClass('cnc-tr-modal');
@@ -5411,6 +5506,10 @@ function aiMigrate(S){
   S.mapPinned=Array.isArray(S.mapPinned)?[...new Set(S.mapPinned.filter(mok))]:[];
   S.mapRecent=Array.isArray(S.mapRecent)?[...new Set(S.mapRecent.filter(mok))]:[];
   if(!mok(S.mapSite))S.mapSite='google';
+  const lok=x=>typeof x==='string' && AI_LINK_BY_ID.has(x);
+  S.linkPinned=Array.isArray(S.linkPinned)?[...new Set(S.linkPinned.filter(lok))]:[];
+  S.linkRecent=Array.isArray(S.linkRecent)?[...new Set(S.linkRecent.filter(lok))]:[];
+  if(!lok(S.linkSite))S.linkSite='official';
   for(const [k,v] of Object.entries(S.trPairs))if(!ok(v))delete S.trPairs[k];
   for(const k of ['autoSource','autoTarget']){if(AI_LANG_OLD[S[k]])S[k]=AI_LANG_OLD[S[k]];if(S[k] && !ok(S[k]))S[k]='';}
   // 1.7.0 and 1.7.1 wrote plain Markdown links by default; from 1.7.2 the default is a card.
@@ -5560,7 +5659,6 @@ function aiSettings(tab,h){
   });
   new Setting(h).setName(T('modifier')).setDesc(T('modifierDesc')).addDropdown(x=>x.addOption('alt',process.platform==='darwin'?'Option':'Alt').addOption('mod',process.platform==='darwin'?'Command':'Ctrl').addOption('shift','Shift').setValue(s.modifier).onChange(v=>{s.modifier=v;save();}));
   new Setting(h).setName(T('defineSearch')).setDesc(T('defineSearchDesc')).addToggle(x=>x.setValue(!!s.defineSearch).onChange(v=>{s.defineSearch=v;save();}));
-  new Setting(h).setName(T('explainSearch')).addToggle(x=>x.setValue(!!s.explainSearch).onChange(v=>{s.explainSearch=v;save();}));
   const num=(key,label,desc,min,max)=>new Setting(h).setName(T(label)).setDesc(desc?T(desc):'').addText(x=>{
     x.inputEl.type='number';x.inputEl.min=String(min);x.inputEl.max=String(max);
     x.setPlaceholder(String(aiDefaults[key])).setValue(String(s[key])).onChange(v=>{const n=Number(v);if(v.trim() && Number.isFinite(n) && n>=min && n<=max){s[key]=n;save();}});
@@ -5588,6 +5686,6 @@ function aiSettings(tab,h){
 }
 
 // Pure helpers of the AI actions, for the tests in test/.
-ClaudeNoteCli.aiInternals={aiStart,aiMenuLayout,aiMenuShown,AI_MENU_DEFAULT,aiTagName,aiWords,aiRetention,aiLineDiff,aiTopHeading,aiShiftHeadings,aiStructureTop,aiLinkify,aiNextFootnote,aiCiteText,aiDoi,aiIsbn,aiFooter,aiWholeNote,aiTagsLinksFinalize,aiCiteFinalize,aiStructureFinalize,AI_ACTIONS_V2,aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiStrictSchema,aiParseJson,aiCodexArgs,aiJudgeCodex,aiModelFor,aiModel,aiProvider,aiProbe,aiErrorText,aiNeeds,AI_CODEX_OFF,AIError,claudeModelNames,modelName,modelValue,answerModel,patchTurn,userName,noteText,i18n:{words,tips,extra,grantText,termText,blockedText,v2Text,voiceLabels},chatProviders:{claude,codex,router},aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiFitReplace,aiLinkCard,aiVideoSiteOf,aiVideoEmbed,aiVideoItems,aiVideoUse,AI_VIDEO_SITES,AISiteModal,AI_MAP_SITES,aiSiteItems,aiSiteUse,aiCoords,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS,aiBlockedFolder,aiLouisHash,AI_LOUIS_SHA256,AI_LOUIS_URL,aiLouisSetHost:h=>{aiLouisHost=h;aiLouis=null;}};
+ClaudeNoteCli.aiInternals={aiStart,AI_LINK_SITES,AI_LINK_BY_ID,aiOnHosts,aiLinkTargetPrompt,aiMenuLayout,aiMenuShown,AI_MENU_DEFAULT,aiTagName,aiWords,aiRetention,aiLineDiff,aiTopHeading,aiShiftHeadings,aiStructureTop,aiLinkify,aiNextFootnote,aiCiteText,aiDoi,aiIsbn,aiFooter,aiWholeNote,aiTagsLinksFinalize,aiCiteFinalize,aiStructureFinalize,AI_ACTIONS_V2,aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiStrictSchema,aiParseJson,aiCodexArgs,aiJudgeCodex,aiModelFor,aiModel,aiProvider,aiProbe,aiErrorText,aiNeeds,AI_CODEX_OFF,AIError,claudeModelNames,modelName,modelValue,answerModel,patchTurn,userName,noteText,i18n:{words,tips,extra,grantText,termText,blockedText,v2Text,voiceLabels},chatProviders:{claude,codex,router},aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiFitReplace,aiLinkCard,aiVideoSiteOf,aiVideoEmbed,aiVideoItems,aiVideoUse,AI_VIDEO_SITES,AISiteModal,AI_MAP_SITES,aiSiteItems,aiSiteUse,aiCoords,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS,aiBlockedFolder,aiLouisHash,AI_LOUIS_SHA256,AI_LOUIS_URL,aiLouisSetHost:h=>{aiLouisHost=h;aiLouis=null;}};
 ClaudeNoteCli.patchTurn=patchTurn;
 module.exports=ClaudeNoteCli;

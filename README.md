@@ -1,4 +1,4 @@
-# Neurodian 2.1.1
+# Neurodian 2.1.2
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
@@ -24,10 +24,18 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
 
+## What’s new in 2.1.2
+
+- **Make link card** asks what to link to: the **Official website** (as before), **Wikipedia** (in Obsidian’s language), **Encyclopædia Britannica**, or the official account on Facebook, YouTube, Instagram, WeChat, TikTok, Douyin, QQ, Weibo, Kuaishou, X (Twitter), Snapchat or Telegram. The choice is remembered.
+- **Embed…** is now **Embed content…**, first in its group. **Structure the note** comes first in its group, above Add tags and links.
+- **Explain in detail** always searches the web.
+- The floating bar has its own buttons for **thinking effort** (bars show the level: more bars, more thinking), **display** (floating, sidebars, bottom, full page) and **Minimize**, which folds the bar into a round button at its corner (the draft is kept; a dot shows there is one).
+- Thinking effort levels are translated into every interface language.
+
 ## What’s new in 2.1
 
 - **New AI actions**: **Explain in detail**, **Add tags and links…**, **Add sources**, **Show related sources** and **Structure the note** (see [AI actions](#ai-actions)). Those that change more than the selected text first show what they will do: a list to tick for tags, links and footnotes, and the text before and after for Structure the note.
-- **Embed…** takes the place of Make link card, Embed video and Embed map in the editor menu: choose the kind after it. Their commands stay in the command palette.
+- **Embed content…** takes the place of Make link card, Embed video and Embed map in the editor menu: choose the kind after it. Their commands stay in the command palette.
 - **Turn into code…** is now **Write code…**, for a piece of code: a regular expression, a query, a shell command, a configuration file or one function.
 - **The editor menu can be arranged**: show, hide and reorder the actions and separators under Settings → AI actions → **Editor menu items**. Hidden actions stay in **AI actions…**.
 - **Braille**: only the braille tables (data) are downloaded, as `braille-tables.json`; the code of liblouis is now in `main.js`, so nothing downloaded is ever run.
@@ -78,11 +86,13 @@ Switching keeps what you are typing, the attached files and an answer that is on
 
 **The floating bar**
 
-- The first row is the input (Send, and Stop while waiting); the second row has Move, Add files, Dictate, the model, the note answers are written to, and **Show conversation**.
+- The first row is the input (Send, and Stop while waiting); the second row has Move, Add files, Dictate, the model, the note answers are written to, **Show conversation**, **Thinking effort** (gauge for automatic, then one to four bars and a lightning bolt for the maximum), **Display** and **Minimize**.
+- **Minimize** (or Esc in an empty input) folds the bar into a round button at its corner; click it to bring the bar back with its draft and attachments. A turning ring shows that an answer is awaited, and an approval or a failure opens the bar by itself.
+- The bar starts at the bottom right: there it sits beside the ends of lines rather than their beginnings, away from the file list, and where chat bars usually are. With **Right-to-left** on in Obsidian’s editor settings it starts at the bottom left instead. You can move it anywhere.
 - The input grows a line at a time up to six lines, then scrolls; the bar grows upwards. After sending it is one line again.
 - While waiting it shows “Thinking… 12s”, the tool being run when Claude Code or Codex reports it, or a warning icon while an approval is waiting. A failure shows **Retry**. You can keep typing the next message meanwhile. With reduced motion turned on in the system, nothing moves.
 - The conversation opens by itself for an approval, a failure or the output of a panel command such as `/help`, and stays open while **Write to note** is off. When an answer is written into the note, the editor scrolls to it and highlights it for a moment (or a notice says where it went, if you were editing elsewhere or the note is not open).
-- Drag the Move handle to place the bar; near an edge it snaps to it, and it keeps its distance from the nearest corner when the window changes size. With the keyboard: Tab to the Move button, arrow keys move it by 16 px (64 px with Shift), Home puts it back. Esc in an empty input minimizes it. The corner handle changes its size.
+- Drag the Move handle to place the bar; near an edge it snaps to it, and it keeps its distance from the nearest corner when the window changes size. With the keyboard: Tab to the Move button, arrow keys move it by 16 px (64 px with Shift), Home puts it back. Esc in an empty input minimizes it to a round button. The corner handle changes its size.
 - With **Readable line length** on, the bar narrows into the margin next to the text when 320 px or more are free there; otherwise it covers the text, and the note gets room at its end so its last lines can scroll above the bar. Once you move or resize the bar by hand, it stays as you left it.
 
 ## Conversation and notes
@@ -114,17 +124,17 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | Proofread | Fixes typos and awkward sentences | Replace |
 | Summarize | 3 to 5 bullet points | Below, as `> [!summary]` |
 | Look up meaning | Definition and examples, marked AI-generated. For a formula (mathematics, chemistry, logic), what each symbol means and how it is read | Below, as `> [!info]` |
-| Explain in detail | Background, how it works and examples, marked AI-generated. Web search can be turned on in the settings | Below, as `> [!info]` |
+| Explain in detail | Background, how it works and examples, based on a web search, marked AI-generated | Below, as `> [!info]` |
 | Add tags and links… | Suggests tags and links, preferring the tags and notes of your vault (gathered by the plugin; notes in folders AI cannot access are left out). At most two new tags and two links to notes that don’t exist yet (changeable). A window lists them with Existing or New; existing ones are ticked. Tags go into the `tags` property, links replace the first place of their words | Links in place, tags in properties |
 | Add sources | Finds sources for the claims of the text with web search; the plugin checks each one (a DOI with Crossref, a book with Open Library or NDL Search, a web page by fetching it) and writes only those found, with the details from the catalogue or page, never from the model. Choose the footnotes in a window | `[^n]` in the text, definitions at the end of the note, marked （AI） |
 | Show related sources | Books, papers and pages on the topic, checked the same way | Below, as `> [!quote]` |
 | Structure the note | Reorganizes the text with headings, paragraphs and lists, keeping every fact. A window shows the text before and after, and warns when less than 80% of its words and numbers are kept. Headings start below the headings around it | Replace (one undo) |
 | Diagram or table… | Mermaid diagram, table or bullet list. Mermaid is checked and replaced by a list if it can’t be drawn | Below |
 | Write code… | A piece of code in the language you choose: a regular expression, a query, a shell command, a configuration file, a function | Replace |
-| Embed… | Choose Make link card, Embed video or Embed map (below) | — |
+| Embed content… | Choose Make link card, Embed video or Embed map (below) | — |
 | Embed video | Choose the video site from a drop-down list (pinned and recent sites first; the site last used is chosen next time): YouTube, international sites (Facebook, Instagram, TikTok, X, Dailymotion, Vimeo, Twitch, Kick, Rumble), mainland China (Douyin, Kuaishou, iQIYI, Tencent Video, bilibili, RED, Youku, Mango TV), Russia (VK Video, Dzen, RUTUBE, OK.ru, Mail.ru Video), Japan (niconico, TwitCasting, SHOWROOM, OPENREC) and South Korea (NAVER Clip, CHZZK, SOOP). Finds a video there with web search, checks that it responds and embeds its player; a site without an embeddable player gets a link card | Replace |
 | Embed map | Choose the map service from a drop-down list, as in Embed video (Google Maps by default; the service last used is chosen next time): Baidu Maps, Google Maps, KakaoMap, Waze, Yahoo! MAP, Yandex Maps, 2GIS. Embeds the map of the place with a link to open it in that service. Waze needs coordinates: when they are not known, only the link is written | Replace |
-| Make link card | Finds the official site for keywords (or takes a URL); for a song or a video, the video on the video site last used in Embed video, embedded as that action does (the official site when it is not there). Checks that it responds and makes a card with the page’s title, description and image (a page without them gets a card titled with the keywords). A line of its own becomes a card, with a blank line kept below it; words inside a sentence become an ordinary link | Replace |
+| Make link card | First choose what to link to: the official website (the default), Wikipedia in Obsidian’s language (English when there is no article), Encyclopædia Britannica, or the official account on Facebook, YouTube, Instagram, WeChat, TikTok, Douyin, QQ, Weibo, Kuaishou, X (Twitter), Snapchat or Telegram (only accounts of companies, organizations and public figures, never of private people; the page found must be on that service). For the official website: finds the official site for keywords (or takes a URL); for a song or a video, the video on the video site last used in Embed video, embedded as that action does (the official site when it is not there). Checks that it responds and makes a card with the page’s title, description and image (a page without them gets a card titled with the keywords). A line of its own becomes a card, with a blank line kept below it; words inside a sentence become an ordinary link | Replace |
 
 - Nothing is written into the note while an action runs. The range is highlighted and followed by a spinner and the time so far (“AI is working… 5s”, or “Waiting for its turn…”); the status bar shows how many actions are running. The × next to it cancels that action, and **Cancel AI actions** cancels all of them.
 - The language picker of Translate… lists pinned languages, the last five you used, then all languages by region; search by name, English name or language code (for example “serbian” or “sr”). Pin a language with its pin button or ⌘P (Ctrl+P), and remove one from the recent languages with its × button or ⌘⌫ (Ctrl+Backspace). The most widely spoken languages are in bold.
@@ -146,7 +156,7 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | What | Where | When |
 | --- | --- | --- |
 | The selected text and the note (without properties) | The chosen provider: `claude`’s provider (Anthropic by default, or the provider you configured), `codex`’s (OpenAI), or OpenRouter and the model’s provider | When an AI action runs |
-| Search keywords | The same (web search runs at the provider) | Link cards, videos, Look up meaning (unless turned off), Explain in detail (if turned on), sources |
+| Search keywords | The same (web search runs at the provider) | Link cards, videos, Look up meaning (unless turned off), Explain in detail, sources |
 | Names, aliases and tags of your notes (candidates) | The chosen provider | Add tags and links |
 | DOI, ISBN, title and authors | Crossref, Open Library, NDL Search (国立国会図書館サーチ) | Add sources, Show related sources (checking a source) |
 | The URL of a suggested source | That URL’s server | Add sources, Show related sources |

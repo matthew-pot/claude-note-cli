@@ -236,7 +236,11 @@ test('Editor menu: default order, Embed… instead of link card, video and map; 
   const p = { s: { ai: {} } };
   const shown = ai.aiMenuShown(p);
   assert.ok(!shown.includes('ai-link-card') && !shown.includes('ai-video') && !shown.includes('ai-map'));
-  assert.ok(shown.indexOf('ai-define') < shown.indexOf('ai-explain') && shown.indexOf('ai-code') < shown.indexOf('ai-embed'));
+  assert.ok(shown.indexOf('ai-define') < shown.indexOf('ai-explain'));
+  // Embed content… heads the last group; Structure the note heads its group, above Add tags and links.
+  assert.ok(shown.indexOf('ai-embed') < shown.indexOf('ai-diagram') && shown.indexOf('ai-diagram') < shown.indexOf('ai-code'));
+  assert.equal(shown[shown.indexOf('ai-tags-links') - 1], 'ai-structure');
+  assert.equal(shown[shown.indexOf('ai-structure') - 1], '|');
   assert.notEqual(shown[0], '|');
   // Hiding every action of a group leaves no double separator.
   p.s.ai.menuHidden = ['ai-tags-links', 'ai-cite', 'ai-sources', 'ai-structure'];
@@ -253,6 +257,26 @@ test('Command IDs are fixed', () => {
   assert.deepEqual(ai.aiVisible().filter(a => !a.noCommand).map(a => a.id), ['ai-prompt', 'ai-run-instruction', 'ai-run-instruction-replace', 'ai-translate', 'ai-proofread', 'ai-summarize', 'ai-define', 'ai-diagram', 'ai-code', 'ai-video', 'ai-map', 'ai-link-card']);
   // The IDs of the new actions are not decided yet: they get no command.
   assert.deepEqual(ai.AI_ACTIONS_V2.map(a => !!a.noCommand), ai.AI_ACTIONS_V2.map(() => true));
+});
+
+test('Link cards: targets, hosts and searches', () => {
+  assert.deepEqual(ai.AI_LINK_SITES.map(v => v.id), ['official', 'wikipedia', 'britannica', 'facebook', 'youtube', 'instagram', 'wechat', 'tiktok', 'douyin', 'qq', 'weibo', 'kuaishou', 'x', 'snapchat', 'telegram']);
+  assert.ok(ai.aiOnHosts('https://ja.wikipedia.org/wiki/京都', ['wikipedia.org']));
+  assert.ok(ai.aiOnHosts('https://twitter.com/nasa', ['x.com', 'twitter.com']));
+  assert.ok(!ai.aiOnHosts('https://notwikipedia.org/x', ['wikipedia.org']));
+  assert.ok(!ai.aiOnHosts('https://wikipedia.org.evil.com/x', ['wikipedia.org']));
+  assert.match(ai.aiLinkTargetPrompt({ lang: 'ja' }, ai.AI_LINK_BY_ID.get('wikipedia')), /ja\.wikipedia\.org/);
+  assert.match(ai.aiLinkTargetPrompt({ lang: 'pt-BR' }, ai.AI_LINK_BY_ID.get('wikipedia')), /on pt\.wikipedia\.org/);
+  assert.match(ai.aiLinkTargetPrompt({ lang: 'en' }, ai.AI_LINK_BY_ID.get('x')), /never the account of a private individual/);
+  const lc = ai.aiVisible().find(a => a.id === 'ai-link-card');
+  assert.match(lc.buildPrompt('NASA', { plugin: { lang: 'en', s: { ai: { videoSite: 'youtube' } } } }, 'instagram').system, /official account on Instagram/);
+  assert.match(lc.buildPrompt('NASA', { plugin: { lang: 'en', s: { ai: { videoSite: 'youtube' } } } }, 'official').system, /official website/);
+});
+
+test('Explain in detail always searches the web', () => {
+  const a = ai.AI_ACTIONS_V2.find(x => x.id === 'ai-explain');
+  assert.equal(a.tools, 'websearch');
+  assert.match(a.buildPrompt('x', {}).system, /Use web search/);
 });
 
 test('Tags: Obsidian tag format', () => {

@@ -441,3 +441,14 @@ body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { con
 /* The input of the floating bar: its height follows the text (set by main.js as --nd-input-h), up to six lines. */
 .cnc-dock textarea{height:var(--nd-input-h,auto);overflow-y:hidden}
 .cnc-dock textarea.nd-input-scroll{overflow-y:auto}
+/* 2.1.2: thinking effort shown as bars (the level is also in the tooltip and the accessible name), display, minimize. */
+.nd-row .nd-effort[data-level="high"], .nd-row .nd-effort[data-level="xhigh"], .nd-row .nd-effort[data-level="max"] { color: var(--nd-accent); }
+.nd-row .nd-effort[data-level="minimal"], .nd-row .nd-effort[data-level="low"] { color: var(--text-muted); }
+/* Minimized: a round button at the bar's corner. A ring turns while an answer is awaited; a dot marks a kept draft. */
+.cnc-dock.is-float.nd-mini { width: auto; height: auto; padding: 0; border-radius: 50%; min-width: 0; min-height: 0; }
+.cnc-dock.nd-mini .nd-mini-open { width: 44px; height: 44px; border-radius: 50%; color: var(--nd-accent); position: relative; }
+.cnc-dock.nd-mini .nd-mini-open svg { width: 20px; height: 20px; }
+.cnc-dock.nd-mini .nd-mini-open:focus-visible { box-shadow: 0 0 0 2px var(--nd-accent); }
+.cnc-dock.nd-mini .nd-mini-open.has-draft::after { content: ""; position: absolute; top: 8px; inset-inline-end: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--nd-accent); }
+.cnc-dock.nd-mini.is-busy .nd-mini-open::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--nd-accent); }
+@media (prefers-reduced-motion: no-preference) { .cnc-dock.nd-mini.is-busy .nd-mini-open::before { animation: cnc-spin 1s linear infinite; } }
