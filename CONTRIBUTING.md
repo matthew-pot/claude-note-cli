@@ -32,7 +32,7 @@ The interface is translated into 14 languages (English is used for all others). 
 
 ## Releases
 
-Releases are made by the maintainer. Publishing a GitHub release attaches `main.js`, `manifest.json`, `styles.css` and `braille.js` from the tagged commit. `braille.js` must be attached to every release: the plugin downloads it from the release of its own version and checks it against the SHA-256 in `main.js` and creates artifact attestations for them automatically.
+Releases are made by the maintainer. Publishing a GitHub release attaches `main.js`, `manifest.json`, `styles.css` and `braille-tables.json` from the tagged commit. `braille-tables.json` (braille tables, data only) must be attached to every release: the plugin downloads it from the release of its own version and checks it against the SHA-256 in `main.js`. The workflow also creates artifact attestations for them automatically.
 
 ## License
 

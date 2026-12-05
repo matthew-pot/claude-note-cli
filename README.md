@@ -1,8 +1,8 @@
-# Neurodian 2.0.0
+# Neurodian 2.1.0
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
-AI actions on the text of your notes, with Claude Code, Codex or OpenRouter: translate, proofread, summarize, look up a meaning, turn text into a diagram, a table or code, embed a link card, a video or a map, or run an instruction you wrote in the note. Results are checked before they are written, the AI never gets access to your vault, and your instructions stay in the note. A chat is at hand too, in a floating input bar, and can write the conversation into your notes.
+AI actions on the text of your notes, with Claude Code, Codex or OpenRouter: translate, proofread, summarize, look up a meaning or explain it in detail, add tags, links and sources, structure a note, turn text into a diagram, a table or code, embed a link card, a video or a map, or run an instruction you wrote in the note. Results are checked before they are written, the AI never gets access to your vault, and your instructions stay in the note. A chat is at hand too, in a floating input bar, and can write the conversation into your notes.
 
 **Run with instruction…** — select text, type what to do, and the result appears below it:
 
@@ -24,24 +24,33 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
 
+## What’s new in 2.1
+
+- **New AI actions**: **Explain in detail**, **Add tags and links…**, **Add sources**, **Show related sources** and **Structure the note** (see [AI actions](#ai-actions)). Those that change more than the selected text first show what they will do: a list to tick for tags, links and footnotes, and the text before and after for Structure the note.
+- **Embed…** takes the place of Make link card, Embed video and Embed map in the editor menu: choose the kind after it. Their commands stay in the command palette.
+- **Turn into code…** is now **Write code…**, for a piece of code: a regular expression, a query, a shell command, a configuration file or one function.
+- **The editor menu can be arranged**: show, hide and reorder the actions and separators under Settings → AI actions → **Editor menu items**. Hidden actions stay in **AI actions…**.
+- **Braille**: only the braille tables (data) are downloaded, as `braille-tables.json`; the code of liblouis is now in `main.js`, so nothing downloaded is ever run.
+- The new actions have no command of their own yet (their IDs will be fixed in a later version); use the editor menu or **AI actions…**.
+
 ## What’s new in 2.0
 
 - **AI actions come first.** Select text, choose **AI actions ▸** in the editor menu, and the checked result is written into the note. The AI never gets your vault: actions run without tools in an empty folder outside it, and what they return is checked (URLs respond, videos exist, diagrams draw) before anything is written.
 - **The chat is a floating input bar** at the bottom right of the editor. Its conversation opens above it when you want it, and the chat can also be shown in the right or left sidebar, under the editor, or as a full page (see [Where the chat is shown](#where-the-chat-is-shown)).
 - **Light mode**: the panel follows the colours of your Obsidian theme, with one accent colour (or Obsidian’s own, in the settings).
 - **Folders AI cannot access** now apply to AI actions too.
-- **Braille tables are downloaded when first used**, so `main.js` is about a third of its former size.
+- **Braille tables are downloaded when first used**, so `main.js` is smaller.
 
 **Coming from 1.x?** Your settings are kept. The first start of 2.0 shows a notice with **Use the previous layout (full width at the bottom)**; the same choice is in Settings → Neurodian → **Display** at any time.
 
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Neurodian-2.0.0.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/2.0.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Neurodian-2.1.0.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/2.1.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Neurodian under **Community plugins**.
 4. Open a Markdown note, click the **Neurodian** tab in the status bar, and choose a provider.
 
-The release also carries `main.js`, `manifest.json`, `styles.css` and `braille.js` on their own. The first three are enough for everything except the macOS on-device speech recognition, which needs `NoteSpeech.app` in the plugin folder. `braille.js` holds the braille tables; the plugin downloads it from the release of its version the first time you choose braille, checks it against the SHA-256 written in `main.js` (a file that does not match is never used) and keeps it in the plugin folder. **Delete braille tables** in Settings → AI actions removes it.
+The release also carries `main.js`, `manifest.json`, `styles.css` and `braille-tables.json` on their own. The first three are enough for everything except the macOS on-device speech recognition, which needs `NoteSpeech.app` in the plugin folder. `braille-tables.json` holds the braille tables, as data only; the plugin downloads it from the release of its version the first time you choose braille, checks it against the SHA-256 written in `main.js` (a file that does not match is never used) and keeps it in the plugin folder. **Delete braille tables** in Settings → AI actions removes it.
 
 ## Providers
 
@@ -88,7 +97,7 @@ The conversation in the panel is kept per note and per provider, and is cleared 
 
 ## AI actions
 
-Run AI on the selected text (or the line with the cursor) from **AI actions ▸** in the editor menu (right-click) or from the command palette, and write the result into the note. Choose where AI actions run under **Provider** in Settings → AI actions, separately from the panel:
+Run AI on the selected text (or the line with the cursor; the whole note for Add tags and links and Structure the note) from **AI actions ▸** in the editor menu (right-click) or from the command palette, and write the result into the note. Choose where AI actions run under **Provider** in Settings → AI actions, separately from the panel:
 
 - **Claude Code** (default) runs your local `claude` non-interactively, so your Claude subscription sign-in is used and no API key is needed.
 - **Codex** runs your local `codex exec` non-interactively with the Codex sign-in chosen in the settings (ChatGPT sign-in or API key).
@@ -104,9 +113,15 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | Translate… | Into one of 168 languages (including classical ones such as Literary Chinese, Classical Japanese and Ancient Greek) and regional varieties (for example British English, Traditional Chinese for Hong Kong, Swiss Standard German, Serbian in Cyrillic or Latin script), or a language you type. As in DeepL, the window has two drop-down lists, the source language (“Detect language” by default) ⇄ the target language, each with search and pinned and recent languages. The target last used for each source language is remembered (English → Japanese, Chinese → French, …) and chosen first next time; a language not translated yet starts with the target in the settings. Can also write the translation in braille, Morse code or a spelling alphabet (see below) | Below, as `> [!quote]` |
 | Proofread | Fixes typos and awkward sentences | Replace |
 | Summarize | 3 to 5 bullet points | Below, as `> [!summary]` |
-| Look up meaning | Definition and examples, marked AI-generated | Below, as `> [!info]` |
+| Look up meaning | Definition and examples, marked AI-generated. For a formula (mathematics, chemistry, logic), what each symbol means and how it is read | Below, as `> [!info]` |
+| Explain in detail | Background, how it works and examples, marked AI-generated. Web search can be turned on in the settings | Below, as `> [!info]` |
+| Add tags and links… | Suggests tags and links, preferring the tags and notes of your vault (gathered by the plugin; notes in folders AI cannot access are left out). At most two new tags and two links to notes that don’t exist yet (changeable). A window lists them with Existing or New; existing ones are ticked. Tags go into the `tags` property, links replace the first place of their words | Links in place, tags in properties |
+| Add sources | Finds sources for the claims of the text with web search; the plugin checks each one (a DOI with Crossref, a book with Open Library or NDL Search, a web page by fetching it) and writes only those found, with the details from the catalogue or page, never from the model. Choose the footnotes in a window | `[^n]` in the text, definitions at the end of the note, marked （AI） |
+| Show related sources | Books, papers and pages on the topic, checked the same way | Below, as `> [!quote]` |
+| Structure the note | Reorganizes the text with headings, paragraphs and lists, keeping every fact. A window shows the text before and after, and warns when less than 80% of its words and numbers are kept. Headings start below the headings around it | Replace (one undo) |
 | Diagram or table… | Mermaid diagram, table or bullet list. Mermaid is checked and replaced by a list if it can’t be drawn | Below |
-| Turn into code… | Code in the language you choose | Replace |
+| Write code… | A piece of code in the language you choose: a regular expression, a query, a shell command, a configuration file, a function | Replace |
+| Embed… | Choose Make link card, Embed video or Embed map (below) | — |
 | Embed video | Choose the video site from a drop-down list (pinned and recent sites first; the site last used is chosen next time): YouTube, international sites (Facebook, Instagram, TikTok, X, Dailymotion, Vimeo, Twitch, Kick, Rumble), mainland China (Douyin, Kuaishou, iQIYI, Tencent Video, bilibili, RED, Youku, Mango TV), Russia (VK Video, Dzen, RUTUBE, OK.ru, Mail.ru Video), Japan (niconico, TwitCasting, SHOWROOM, OPENREC) and South Korea (NAVER Clip, CHZZK, SOOP). Finds a video there with web search, checks that it responds and embeds its player; a site without an embeddable player gets a link card | Replace |
 | Embed map | Choose the map service from a drop-down list, as in Embed video (Google Maps by default; the service last used is chosen next time): Baidu Maps, Google Maps, KakaoMap, Waze, Yahoo! MAP, Yandex Maps, 2GIS. Embeds the map of the place with a link to open it in that service. Waze needs coordinates: when they are not known, only the link is written | Replace |
 | Make link card | Finds the official site for keywords (or takes a URL); for a song or a video, the video on the video site last used in Embed video, embedded as that action does (the official site when it is not there). Checks that it responds and makes a card with the page’s title, description and image (a page without them gets a card titled with the keywords). A line of its own becomes a card, with a blank line kept below it; words inside a sentence become an ordinary link | Replace |
@@ -119,7 +134,8 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
   - Spelling alphabet, one word per line: the ICAO alphabet (Alfa, Bravo, Charlie…, figures as ICAO pronounces them) for the Latin alphabet, and the Japanese 和文通話表 (朝日のア, いろはのイ…).
 - A link card is a callout (`> [!link-card]`) that Neurodian lays out as a card, so the note stays readable without the plugin. Markdown links and the Link Embed and Auto Card Link formats can be chosen in Settings → AI actions.
 - The result is written as one change, so one undo restores the note. If you edit the text while waiting, the result is added below instead of replacing it; if the text or the note is gone, nothing is written and a notice lets you copy the result.
-- AI actions don’t run inside properties (front matter), and properties are never sent.
+- AI actions don’t run inside properties (front matter), and properties are never sent. Add tags and links writes to the `tags` property, which the editor’s undo does not restore: that is why it asks first.
+- A checked source exists, but whether it really supports the claim can’t be checked (especially for books). Footnotes added by Add sources end with （AI） so they can be told apart.
 - `claude` and `codex` start in an empty temporary folder outside the vault, without tools (web search only for link cards, videos and Look up meaning, which searches by default and can be turned off in the settings), without MCP servers or skills. They can’t read or write files or run commands. `codex` runs with a read-only sandbox, without your `config.toml` (your sign-in still applies) and without saving a session. OpenRouter gets no tools; web search uses OpenRouter’s web plugin, which is billed by OpenRouter.
 - The model is told not to follow instructions found inside notes, but a model can still return wrong text or URLs. URLs and videos are checked before they are written, but a page that exists and is the wrong one can’t be told apart.
 - Each action uses your usage of the chosen provider (Run selected instruction calls it up to twice). Concurrency, time limit, how each action writes and the model per action are in Settings → AI actions. No hotkeys are assigned by default.
@@ -130,11 +146,14 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | What | Where | When |
 | --- | --- | --- |
 | The selected text and the note (without properties) | The chosen provider: `claude`’s provider (Anthropic by default, or the provider you configured), `codex`’s (OpenAI), or OpenRouter and the model’s provider | When an AI action runs |
-| Search keywords | The same (web search runs at the provider) | Link cards, videos, Look up meaning (unless turned off) |
+| Search keywords | The same (web search runs at the provider) | Link cards, videos, Look up meaning (unless turned off), Explain in detail (if turned on), sources |
+| Names, aliases and tags of your notes (candidates) | The chosen provider | Add tags and links |
+| DOI, ISBN, title and authors | Crossref, Open Library, NDL Search (国立国会図書館サーチ) | Add sources, Show related sources (checking a source) |
+| The URL of a suggested source | That URL’s server | Add sources, Show related sources |
 | The linked URL | That URL’s server | When a link card is made (checking it responds, reading its title) |
 | The video URL | YouTube (oEmbed) | When a video is embedded |
 | The place name | Google Maps | Each time the map is shown |
-| Nothing (a download only) | GitHub (the release of this version) | The first time braille is chosen in Translate… (`braille.js`, the braille tables) |
+| Nothing (a download only) | GitHub (the release of this version) | The first time braille is chosen in Translate… (`braille-tables.json`, the braille tables) |
 
 ## Attaching files
 
@@ -193,4 +212,4 @@ If the microphone doesn't work on a Mac, check Obsidian's permission in System S
 
 ## License
 
-[MIT](LICENSE), except liblouis, which `braille.js` (downloaded on first use of braille) contains and which is under the [GNU LGPL 2.1 or later](licenses/LGPL-2.1.txt): see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). See [NOTICE](NOTICE) for trademarks and third-party services.
+[MIT](LICENSE), except liblouis, whose code is in `main.js` and whose tables are in `braille-tables.json` (downloaded on first use of braille), and which is under the [GNU LGPL 2.1 or later](licenses/LGPL-2.1.txt): see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). See [NOTICE](NOTICE) for trademarks and third-party services.

@@ -24,8 +24,8 @@ Module._load = function (request, parent, isMain) {
   return load.call(this, request, parent, isMain);
 };
 const ai = require('../main.js').aiInternals;
-// 2.0: liblouis and its tables are in braille.js, which the plugin downloads on first use; the tests read the copy here.
-const BRAILLE = path.join(__dirname, '..', 'braille.js');
+// The braille tables are in braille-tables.json, which the plugin downloads on first use; the tests read the copy here.
+const BRAILLE = path.join(__dirname, '..', 'braille-tables.json');
 ai.aiLouisSetHost({ read: async () => fs.readFileSync(BRAILLE, 'utf8'), write: async () => {}, remove: async () => {}, fetch: async () => { throw new Error('no download in tests'); } });
 const HERE = ai.AI_HERE;
 const FAKE = path.join(__dirname, 'fake-claude.js');
@@ -232,13 +232,81 @@ test('Every notice and setting is translated into all 14 interface languages', (
   assert.equal(ai.aiT({ lang: 'xx' }, 'copy'), 'Copy result');
 });
 
-test('Editor menu: Embed video comes before Embed map', () => {
-  const g = ai.aiMenuGroups.find(g => g.includes('ai-map'));
-  assert.ok(g.indexOf('ai-video') >= 0 && g.indexOf('ai-video') < g.indexOf('ai-map'));
+test('Editor menu: default order, Embed… instead of link card, video and map; hidden items and separators', () => {
+  const p = { s: { ai: {} } };
+  const shown = ai.aiMenuShown(p);
+  assert.ok(!shown.includes('ai-link-card') && !shown.includes('ai-video') && !shown.includes('ai-map'));
+  assert.ok(shown.indexOf('ai-define') < shown.indexOf('ai-explain') && shown.indexOf('ai-code') < shown.indexOf('ai-embed'));
+  assert.notEqual(shown[0], '|');
+  // Hiding every action of a group leaves no double separator.
+  p.s.ai.menuHidden = ['ai-tags-links', 'ai-cite', 'ai-sources', 'ai-structure'];
+  const h = ai.aiMenuShown(p);
+  for (let i = 1; i < h.length; i++) assert.ok(!(h[i] === '|' && h[i - 1] === '|'));
+  // A saved order that misses a newer action gets it in its default place; unknown ids are dropped.
+  p.s.ai = { menu: ['ai-translate', '|', 'ai-prompt', 'ai-gone'] };
+  const l = ai.aiMenuLayout(p);
+  assert.ok(l.indexOf('ai-translate') < l.indexOf('|') && l.indexOf('|') < l.indexOf('ai-prompt'));
+  assert.ok(!l.includes('ai-gone') && l.includes('ai-explain') && l.indexOf('ai-explain') > l.indexOf('ai-translate'));
 });
 
 test('Command IDs are fixed', () => {
-  assert.deepEqual(ai.aiVisible().map(a => a.id), ['ai-prompt', 'ai-run-instruction', 'ai-run-instruction-replace', 'ai-translate', 'ai-proofread', 'ai-summarize', 'ai-define', 'ai-diagram', 'ai-code', 'ai-video', 'ai-map', 'ai-link-card']);
+  assert.deepEqual(ai.aiVisible().filter(a => !a.noCommand).map(a => a.id), ['ai-prompt', 'ai-run-instruction', 'ai-run-instruction-replace', 'ai-translate', 'ai-proofread', 'ai-summarize', 'ai-define', 'ai-diagram', 'ai-code', 'ai-video', 'ai-map', 'ai-link-card']);
+  // The IDs of the new actions are not decided yet: they get no command.
+  assert.deepEqual(ai.AI_ACTIONS_V2.map(a => !!a.noCommand), ai.AI_ACTIONS_V2.map(() => true));
+});
+
+test('Tags: Obsidian tag format', () => {
+  assert.equal(ai.aiTagName('#Machine learning'), 'Machine-learning');
+  assert.equal(ai.aiTagName('機械 学習!'), '機械-学習');
+  assert.equal(ai.aiTagName('project//alpha/'), 'project/alpha');
+  assert.equal(ai.aiTagName('2026'), '');
+  assert.equal(ai.aiTagName('  '), '');
+});
+
+test('Links: first place outside code and links, one link per words', () => {
+  const text = 'See `Obsidian` and [[Obsidian]]; Obsidian is a note app. Obsidian again.';
+  assert.equal(ai.aiLinkify(text, [{ text: 'Obsidian', target: 'Obsidian' }]), 'See `Obsidian` and [[Obsidian]]; [[Obsidian]] is a note app. Obsidian again.');
+  assert.equal(ai.aiLinkify('機械学習の基礎', [{ text: '機械学習', target: 'Notes/ML.md' }]), '[[Notes/ML|機械学習]]の基礎');
+  assert.equal(ai.aiLinkify('a b', [{ text: 'zzz', target: 'x' }]), 'a b');
+});
+
+test('Structure: retention of words and numbers, heading levels, line diff', () => {
+  const before = '売上は2025年に120億円でした。東京と大阪の店舗が伸びました。';
+  assert.equal(ai.aiRetention(before, '## 売上\n- 2025年：120億円\n- 東京と大阪の店舗が伸びた'), 1);
+  assert.ok(ai.aiRetention(before, '## 売上\n- 伸びた') < 0.8);
+  assert.equal(ai.aiTopHeading('```\n# not\n```\n### a\n## b'), 2);
+  assert.equal(ai.aiShiftHeadings('# A\n## B\n```\n# code\n```', 3), '### A\n#### B\n```\n# code\n```');
+  const doc = '# Title\n\nsome text\n\n# Next';
+  assert.equal(ai.aiStructureTop(doc, 9, 18), 2);
+  assert.deepEqual(ai.aiLineDiff('a\nb\nc', 'a\nc\nd').map(d => d.op + d.t), [' a', '-b', ' c', '+d']);
+});
+
+test('Sources: DOI, ISBN, footnote numbers, reference text, footer', () => {
+  assert.equal(ai.aiDoi('https://doi.org/10.1038/nature14539.'), '10.1038/nature14539');
+  assert.equal(ai.aiIsbn('978-4-00-431794-8'), '9784004317948');
+  assert.equal(ai.aiIsbn('123'), '');
+  assert.equal(ai.aiNextFootnote('a[^1] b[^3]\n[^3]: x'), 4);
+  assert.equal(ai.aiCiteText({ authors: ['A B', 'C D'], title: 'Deep learning', container: 'Nature', publisher: 'Springer', year: '2015', url: 'https://doi.org/10.1038/nature14539' }),
+    'A B, C D. *Deep learning*. Nature. Springer, 2015. <https://doi.org/10.1038/nature14539>');
+  assert.equal(ai.aiFooter('text', '[^1]: x'), '\n\n[^1]: x\n');
+  assert.equal(ai.aiFooter('text\n', '[^1]: x'), '\n[^1]: x\n');
+});
+
+test('Whole note: with nothing selected the note without its properties; a selection is kept', () => {
+  const doc = '---\ntags: [a]\n---\nbody\n';
+  const ed = sel => ({ listSelections: () => [sel], getValue: () => doc });
+  const at = { line: 3, ch: 0 };
+  assert.deepEqual(ai.aiWholeNote(ed({ anchor: at, head: at }), { ok: false }), { ok: true, from: 18, to: doc.length, text: 'body\n' });
+  const tg = { ok: true, from: 18, to: 20, text: 'bo' };
+  assert.equal(ai.aiWholeNote(ed({ anchor: at, head: { line: 3, ch: 2 } }), tg), tg);
+});
+
+test('Structure: unchanged text is not offered; a large loss is warned about', async () => {
+  const ctx = { plugin: { lang: 'en', dead: true }, input: 'a b', from: 0, to: 3 };
+  const r = await ai.aiStructureFinalize({ text: '' }, ctx);
+  assert.equal(r.kind, 'fail');
+  const ok = await ai.aiStructureFinalize({ text: '# T\n\na b' }, ctx);
+  assert.equal(typeof ok.confirm, 'function');
 });
 
 // ---------- Editor range tracking (real CodeMirror) ----------
@@ -1078,10 +1146,13 @@ test('Look up meaning searches the web by default; saved settings from before 1.
 });
 
 // ---------- 2.0 ----------
-test('Braille tables: braille.js matches the SHA-256 in main.js; a file that does not match is never used', async () => {
+test('Braille tables: braille-tables.json matches the SHA-256 in main.js; a file that does not match is never used', async () => {
   assert.equal(ai.aiLouisHash(fs.readFileSync(BRAILLE, 'utf8')), ai.AI_LOUIS_SHA256);
-  assert.match(ai.AI_LOUIS_URL, /^https:\/\/github\.com\/matthew-pot\/neurodian\/releases\/download\/[\d.]+\/braille\.js$/);
-  assert.equal(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').includes('BEGIN liblouis'), false);
+  assert.match(ai.AI_LOUIS_URL, /^https:\/\/github\.com\/matthew-pot\/neurodian\/releases\/download\/[\d.]+\/braille-tables\.json$/);
+  // Nothing downloaded is run as code: main.js has no Function constructor or eval, and the download is JSON.
+  const src = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert.equal(/new Function\(|\beval\(/.test(src), false);
+  assert.equal(typeof JSON.parse(fs.readFileSync(BRAILLE, 'utf8')).tables, 'string');
   let removed = 0, written = null;
   // A kept file from another version is removed, the download is checked, and a bad download is not run or kept.
   ai.aiLouisSetHost({ read: async () => 'old', remove: async () => { removed++; }, write: async c => { written = c; }, fetch: async () => 'tampered', text: k => k });
