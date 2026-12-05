@@ -1,9 +1,9 @@
 {
   "id": "note-cli",
   "name": "Neurodian",
-  "version": "2.1.7",
+  "version": "2.2.0",
   "minAppVersion": "1.11.4",
-  "description": "AI actions on selected text with Claude Code, Codex or OpenRouter: translate, proofread, summarize, add tags, links and sources, embed, or run your own instructions. Results are checked before they are written. A floating chat writes into your notes.",
+  "description": "AI actions on selected text with Claude Code, Codex or OpenRouter: translate, proofread, summarize, add tags, links and sources, embed, enter formulas, or run your own instructions. Results are checked before they are written. A floating chat writes into your notes.",
   "author": "Matthew",
   "isDesktopOnly": true
 }

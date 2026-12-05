@@ -1,7 +1,7 @@
 name: Release
 
 # Attaches main.js, manifest.json and styles.css from the tagged commit to the release for that tag
-# (only these three: Obsidian downloads no other release file; the braille tables are read from the tag in the repository),
+# (only these three: Obsidian downloads no other release file; the braille tables and the formula collection are inside main.js),
 # and creates artifact attestations for them.
 # The tag name must equal the version in manifest.json (for example 0.5.1). Works both when a release
 # is published from the GitHub web UI (uploads the files to that release) and when an annotated tag

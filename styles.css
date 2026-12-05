@@ -460,6 +460,88 @@ body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { con
 .cnc-dock.nd-mini .nd-mini-open { cursor: pointer; touch-action: none; }
 .cnc-dock.nd-mini.is-dragging .nd-mini-open { cursor: grabbing; }
 /* Diagram or table…: "Use a tool" with a field for the tool's name, under the list. */
-.nd-free-row { display: flex; align-items: center; gap: var(--size-4-2); padding: var(--size-4-2) var(--size-4-3); border-top: 1px solid var(--background-modifier-border); }
-.nd-free-row label { flex: none; color: var(--text-muted); font-size: var(--font-ui-small); }
-.nd-free-row .nd-free-input { flex: 1; min-width: 0; }
+
+/* 2.2: Enter a formula… — a floating panel over the note, like the floating bar (3.3); the lower half of the screen on
+   mobile. The mosaic is a grid of equal cells; the cursor, a selection and the cells pushed aside are marked by the
+   accent and an outline, never by colour alone. */
+.nd-math {
+  position: fixed; z-index: 30; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto;
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px;
+  background: var(--background-primary); color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+  font-size: var(--font-ui-small);
+}
+.nd-math.is-mobile { left: 0; right: 0; bottom: 0; width: 100%; max-height: 55vh; border-radius: 12px 12px 0 0; }
+.nd-math:focus-within { box-shadow: 0 10px 30px rgba(0, 0, 0, .18), 0 0 0 1px color-mix(in srgb, var(--nd-accent) 60%, transparent); }
+.nd-math-head { display: flex; align-items: center; gap: 6px; }
+.nd-math-grip { cursor: grab; touch-action: none; }
+.nd-math-title { font-weight: var(--font-semibold); flex: 1 1 auto; }
+.nd-math-domain { height: 26px; font-size: var(--font-ui-smaller); }
+.nd-math-detected { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.nd-math-preview { min-height: 2.6em; padding: 6px 8px; overflow-x: auto; text-align: center; background: var(--background-secondary); border-radius: 8px; }
+.nd-math-result { white-space: pre-wrap; color: var(--text-muted); min-height: 1.2em; }
+.nd-math-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--background-modifier-border); }
+.nd-math-tabs button { background: none; box-shadow: none; border-radius: 6px 6px 0 0; padding: 4px 10px; color: var(--text-muted); }
+.nd-math-tabs button.is-active { color: var(--text-normal); box-shadow: inset 0 -2px 0 var(--nd-accent); }
+.nd-math-mosaic-wrap { position: relative; }
+.nd-math-mode { color: var(--text-faint); font-size: var(--font-ui-smaller); margin-bottom: 4px; }
+.nd-math-grid { display: flex; flex-direction: column; overflow: auto; max-height: 40vh; user-select: none; touch-action: pan-x pan-y; font-family: var(--font-text); }
+.nd-math-grid.is-dragging { touch-action: none; }
+.nd-math-row { display: grid; grid-template-columns: repeat(var(--nd-cols, 14), 1.9em); }
+.nd-math-cell {
+  height: 1.9em; display: flex; align-items: center; justify-content: center; font-size: 1.05em;
+  border-right: 1px dashed var(--background-modifier-border); border-bottom: 1px dashed var(--background-modifier-border);
+  cursor: text; overflow: hidden; white-space: nowrap;
+}
+.nd-math-cell.is-wide { font-size: .8em; }
+.nd-math-cell.is-line { color: transparent; background: linear-gradient(var(--text-normal), var(--text-normal)) center / 100% 2px no-repeat; }
+.nd-math-cell.is-cursor { outline: 2px solid var(--nd-accent); outline-offset: -2px; }
+.nd-math-cell.is-selected { background-color: color-mix(in srgb, var(--nd-accent) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nd-accent) 55%, transparent); }
+.nd-math-cell.is-moved { box-shadow: inset 0 0 0 2px var(--text-accent); }
+.nd-math-cell.is-blocked { box-shadow: inset 0 0 0 2px var(--text-error); }
+.nd-math-keys { position: absolute; opacity: 0; width: 1px; height: 1px; padding: 0; border: 0; resize: none; pointer-events: none; }
+.nd-math-palette { display: flex; flex-wrap: wrap; gap: 4px; }
+.nd-math-key { min-width: 2.2em; height: 28px; padding: 0 6px; font-size: var(--font-ui-small); }
+.nd-math-key.is-wide { padding: 0 10px; }
+.nd-math-table { display: grid; grid-template-columns: repeat(18, minmax(1.7em, 1fr)); gap: 2px; width: 100%; margin-top: 4px; overflow-x: auto; }
+.nd-math-el { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 2.3em; padding: 0; font-size: .78em; line-height: 1.05; }
+.nd-math-z { font-size: .7em; color: var(--text-faint); }
+.nd-math-words { display: flex; flex-direction: column; gap: 6px; }
+.nd-math-words-input { width: 100%; }
+.nd-math-hits { display: flex; flex-direction: column; gap: 4px; max-height: 36vh; overflow: auto; }
+.nd-math-hit { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; height: auto; padding: 6px 8px; text-align: left; white-space: normal; }
+.nd-math-hit-tex { grid-column: 1 / -1; overflow-x: auto; }
+.nd-math-more { display: flex; gap: 6px; }
+.nd-math-values { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.nd-math-var { display: inline-flex; align-items: center; gap: 4px; }
+.nd-math-var input { width: 7em; }
+.nd-math-var input.is-invalid { border-color: var(--text-error); }
+.nd-math-cands { display: flex; flex-direction: column; gap: 4px; }
+.nd-math-cand { display: flex; flex-direction: column; align-items: stretch; height: auto; padding: 6px 8px; white-space: normal; text-align: left; }
+.nd-math-changes { display: flex; flex-wrap: wrap; gap: 4px; font-size: var(--font-ui-smaller); }
+.nd-math-change { padding: 0 6px; border-radius: 4px; background: var(--background-secondary); }
+.nd-math-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nd-math-actions .mod-cta { margin-left: auto; }
+.nd-math-opt { display: inline-flex; align-items: center; gap: 4px; }
+.nd-math-wait { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+.nd-math.is-busy .nd-math-restore { opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .nd-math, .nd-math * { transition: none !important; animation: none !important; } }
+.nd-math .cnc-hidden { display: none; }
+
+/* 2.2: Diagram or table… — the picker (5.12.4): filter, automatic, pinned, recent, nine groups, request. */
+.nd-dg-modal { width: min(560px, 92vw); }
+.nd-dg-filter { width: 100%; margin-bottom: 8px; }
+.nd-dg-list { max-height: min(420px, 55vh); overflow-y: auto; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); padding: 4px 0; }
+.nd-dg-head { padding: 8px 12px 2px; color: var(--text-muted); font-size: var(--font-ui-smaller); font-weight: var(--font-semibold); }
+.nd-dg-row { padding: 4px 12px; cursor: pointer; border-radius: var(--radius-s); }
+.nd-dg-row:hover { background: var(--background-modifier-hover); }
+.nd-dg-row.is-selected { background: var(--background-modifier-hover); box-shadow: inset 3px 0 0 var(--interactive-accent); }
+.nd-dg-out { padding: 6px 12px; color: var(--text-muted); font-size: var(--font-ui-small); cursor: pointer; }
+.nd-dg-empty { padding: 8px 12px; color: var(--text-muted); }
+.nd-dg-req { margin-top: 10px; }
+.nd-dg-req input { width: 100%; }
+.nd-dg-pins { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
+.nd-dg-pin-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: var(--radius-s); }
+.nd-dg-pin-row.is-dragging { opacity: .5; }
+.nd-dg-pin-name { flex: 1 1 auto; }
+.nd-dg-grip { cursor: grab; color: var(--text-faint); display: inline-flex; }

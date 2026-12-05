@@ -24,6 +24,25 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
 
+## What’s new in 2.2.0
+
+- **Enter a formula…** (in the editor menu, **AI actions…** and the command palette) opens a panel for formulas. Type on the **mosaic**, a grid of cells with one symbol each: a numerator above a row of `−`, its denominator below, an exponent one row up, a subscript one row down. The formula is drawn as you type, computed at once (exact fractions, roots, Σ and ∏, trigonometric functions in radians or degrees, ±), and **Insert** writes it as `$…$` or `$$…$$` with its answer. See [Enter a formula](#enter-a-formula).
+  - **Chemistry**: chemical equations are drawn with `\ce{}` (or the standard notation when mhchem is not available), checked for balance, given their coefficients, and every substance gets its molar mass (IUPAC standard atomic weights). A periodic table helps you type.
+  - **Words**: type the name of a formula or law in any of the interface languages (“quadratic formula”, “三平方の定理”, “Ohmsches Gesetz”). The built-in collection of 52 formulas answers first, without the network; then Wikidata, and last the AI (marked as such).
+  - **Restore with AI** sends only the symbols of the mosaic and their positions, and shows up to three candidates with what each changed.
+  - Computing, balancing and the collection send nothing and work in folders AI cannot access; restoring and asking AI do not.
+- **Diagram or table…** now offers **63 formats in 9 groups** (tables and lists, flows, hierarchies, figures, time and planning, comparing and deciding, relations and causes, analysis frameworks, system design), from a picker:
+  - **Automatic** is first: the AI chooses among the formats that fit the text (charts only when it has numbers, a Gantt chart only when it has dates or durations) and says which it chose. Then your **pinned** formats (up to 10, in the order you pin them; reorder them in the settings), the five **recently used**, and the nine groups.
+  - **Filter** by name in the interface language or in English, or by another name (“Ishikawa”, “why tree”, “power interest grid”). Formats that neither Mermaid nor Markdown can draw (area chart, scatter plot, heat map, funnel…) are named with the format offered instead.
+  - A **request** field (up to 200 characters, the last ten offered again) says how to make it: “ascending”, “horizontal”, “in English”. It cannot change the format; what could not be done is reported.
+  - Charts, the Gantt chart, PERT, the decision tree and the weighted matrix are built by the plugin from data the AI returns, and **every number must be in the selected text** (dates and durations too, including “next Tuesday” or “3 days”): otherwise nothing is written. The plugin computes histogram classes, Pareto shares, the burndown ideal line, the PERT critical path, weighted totals and ranks, and expected values. Without numbers or dates these formats are refused before anything is sent.
+  - Frameworks (SWOT, PEST, KPT, 3C, 5W1H, empathy map…) are written as Markdown tables.
+  - Which formats this Obsidian can draw is checked once per Obsidian version (Obsidian 1.15 draws Mermaid with its own renderer, Pele, whose layout differs from GitHub’s). A format it cannot draw uses a replacement (a swimlane as a flowchart with lanes) or is hidden.
+  - **Diagram or table…** can now be chosen by **Run selected instruction** too. **Name a format** is gone: type the name in the filter instead.
+- **Braille tables are back in `main.js`**: the plugin no longer downloads anything at run time (Obsidian’s developer policies do not allow a plugin to fetch its own dependencies). A `braille-tables.json` downloaded by 2.0 or 2.1 is removed from the plugin folder, and **Delete braille tables** is gone from the settings.
+- **Decimal mark and multiplication sign** (Settings → AI actions → Enter a formula…): automatic by interface language (`3,14` and `·` for German, French, Spanish and others), or chosen.
+- The README now lists every external service with its purpose, and every file the plugin uses outside the vault (see [Files outside the vault](#files-outside-the-vault)).
+
 ## What’s new in 2.1.7
 
 - **AI actions from the chat**: a ✨ **AI actions** button in every display (in the floating bar’s second row; next to Add files in the sidebars, at the bottom and on the full page) opens the same actions as the editor menu, for the selected text (or the line with the cursor) of the note being edited. The note keeps its selection while you use the chat.
@@ -62,7 +81,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 - **Embed content…** takes the place of Make link card, Embed video and Embed map in the editor menu: choose the kind after it. Their commands stay in the command palette.
 - **Turn into code…** is now **Write code…**, for a piece of code: a regular expression, a query, a shell command, a configuration file or one function.
 - **The editor menu can be arranged**: show, hide and reorder the actions and separators under Settings → AI actions → **Editor menu items**. Hidden actions stay in **AI actions…**.
-- **Braille**: only the braille tables (data) are downloaded, as `braille-tables.json`; the code of liblouis is now in `main.js`, so nothing downloaded is ever run.
+- **Braille**: only the braille tables (data) were downloaded, as `braille-tables.json`; the code of liblouis was in `main.js`. (2.2.0 puts the tables back in `main.js`.)
 - The new actions have no command of their own yet (their IDs will be fixed in a later version); use the editor menu or **AI actions…**.
 
 ## What’s new in 2.0
@@ -71,18 +90,18 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 - **The chat is a floating input bar** at the bottom right of the editor. Its conversation opens above it when you want it, and the chat can also be shown in the right or left sidebar, under the editor, or as a full page (see [Where the chat is shown](#where-the-chat-is-shown)).
 - **Light mode**: the panel follows the colours of your Obsidian theme, with one accent colour (or Obsidian’s own, in the settings).
 - **Folders AI cannot access** now apply to AI actions too.
-- **Braille tables are downloaded when first used**, so `main.js` is smaller.
+- **Braille tables were downloaded when first used** (until 2.2.0, which puts them back in `main.js`).
 
 **Coming from 1.x?** Your settings are kept. The first start of 2.0 shows a notice with **Use the previous layout (full width at the bottom)**; the same choice is in Settings → Neurodian → **Display** at any time.
 
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Neurodian-2.1.1.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/2.1.1), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Neurodian-2.2.0.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/2.2.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Neurodian under **Community plugins**.
 4. Open a Markdown note, click the **Neurodian** tab in the status bar, and choose a provider.
 
-The release also carries `main.js`, `manifest.json` and `styles.css` on their own. They are enough for everything except the macOS on-device speech recognition, which needs `NoteSpeech.app` in the plugin folder. `braille-tables.json` holds the braille tables, as data only; the plugin downloads it from the tag of its version in this repository the first time you choose braille, checks it against the SHA-256 written in `main.js` (a file that does not match is never used) and keeps it in the plugin folder. **Delete braille tables** in Settings → AI actions removes it.
+The release also carries `main.js`, `manifest.json` and `styles.css` on their own. They are enough for everything except the macOS on-device speech recognition, which needs `NoteSpeech.app` in the plugin folder. The braille tables, the formula collection and the table of the elements are inside `main.js`: the plugin downloads nothing when it runs.
 
 ## Providers
 
@@ -153,7 +172,7 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | Add sources | Finds sources for the claims of the text with web search; the plugin checks each one (a DOI with Crossref, a book with Open Library or NDL Search, a web page by fetching it) and writes only those found, with the details from the catalogue or page, never from the model. Choose the footnotes in a window | `[^n]` in the text, definitions at the end of the note, marked （AI） |
 | Show related sources | Books, papers and pages on the topic, checked the same way | Below, as `> [!quote]` |
 | Structure the note | Reorganizes the text with headings, paragraphs and lists, keeping every fact. A window shows the text before and after, and warns when less than 80% of its words and numbers are kept. Headings start below the headings around it | Replace (one undo) |
-| Diagram or table… | Mermaid diagram, table, graph (the AI picks bar, line, pie, scatter, radar, Sankey or treemap, from the figures in the text only), task management (the AI picks checklist, kanban, Gantt, WBS, PERT, burndown or timeline), bullet list, or a format you name (**Name a format**: Mermaid when it can draw it, otherwise Markdown). Mermaid is checked; what can’t be drawn becomes a list (a graph: a table; task management: a checklist) | Below |
+| Diagram or table… | 63 formats in 9 groups, or Automatic, from a picker with a filter, pins, recent formats and a request field. Numbers and dates must be in the text; totals, shares and critical paths are computed by the plugin. Mermaid is checked; what can’t be drawn becomes a list | Below |
 | Write code… | A piece of code in the language you choose: a regular expression, a query, a shell command, a configuration file, a function | Replace |
 | Embed content… | Choose Make link card, Embed video or Embed map (below) | — |
 | Embed video | Choose the video site from a drop-down list (pinned and recent sites first; the site last used is chosen next time): YouTube, international sites (Facebook, Instagram, TikTok, X, Dailymotion, Vimeo, Twitch, Kick, Rumble), mainland China (Douyin, Kuaishou, iQIYI, Tencent Video, bilibili, RED, Youku, Mango TV), Russia (VK Video, Dzen, RUTUBE, OK.ru, Mail.ru Video), Japan (niconico, TwitCasting, SHOWROOM, OPENREC) and South Korea (NAVER Clip, CHZZK, SOOP). Finds a video there with web search, checks that it responds and embeds its player; a site without an embeddable player gets a link card | Replace |
@@ -187,7 +206,9 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | The linked URL | That URL’s server | When a link card is made (checking it responds, reading its title) |
 | The video URL | YouTube (oEmbed) | When a video is embedded |
 | The place name | Google Maps | Each time the map is shown |
-| Nothing (a download only) | GitHub (`raw.githubusercontent.com`, the tag of this version) | The first time braille is chosen in Translate… (`braille-tables.json`, the braille tables) |
+| The symbols of the mosaic and their positions, and the field chosen | The provider for formulas (Settings → AI actions → Enter a formula…; the AI actions’ provider by default) | **Restore with AI** in Enter a formula… (or after each change, if **Restore automatically** is on) |
+| The words typed in the Words tab of Enter a formula… | Wikidata (`www.wikidata.org`) | When the built-in collection does not know them and you choose **Search Wikidata** (can be turned off) |
+| The same words | The provider for formulas | When you choose **Ask AI** |
 
 **Network requests.** The plugin connects to the network only for something you start, and only to these hosts:
 
@@ -198,9 +219,46 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | `api.crossref.org`, `openlibrary.org`, `ndlsearch.ndl.go.jp` | Add sources and Show related sources: checking that a paper (DOI) or a book exists |
 | `www.youtube.com` | Embed video: checking that a YouTube video exists (oEmbed) |
 | The URL of a link card, a video page or a suggested source | Checking that it responds and reading its title |
-| `raw.githubusercontent.com` | Downloading the braille tables the first time braille is chosen |
+| `www.wikidata.org` | Enter a formula…: looking up a formula by its name (only the words you typed), when the built-in collection does not know it |
 
-Claude Code and Codex are separate programs on your computer; they make their own connections to their providers. Maps and video players written into a note load from their services when the note is shown. The plugin has no telemetry.
+Claude Code and Codex are separate programs on your computer; they make their own connections to their providers. Maps and video players written into a note load from their services when the note is shown. Formulas are drawn by the MathJax that comes with Obsidian, without a connection. The plugin has no telemetry.
+
+### Files outside the vault
+
+The plugin reads and writes these files outside your vault, for these reasons only:
+
+| Where | What and why | Removed |
+| --- | --- | --- |
+| `note-cli-ai-<process ID>` in the system’s temporary folder | The empty folder where `claude` and `codex` run for AI actions (so they see no files of yours), and the answer schema Codex needs as a file | Each schema file after its call; the folder when Obsidian quits, or at the next start if Obsidian did not quit normally |
+| `claude-note-cli-voice-…` in the temporary folder | A voice recording while it is transcribed (whisper.cpp and cloud speech services) | Right after transcription |
+| `claude-note-cli-….command` in the temporary folder (macOS) | The script that opens **Run in Terminal** in the Terminal app | It removes itself when Terminal starts it |
+| `~/.claude-note-cli/codex` | A private `CODEX_HOME` for Codex with an API key, so that your ChatGPT sign-in in `~/.codex` stays untouched; your `config.toml` is copied there | When you delete it |
+| `~/.codex/config.toml` (read only) | Copied into the folder above when it is newer | — |
+| The `claude`, `codex`, `whisper-cli` programs you set or that are on your `PATH` (run, not changed) | The providers and voice input | — |
+
+Settings stay in the vault (`.obsidian/plugins/note-cli/data.json`); API keys are kept with Obsidian’s secret storage where available.
+
+## Enter a formula
+
+**Enter a formula…** opens a panel at the bottom right of the editor (drag it by its handle, or move it with the arrow keys; Home puts it back). With the cursor on a formula of the note (`$…$`, a `$$` block or `\ce{…}`), the panel opens with that formula, and **Insert** replaces it; a selection that is not a formula is searched in the Words tab.
+
+**The mosaic.** One symbol per cell. Arrow keys move; typing writes; symbols in the way are pushed to the right (and lit for a moment); **Insert** switches to overwriting. Space opens an empty column, Backspace and Delete erase, Alt + arrows move the selection (or the symbol) one cell, Shift + arrows select, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z undo and redo. With the mouse, drag a symbol to move it, drag from an empty cell to select, drag a selection to move it, and double-click a symbol to select the structure it belongs to (a fraction, a root). On touch screens, press and hold to drag.
+
+- A fraction: the numerator above a row of `−`, the denominator below it. The line grows by itself when the numerator or the denominator grows.
+- An exponent one row up and to the right; a subscript one row down. `√` takes everything up to the next empty column (or a group in brackets). `Σ` and `∏` take their bounds above and below.
+- The field (mathematics, chemistry, logic) is detected, or chosen at the top.
+
+**Computing.** Fractions and roots stay exact (`1/3 + 1/6 = 1/2`, `√2 · √8 = 4`); other values are shown to 10 significant digits. `sin`, `cos`, `tan` use radians or degrees (the **rad / deg** button, remembered). Σ and ∏ to ∞ are approximated by their partial sum of 20 000 terms and marked ≈. An equation whose sides can both be computed shows whether they agree: exactly for exact values, to a relative 10⁻⁹ with decimals, 10⁻⁴ with approximations, and 1 % for `≈`. **This is a numeric check, not a proof**: `sin(π/6)` shows `0.5` because the tiny error of the decimal calculation is rounded away. `x = …` with an unknown `x` is solved by computing its right side (both values with ±). **Values…** gives letters values, and the answer follows each keystroke.
+
+**Chemistry.** Type `CH4 + O2 -> CO2 + H2O` on the mosaic or in the Words tab (`→`, `⇌`, `⇄`; charges as `Fe^3+` or above right; states `(aq)`, `(s)`, `(l)`, `(g)`; hydrates with `·`). The panel says whether the equation is balanced, gives its coefficients (or says there are several or none), and lists molar masses; with **With the answer**, an unbalanced equation is inserted with its coefficients. Elements without a standard atomic weight use the mass number of their longest-lived isotope, marked *.
+
+**Words.** Formula names are matched in the interface language and in English against the built-in collection: 52 formulas of mathematics, statistics and physics, each checked with numbers when the plugin is built. Their names, aliases and the meanings of their symbols come from [Wikidata](https://www.wikidata.org/) (CC0). **Search Wikidata** looks further (the words only), and **Ask AI** asks the provider for formulas; a formula written by AI gets a footnote saying so (can be turned off).
+
+**Restore with AI** (Enter) sends the mosaic (the symbols and their positions, never the note) to the provider for formulas, and shows up to three candidates that draw correctly, with the changes each made; symbols added or removed without a stated change are pointed out. Choose one to put it on the mosaic.
+
+**Insert** (Ctrl/Cmd+Enter) writes the formula as its own line (`$$…$$`) or in the text (`$…$`), with its answer (`= 5/6`, `≈ 1.414213562`) and, if you like, the meanings of its symbols. It is one change, undone with one undo. Settings → AI actions → **Enter a formula…** has the provider for formulas, automatic restoring, the decimal mark, the multiplication sign, the AI mark and Wikidata.
+
+Not yet: handwriting and images, structural formulas (SMILES), and the mobile layout (the plugin is for the desktop).
 
 ## Attaching files
 
@@ -238,6 +296,7 @@ Under **Folders AI cannot access** in the settings, add the vault folders that C
 - In both, a request for approval that names a path inside one of the folders (its full path, or a path relative to the vault such as `Private/a.md`) is refused without asking, even when **Allow all requests** is on, and a notice says which folder caused it. A word that is only spelled like the folder, such as `/private/tmp` on macOS or `private` in the text of an edit, does not count.
 - **OpenRouter** cannot open files in the vault; it receives only what you type and the files you attach.
 - **AI actions** (2.0) cannot be chosen in a note inside one of the folders: the editor menu shows them greyed out under the reason, and the commands only show a notice. Nothing in those folders is sent to an action started from another note.
+- **Enter a formula…** (2.2) still opens there, because the mosaic, computing, balancing and the formula collection send nothing; **Restore with AI** and **Ask AI** are turned off in those notes.
 
 The folders are hidden from the AI, not encrypted: a note you write the conversation to, or a file you attach yourself, is still sent.
 
@@ -259,4 +318,4 @@ If the microphone doesn't work on a Mac, check Obsidian's permission in System S
 
 ## License
 
-[MIT](LICENSE), except liblouis, whose code is in `main.js` and whose tables are in `braille-tables.json` (downloaded on first use of braille), and which is under the [GNU LGPL 2.1 or later](licenses/LGPL-2.1.txt): see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). See [NOTICE](NOTICE) for trademarks and third-party services.
+[MIT](LICENSE), except liblouis, whose code and braille tables are in `main.js` and which is under the [GNU LGPL 2.1 or later](licenses/LGPL-2.1.txt). The formula collection uses names and symbol meanings from Wikidata (CC0), and the table of elements the standard atomic weights of IUPAC. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). See [NOTICE](NOTICE) for trademarks and third-party services.

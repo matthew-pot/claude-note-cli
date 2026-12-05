@@ -26,13 +26,13 @@ Open an issue describing the problem you want to solve and how you use the plugi
 
 This repository holds the built plugin. `main.js` is not minified, so you can read it, but it is generated, so pull requests that edit `main.js` directly can't be merged as they are. If you want to propose a code change, open an issue describing it; a patch or a pull request is welcome as a reference.
 
-The AI actions have tests: `node --test test/`. Set `CODEMIRROR_PATH` to a `node_modules` folder with `@codemirror/state` and `@codemirror/view` to include the editor tests.
+The AI actions and Enter a formula… have tests: `node --test test/*.test.js` (Node 20 or later, nothing to install; GitHub Actions runs them on every push and pull request). Set `CODEMIRROR_PATH` to a `node_modules` folder with `@codemirror/state` and `@codemirror/view` to include the editor tests.
 
 The interface is translated into 14 languages (English is used for all others). Corrections to a translation are welcome as issues: name the language, the text as shown and your suggested text.
 
 ## Releases
 
-Releases are made by the maintainer. Publishing a GitHub release attaches `main.js`, `manifest.json` and `styles.css` from the tagged commit. `braille-tables.json` (braille tables, data only) is not a release file: the plugin downloads it from the tag of its own version in this repository (raw.githubusercontent.com) and checks it against the SHA-256 in `main.js`, so it must be committed before the tag is made. The workflow also creates artifact attestations for them automatically.
+Releases are made by the maintainer. Publishing a GitHub release attaches `main.js`, `manifest.json` and `styles.css` from the tagged commit. Everything the plugin needs is in these files: the braille tables (written by `tools/embed-braille.js`) and the formula collection (written by `tools/build-formulas.js`, which checks every formula with numbers and fetches names from Wikidata) are inside `main.js`, and the plugin downloads nothing at run time. The workflow also creates artifact attestations for them automatically.
 
 ## License
 

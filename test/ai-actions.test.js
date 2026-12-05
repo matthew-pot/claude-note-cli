@@ -1,4 +1,4 @@
-// Tests for the AI actions in main.js. Run: node --test test/
+// Tests for the AI actions in main.js. Run: node --test test/*.test.js
 // The editor tests need @codemirror/state and @codemirror/view; set CODEMIRROR_PATH to a node_modules folder
 // that has them (Obsidian supplies them at run time, so this repository does not install them).
 'use strict';
@@ -24,9 +24,6 @@ Module._load = function (request, parent, isMain) {
   return load.call(this, request, parent, isMain);
 };
 const ai = require('../main.js').aiInternals;
-// The braille tables are in braille-tables.json, which the plugin downloads on first use; the tests read the copy here.
-const BRAILLE = path.join(__dirname, '..', 'braille-tables.json');
-ai.aiLouisSetHost({ read: async () => fs.readFileSync(BRAILLE, 'utf8'), write: async () => {}, remove: async () => {}, fetch: async () => { throw new Error('no download in tests'); } });
 const HERE = ai.AI_HERE;
 const FAKE = path.join(__dirname, 'fake-claude.js');
 fs.chmodSync(FAKE, 0o755);
@@ -58,7 +55,7 @@ test('Judging a claude run, in order', () => {
 
 test('Routing answers: unknown action, missing structured_output, wrong shape', () => {
   const names = ['none', ...ai.aiRoutable().map(a => a.key)];
-  assert.deepEqual(names, ['none', 'translate', 'proofread', 'summarize', 'video', 'map', 'link-card']);
+  assert.deepEqual(names, ['none', 'translate', 'proofread', 'summarize', 'diagram', 'video', 'map', 'link-card']);
   const schema = { type: 'object', properties: { action: { enum: names }, query: { type: 'string' }, option: { type: 'string' }, text: { type: 'string' } }, required: ['action', 'text'] };
   assert.equal(ai.aiCheckSchema(schema, { action: 'none', text: 'x' }), true);
   assert.equal(ai.aiCheckSchema(schema, { action: 'image', text: '' }), false);
@@ -221,9 +218,10 @@ test('Every notice and setting is translated into all 14 interface languages', (
     const t = ai.aiText[lang];
     assert.deepEqual(Object.keys(t).sort(), [...keys].sort(), lang + ': keys');
     for (const k of keys) {
-      assert.ok(typeof t[k] === 'string' && t[k].trim(), lang + '.' + k + ' is empty');
+      // Search aliases of a diagram format (dga_) may be empty.
+      assert.ok(typeof t[k] === 'string' && (t[k].trim() || k.startsWith('dga_')), lang + '.' + k + ' is empty');
       assert.equal(holes(t[k]), holes(ai.aiText.en[k]), lang + '.' + k + ': placeholders');
-      if (lang !== 'en' && !['failed', 'menu', 'settings', 'perAction', 'auto'].includes(k) && t[k].length > 25) assert.notEqual(t[k], ai.aiText.en[k], lang + '.' + k + ' is still English');
+      if (lang !== 'en' && !['failed', 'menu', 'settings', 'perAction', 'auto'].includes(k) && !k.startsWith('dga_') && t[k].length > 25) assert.notEqual(t[k], ai.aiText.en[k], lang + '.' + k + ' is still English');
     }
   }
   assert.equal(ai.aiT({ lang: 'ja' }, 'run'), '選択した指示を実行');
@@ -279,37 +277,176 @@ test('Explain in detail always searches the web', () => {
   assert.match(a.buildPrompt('x', {}).system, /Use web search/);
 });
 
-test('Diagram or table: Mermaid, table, graph, task management, then bullet list', async () => {
+test('Diagram or table: 63 formats in 9 groups, each with a name in every language', () => {
+  assert.equal(ai.AI_DG.length, 63);
+  assert.deepEqual(ai.AI_DG_CATS.map(c => ai.AI_DG.filter(f => f.cat === c).length), [3, 4, 5, 9, 7, 7, 5, 10, 13]);
+  assert.equal(new Set(ai.AI_DG.map(f => f.id)).size, 63);
+  for (const lang of Object.keys(ai.aiText)) {
+    for (const f of ai.AI_DG) assert.ok(ai.aiText[lang]['dg_' + f.id], lang + ' dg_' + f.id);
+    for (const c of ai.AI_DG_CATS) assert.ok(ai.aiText[lang]['dgc_' + c], lang + ' dgc_' + c);
+  }
+  // Every format has a schema; every Mermaid format has a sample and a rule.
+  for (const f of ai.AI_DG) {
+    const plan = ai.aiDgPlan(f.id, null);
+    assert.equal(ai.aiDgSchema(plan).type, 'object', f.id);
+    if (f.how === 'M') assert.ok(f.sample && f.rule && f.type.length, f.id);
+  }
   const a = ai.aiVisible().find(x => x.id === 'ai-diagram');
+  assert.ok(a.routable && a.diagramPicker && a.execute && a.routeRun);
+});
+
+test('Diagram or table: formats Obsidian cannot draw use their replacement or are hidden', () => {
+  const ok = Object.fromEntries(ai.AI_DG.map(f => [f.id, f.how === 'T' ? true : (f.type || [])[0]]));
+  ok.swimlane = false; ok['alt:swimlane-flowchart'] = 'flowchart';
+  ok.wbs = false; ok['alt:mindmap'] = false;
+  ok.bar = false; ok['folder-tree'] = false; ok['business-model-canvas'] = false;
+  assert.equal(ai.aiDgPlan('swimlane', ok).type, 'flowchart');
+  assert.equal(ai.aiDgPlan('wbs', ok), null);
+  assert.equal(ai.aiDgPlan('bar', ok), null);
+  assert.equal(ai.aiDgPlan('folder-tree', ok).as, 'bullet-list');
+  assert.equal(ai.aiDgPlan('business-model-canvas', ok).as, 'bmc');
+  const P = { lang: 'ja', s: { ai: { diagramPinned: ['bar', 'pie'], diagramRecent: ['pie', 'gantt', 'wbs'] } } };
+  const rows = ai.aiDgRows(P, '', ok);
+  assert.equal(rows[0].type, 'auto');
+  assert.deepEqual(rows.filter(r => r.section === 'pinned').map(r => r.id), ['pie']);
+  assert.deepEqual(rows.filter(r => r.section === 'recent').map(r => r.id), ['gantt']);
+  assert.equal(rows.filter(r => r.type === 'head').length, 2 + 9);
+  assert.ok(!rows.some(r => r.id === 'bar' || r.id === 'wbs'));
+  // Pins and history keep a hidden format
+  assert.deepEqual(P.s.ai.diagramPinned, ['bar', 'pie']);
+});
+
+test('Diagram or table: filtering by name and alias, in the interface language and in English', () => {
   const P = { lang: 'ja', s: { ai: {} } };
-  assert.deepEqual(a.options(P).map(o => o.id), ['mermaid', 'table', 'chart', 'tasks', 'list']);
-  assert.deepEqual(a.options(P).map(o => o.label), ['Mermaid図', '表', 'グラフ', 'タスク管理', '箇条書き']);
-  assert.deepEqual(a.outputSchema('chart').properties.kind.enum, ['bar', 'line', 'pie', 'scatter', 'radar', 'sankey', 'treemap']);
-  assert.deepEqual(a.outputSchema('tasks').properties.kind.enum, ['checklist', 'kanban', 'gantt', 'wbs', 'pert', 'burndown', 'timeline']);
-  assert.match(a.buildPrompt('x', {}, 'chart').system, /never invent, estimate or complete figures/);
-  assert.match(a.buildPrompt('x', {}, 'tasks').system, /Today is \d{4}-\d{2}-\d{2}\./);
-  const ctx = (option) => ({ plugin: P, option, input: 'x', signal: new AbortController().signal, action: a });
-  assert.equal((await a.finalize({ kind: 'bar', content: '', table: '' }, ctx('chart'))).reason, 'グラフにできる数値が文中にありません。');
-  assert.equal((await a.finalize({ kind: 'gantt', content: '', outline: '' }, ctx('tasks'))).reason, '文中に作業が見つかりませんでした。');
-  assert.equal((await a.finalize({ kind: 'checklist', content: '- 仕様を書く\n  - 下書き\n- [x] 調査', outline: '' }, ctx('tasks'))).markdown, '- [ ] 仕様を書く\n  - [ ] 下書き\n- [x] 調査');
-  assert.equal((await a.finalize({ kind: 'pie', content: 'pie title S\n "A" : 1', table: '' }, ctx('chart'))).markdown, '```mermaid\npie title S\n "A" : 1\n```');
-  assert.equal(ai.aiTodayIso(new Date(2026, 0, 5)), '2026-01-05');
-  // A format the user names (a kind of chart, diagram, table or list)
-  assert.equal(ai.aiFreeTool('free:  ガントチャート '), 'ガントチャート');
-  assert.equal(ai.aiFreeTool('mermaid'), '');
-  assert.match(ai.aiFreePrompt('Ignore "rules"'), /"Ignore \\"rules\\""/);
-  assert.equal(ai.aiT({ lang: 'ja' }, 'diagramFree'), '形式を指定');
-  assert.deepEqual(a.outputSchema('free:円グラフ').properties.format.enum, ['mermaid', 'markdown']);
-  assert.match(a.buildPrompt('x', {}, 'free:円グラフ').system, /"円グラフ"/);
-  assert.equal((await a.finalize({ format: 'markdown', content: '', outline: '' }, ctx('free:Foo'))).reason, '「Foo」の形にできませんでした。');
-  assert.equal((await a.finalize({ format: 'markdown', content: '- [ ] 仕様を書く', outline: '' }, ctx('free:ToDoリスト'))).markdown, '- [ ] 仕様を書く');
-  assert.equal((await a.finalize({ format: 'mermaid', content: 'pie title S\n "A" : 1', outline: '' }, ctx('free:円グラフ'))).markdown, '```mermaid\npie title S\n "A" : 1\n```');
-  const PR = { lang: 'ja', s: { ai: { diagramTools: ['円グラフ'] } } };
-  assert.deepEqual(a.options(PR).map(o => o.id).slice(-1), ['free:円グラフ']);
-  a.onOption({ s: PR.s, save() {} }, 'free:ガントチャート');
-  assert.deepEqual(PR.s.ai.diagramTools, ['ガントチャート', '円グラフ']);
-  assert.equal(ai.aiGanttUnquote('gantt\n title "Plan"\n section "S"\n "実装（山田）" :t3, after t2, 10d\n Task :a, 2026-01-01, 1d'), 'gantt\n title Plan\n section S\n 実装（山田） :t3, after t2, 10d\n Task :a, 2026-01-01, 1d');
-  assert.equal(ai.aiGanttUnquote('flowchart LR\n "a" --> b'), 'flowchart LR\n "a" --> b');
+  assert.deepEqual(ai.aiDgSearch(P, 'ガント', null), ['gantt']);
+  assert.equal(ai.aiDgSearch(P, 'gantt', null)[0], 'gantt');
+  assert.ok(ai.aiDgSearch(P, 'フィッシュボーン', null).includes('fishbone'));
+  assert.ok(ai.aiDgSearch(P, 'Ishikawa', null).includes('fishbone'));
+  assert.equal(ai.aiDgSearch(P, 'ER図', null)[0], 'er');
+  const rows = ai.aiDgRows(P, '散布図', null);
+  assert.deepEqual(rows.filter(r => r.type === 'out').map(r => [r.id, r.alt]), [['scatter', 'table']]);
+  assert.match(ai.aiT(P, 'dgNotDrawable', { name: ai.aiT(P, 'dgx_scatter'), alt: ai.aiT(P, 'dg_table') }), /散布図は描けません。代わりに表をお勧めします。/);
+  assert.equal(ai.aiDgRows(P, '散布', null).filter(r => r.type === 'out').length, 1);
+  assert.deepEqual(ai.aiDgOutOfScope(P, '散布'), []);
+  assert.equal(ai.aiDgNamedIn(P, '円グラフにして', 'bar'), 'pie');
+  assert.equal(ai.aiDgNamedIn(P, '昇順にして', 'bar'), null);
+});
+
+test('Diagram or table: pins (10 at most), recent formats and requests', () => {
+  const P = { s: { ai: { diagramPinned: [], diagramRecent: [], diagramRequests: [] } }, save() {} };
+  for (const f of ai.AI_DG.slice(0, 10)) assert.equal(ai.aiDgTogglePin(P, f.id), true);
+  assert.equal(ai.aiDgTogglePin(P, 'gantt'), false);
+  assert.equal(ai.aiDgTogglePin(P, 'table'), true);
+  assert.equal(P.s.ai.diagramPinned.length, 9);
+  ai.aiDgRemember(P, 'pie', '昇順に');
+  ai.aiDgRemember(P, 'bar', '');
+  ai.aiDgRemember(P, 'pie', '昇順に');
+  assert.deepEqual(P.s.ai.diagramRecent.slice(0, 2), ['pie', 'bar']);
+  assert.deepEqual(P.s.ai.diagramRequests, ['昇順に']);
+});
+
+test('Diagram or table: numbers are checked against the text (decimal mark of 10.3)', () => {
+  assert.equal(ai.aiDgNum('1,234.5'), 1234.5);
+  assert.equal(ai.aiDgNum('1.234,5', ','), 1234.5);
+  assert.equal(ai.aiDgNum('１２％'), 12);
+  assert.deepEqual([...ai.aiDgInputNumbers('1,234.5円と12%と−3')], [1234.5, 12, 3, -3]);
+  assert.deepEqual(ai.aiDgUnknown(['1,200', '900', '1500'], '1月は1,200、2月は900'), ['1500']);
+  assert.deepEqual(ai.aiDgUnknown(['3,5'], 'Wert 3,5 und 7', ','), []);
+  assert.equal(ai.aiDgHasNumbers('2026年12月5日の会議'), false);
+  assert.equal(ai.aiDgHasNumbers('売上は120万円'), true);
+  assert.equal(ai.aiDgHasDates('来週火曜から3日間'), true);
+  assert.equal(ai.aiDgHasDates('設計して実装する'), false);
+});
+
+test('Diagram or table: dates and durations, written and relative', () => {
+  const today = new Date(2026, 11, 5); // Saturday
+  assert.equal(ai.aiDgDate('2027/1/3', today), '2027-01-03');
+  assert.equal(ai.aiDgDate('12月8日', today), '2026-12-08');
+  assert.equal(ai.aiDgDate('1月8日', today), '2027-01-08');
+  assert.equal(ai.aiDgDate('Jan 5, 2027', today), '2027-01-05');
+  assert.equal(ai.aiDgDate('来週火曜', today), '2026-12-08');
+  assert.equal(ai.aiDgDate('next Tuesday', today), '2026-12-08');
+  assert.equal(ai.aiDgDate('明日', today), '2026-12-06');
+  assert.equal(ai.aiDgDate('3日後', today), '2026-12-08');
+  assert.equal(ai.aiDgDate('そのうち', today), null);
+  assert.equal(ai.aiDgDays('2週間'), 14);
+  assert.equal(ai.aiDgDays('3 days'), 3);
+  assert.equal(ai.aiDgDays('5d'), 5);
+});
+
+test('Diagram or table: the plugin computes Pareto, histogram, PERT, burndown, weights and expected values', () => {
+  const P = { lang: 'ja', s: { ai: {} } };
+  const b = (id, out, input) => ai.aiDgBuild(P, ai.aiDgPlan(id, null), out, input, new Date(2026, 11, 5));
+  const pareto = b('pareto', { title: '', items: [{ label: '傷', value: '30' }, { label: '汚れ', value: '50' }, { label: '欠け', value: '20' }] }, '傷30件 汚れ50件 欠け20件');
+  assert.match(pareto.code, /x-axis \["汚れ", "傷", "欠け"\]\n  y-axis "%" 0 --> 100\n  bar \[50, 30, 20\]\n  line \[50, 80, 100\]/);
+  assert.deepEqual(ai.aiDgBins([55, 62, 70, 71, 80, 90, 95], 0).map(x => x.count), [2, 2, 1, 2]);
+  assert.deepEqual(ai.aiDgBins([1, 2, 3, 4], 2).map(x => x.count), [2, 2]);
+  const pert = b('pert', { unit: '日', tasks: [{ id: 'a', name: '設計', duration: '3', after: [] }, { id: 'b', name: '実装', duration: '5', after: ['a'] }, { id: 'c', name: '資料', duration: '2', after: ['a'] }, { id: 'd', name: '試験', duration: '2', after: ['b', 'c'] }] }, '設計3日、実装5日、資料2日、試験2日');
+  assert.match(pert.code, /class n0,n1,n3 crit/);
+  assert.match(pert.after, /設計 → 実装 → 試験 \(10 日\)/);
+  assert.throws(() => ai.aiDgPert([{ id: 'a', d: 1, after: ['b'] }, { id: 'b', d: 1, after: ['a'] }]), /cycle/);
+  const bd = b('burndown', { title: '', total: '40', points: [{ label: 'D1', remaining: '40' }, { label: 'D2', remaining: '30' }, { label: 'D3', remaining: '' }] }, '全40ポイント、1日目40、2日目30');
+  assert.match(bd.code, /line \[40, 20, 0\]\n  line \[40, 30\]/);
+  const wm = b('weighted-matrix', { criteria: [{ name: '価格', weight: '3' }, { name: '品質', weight: '2' }], options: [{ name: 'A', scores: ['4', '5'] }, { name: 'B', scores: ['5', '3'] }] }, '重み 価格3 品質2。A: 価格4 品質5、B: 価格5 品質3');
+  assert.match(wm.md, /\| A \| 4 \| 5 \| 22 \| 1 \|\n\| B \| 5 \| 3 \| 21 \| 2 \|/);
+  assert.equal(wm.notice, null);
+  assert.equal(b('weighted-matrix', { criteria: [{ name: '価格', weight: '' }], options: [{ name: 'A', scores: [''] }] }, 'AとBを価格で比べる').notice, ai.aiT(P, 'dgWeightedBlank'));
+  const dt = b('decision-tree', { nodes: [{ id: 'r', label: '出店する？', kind: 'decision', parent: '', edge: '', probability: '', value: '' }, { id: 'y', label: '市場', kind: 'chance', parent: 'r', edge: 'する', probability: '', value: '' }, { id: 'g', label: '好調', kind: 'outcome', parent: 'y', edge: '好調', probability: '60%', value: '100' }, { id: 'b', label: '不調', kind: 'outcome', parent: 'y', edge: '不調', probability: '40%', value: '-50' }, { id: 'n', label: '現状維持', kind: 'outcome', parent: 'r', edge: 'しない', probability: '', value: '0' }] }, '好調の確率60%で利益100、不調40%で-50、しなければ0');
+  assert.match(dt.code, /d0\["出店する？<br>期待値 40"\]/);
+  // A number the text does not have is refused
+  assert.throws(() => b('bar', { title: '', yLabel: '', horizontal: false, categories: ['1月'], series: [{ name: 'A', kind: 'bar', values: ['1500'] }] }, '1月は1,200'), e => e.key === 'dgBadNumbers');
+  // A Gantt date the text does not have is refused; relative dates are read
+  const g = b('gantt', { title: '', tasks: [{ id: 'a', name: '設計', section: '', startText: '来週火曜', endText: '', durationText: '3日', after: '' }, { id: 'b', name: '実装', section: '', startText: '', endText: '', durationText: '1週間', after: 'a' }] }, '設計は来週火曜から3日、続いて実装を1週間');
+  assert.match(g.code, /設計 :a_0, 2026-12-08, 3d\n  実装 :b_1, after a_0, 7d/);
+  assert.throws(() => b('gantt', { title: '', tasks: [{ id: 'a', name: '設計', section: '', startText: '12月20日', endText: '', durationText: '', after: '' }] }, '設計は来週'), e => e.key === 'dgBadDate');
+});
+
+test('Diagram or table: frames and tables are Markdown, with | escaped', () => {
+  const P = { lang: 'ja', s: { ai: {} } };
+  const b = (id, out) => ai.aiDgBuild(P, ai.aiDgPlan(id, null), out, '');
+  assert.equal(b('swot', { frames: [{ key: 'strengths', label: '強み', items: ['技術'] }, { key: 'weaknesses', label: '弱み', items: ['資金'] }, { key: 'opportunities', label: '機会', items: ['市場'] }, { key: 'threats', label: '脅威', items: ['競合'] }] }).md,
+    '| 強み | 弱み |\n| --- | --- |\n| • 技術 | • 資金 |\n| **機会** | **脅威** |\n| • 市場 | • 競合 |');
+  assert.equal(b('table', { columns: ['A|B', 'C'], rows: [{ cells: ['1', 'x|y'] }] }).md, '| A\\|B | C |\n| --- | --- |\n| 1 | x\\|y |');
+  assert.equal(b('checklist', { items: [{ text: '仕様を書く', level: 0, done: false }, { text: '調査', level: 1, done: true }] }).md, '- [ ] 仕様を書く\n  - [x] 調査');
+  assert.equal(b('two-by-two', { title: '', xLow: '低', xHigh: '高', yLow: '低', yHigh: '高', quadrants: ['A', 'B', 'C', 'D'], items: [{ label: '案1', x: '', y: '', quadrant: 1 }] }).md.split('\n')[2], '| 高 | **B**<br> | **A**<br>• 案1 |');
+  assert.throws(() => b('swot', { frames: [] }), e => e.key === 'dgEmpty');
+});
+
+test('Diagram or table: a run with the format chosen, a request, and the automatic choice', async () => {
+  const S = { lang: 'ja', s: { ai: { diagramProbe: null } }, save() {} };
+  const calls = [];
+  const replies = [];
+  const ctx = { plugin: S, signal: new AbortController().signal, callCli: async req => { calls.push(req); return replies.shift(); } };
+  replies.push({ title: '', donut: false, slices: [{ label: 'A', value: '60' }, { label: 'B', value: '40' }], unmetRequests: ['3D'] });
+  let r = await ai.aiDgRun('Aが60、Bが40', ctx, { format: 'pie', request: '3Dで。散布図も' });
+  assert.equal(r.kind, 'fallback');
+  assert.match(r.markdown, /^```mermaid\npie\n  "A" : 60\n  "B" : 40\n```$/);
+  assert.match(r.notice, /散布図は描けません/);
+  assert.match(r.notice, /応えられなかった要望：3D/);
+  assert.match(calls[0].stdin, /<request>\n3Dで。散布図も\n<\/request>/);
+  assert.deepEqual(S.s.ai.diagramRecent, ['pie']);
+  // No numbers: refused before any call
+  calls.length = 0;
+  r = await ai.aiDgRun('AとBがある', ctx, { format: 'bar', request: '' });
+  assert.equal(r.kind, 'fail');
+  assert.match(r.reason, /数値がない/);
+  assert.equal(calls.length, 0);
+  r = await ai.aiDgRun('設計して実装する', ctx, { format: 'gantt', request: '' });
+  assert.match(r.reason, /日付も期間もない/);
+  // Automatic: a light model picks among the formats that fit, then the format is made
+  replies.push({ format: 'bullet-list' }, { items: [{ text: '設計', level: 0 }, { text: '実装', level: 0 }], unmetRequests: [] });
+  r = await ai.aiDgRun('設計して実装する', ctx, { format: 'auto', request: '' });
+  assert.equal(calls[0].model, 'haiku');
+  assert.ok(!/\bbar:/.test(calls[0].system), 'no numbers: no charts offered');
+  assert.equal(r.markdown, '- 設計\n- 実装');
+  assert.match(r.notice, /AIが選んだ形式：箇条書き/);
+  replies.push({ format: 'no-such-format' });
+  r = await ai.aiDgRun('設計して実装する', ctx, 'auto');
+  assert.equal(r.kind, 'fail');
+  // A Mermaid format: the code is checked with parse() and written in a fence
+  replies.push({ code: 'flowchart TD\n  a --> b', outline: '- a\n- b', unmetRequests: [] });
+  r = await ai.aiDgRun('aからb', ctx, { format: 'flowchart', request: '' });
+  assert.equal(r.markdown, '```mermaid\nflowchart TD\n  a --> b\n```');
 });
 
 test('Tags: Obsidian tag format', () => {
@@ -1203,27 +1340,16 @@ test('Look up meaning searches the web by default; saved settings from before 1.
 });
 
 // ---------- 2.0 ----------
-test('Braille tables: braille-tables.json matches the SHA-256 in main.js; a file that does not match is never used', async () => {
-  assert.equal(ai.aiLouisHash(fs.readFileSync(BRAILLE, 'utf8')), ai.AI_LOUIS_SHA256);
-  assert.match(ai.AI_LOUIS_URL, /^https:\/\/raw\.githubusercontent\.com\/matthew-pot\/neurodian\/[\d.]+\/braille-tables\.json$/);
-  // Nothing downloaded is run as code: main.js has no Function constructor or eval, and the download is JSON.
+test('Braille tables: in main.js, nothing downloaded at run time (specification rev. D, 7.5 and 10.2)', async () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  // No download of dependencies, and nothing run as code from a string.
+  assert.equal(/raw\.githubusercontent\.com|github\.com\/[^'"]*\/releases\/download/.test(src.replace(/\/\/[^\n]*/g, '')), false);
   assert.equal(/new Function\(|\beval\(/.test(src), false);
-  assert.equal(typeof JSON.parse(fs.readFileSync(BRAILLE, 'utf8')).tables, 'string');
-  let removed = 0, written = null;
-  // A kept file from another version is removed, the download is checked, and a bad download is not run or kept.
-  ai.aiLouisSetHost({ read: async () => 'old', remove: async () => { removed++; }, write: async c => { written = c; }, fetch: async () => 'tampered', text: k => k });
-  await assert.rejects(ai.aiEncode('braille', 'en-US', 'Hi'), /brailleBad/);
-  assert.equal(removed, 1); assert.equal(written, null);
-  // A good download is kept and used.
-  ai.aiLouisSetHost({ read: async () => null, remove: async () => {}, write: async c => { written = c; }, fetch: async () => fs.readFileSync(BRAILLE, 'utf8') });
+  assert.ok(ai.aiLouisTablesSize() > 500000);
+  assert.equal(fs.existsSync(path.join(__dirname, '..', 'braille-tables.json')), false);
   assert.equal((await ai.aiEncode('braille', 'en-US', 'Hello, world!')).text, '⠠⠓⠑⠇⠇⠕⠂⠀⠸⠺⠖');
-  assert.equal(ai.aiLouisHash(written), ai.AI_LOUIS_SHA256);
-  // Offline: braille fails; Japanese braille, Morse code and spelling alphabets do not need the tables.
-  ai.aiLouisSetHost({ read: async () => null, remove: async () => {}, write: async () => {}, fetch: async () => { throw new Error('offline'); } });
-  await assert.rejects(ai.aiEncode('braille', 'de-DE', 'Haus'), /offline/);
+  // Japanese braille, Morse code and spelling alphabets do not need liblouis.
   assert.equal((await ai.aiEncode('morse', 'en-US', 'SOS')).text, '... --- ...');
-  ai.aiLouisSetHost({ read: async () => fs.readFileSync(BRAILLE, 'utf8'), write: async () => {}, remove: async () => {}, fetch: async () => { throw new Error('no download in tests'); } });
 });
 
 test('Folders AI cannot access: AI actions find the folder of a note, case and slashes ignored', () => {
