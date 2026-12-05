@@ -24,6 +24,10 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
 
+## What’s new in 2.2.1
+
+- Fixes for Obsidian’s automated review of 2.2.0: the plugin description is within the 250-character limit again, and the formula panel’s reduced-motion style no longer uses `!important`. Nothing else changes.
+
 ## What’s new in 2.2.0
 
 - **Enter a formula…** (in the editor menu, **AI actions…** and the command palette) opens a panel for formulas. Type on the **mosaic**, a grid of cells with one symbol each: a numerator above a row of `−`, its denominator below, an exponent one row up, a subscript one row down. The formula is drawn as you type, computed at once (exact fractions, roots, Σ and ∏, trigonometric functions in radians or degrees, ±), and **Insert** writes it as `$…$` or `$$…$$` with its answer. See [Enter a formula](#enter-a-formula).

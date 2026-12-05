@@ -525,7 +525,8 @@ body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { con
 .nd-math-opt { display: inline-flex; align-items: center; gap: 4px; }
 .nd-math-wait { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
 .nd-math.is-busy .nd-math-restore { opacity: .6; }
-@media (prefers-reduced-motion: reduce) { .nd-math, .nd-math * { transition: none !important; animation: none !important; } }
+/* No important flag (Obsidian's guidelines): body + class outranks Obsidian's own button and toggle transitions, and plugin styles load after them. */
+@media (prefers-reduced-motion: reduce) { body .nd-math, body .nd-math *, body .nd-math *::before, body .nd-math *::after { transition: none; animation: none; } }
 .nd-math .cnc-hidden { display: none; }
 
 /* 2.2: Diagram or table… — the picker (5.12.4): filter, automatic, pinned, recent, nine groups, request. */
