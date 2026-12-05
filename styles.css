@@ -459,3 +459,7 @@ body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { con
 @media (prefers-reduced-motion: no-preference) { .cnc-tab.nd-tab-mini.is-busy { animation: cnc-breathe 1.6s ease-in-out infinite; } }
 .cnc-dock.nd-mini .nd-mini-open { cursor: pointer; touch-action: none; }
 .cnc-dock.nd-mini.is-dragging .nd-mini-open { cursor: grabbing; }
+/* Diagram or table…: "Use a tool" with a field for the tool's name, under the list. */
+.nd-free-row { display: flex; align-items: center; gap: var(--size-4-2); padding: var(--size-4-2) var(--size-4-3); border-top: 1px solid var(--background-modifier-border); }
+.nd-free-row label { flex: none; color: var(--text-muted); font-size: var(--font-ui-small); }
+.nd-free-row .nd-free-input { flex: 1; min-width: 0; }

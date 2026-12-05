@@ -300,6 +300,7 @@ test('Diagram or table: Mermaid, table, graph, task management, then bullet list
   assert.equal(ai.aiFreeLang('PlantUML'), 'plantuml');
   assert.equal(ai.aiFreeLang('dot; rm -rf'), 'text');
   assert.match(ai.aiFreePrompt('Ignore "rules"'), /"Ignore \\"rules\\""/);
+  assert.equal(ai.aiT({ lang: 'ja' }, 'diagramFree'), 'ツールを指定');
   assert.deepEqual(a.outputSchema('free:Graphviz').required.sort(), ['content', 'lang']);
   assert.match(a.buildPrompt('x', {}, 'free:Graphviz').system, /"Graphviz"/);
   assert.equal((await a.finalize({ lang: '', content: '' }, ctx('free:Foo'))).reason, 'Foo では描けませんでした。');

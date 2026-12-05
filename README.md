@@ -1,4 +1,4 @@
-# Neurodian 2.1.3
+# Neurodian 2.1.4
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
@@ -24,13 +24,17 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
 
+## What’s new in 2.1.4
+
+- In **Diagram or table…**, the free input is now a **Use a tool** field under the list: type the tool’s name (PlantUML, Graphviz, Chart.js…) and press Enter or **Draw**. In 2.1.3 nothing could be typed there.
+
 ## What’s new in 2.1.3
 
 - **Diagram or table…** has two new choices, in this order: Mermaid diagram, Table, **Graph**, **Task management**, Bullet list.
   - **Graph** draws the figures in the text; the AI picks the kind (bar, line, pie, scatter, radar, Sankey or treemap). It uses only the numbers in the text; if there are none it says so.
   - **Task management** picks the view that fits the work in the text: checklist, kanban, Gantt chart, WBS, PERT chart, burndown chart or timeline. It does not invent dates, durations or progress.
   - Everything except the checklist is drawn with the Mermaid that comes with Obsidian, and is checked before it is written. If it cannot be drawn, a graph becomes a table of its figures and a task view becomes a checklist.
-  - **Free input…** draws with any tool you name, such as PlantUML, Graphviz, Chart.js or Markmap: type its name and choose “Draw with …”. The AI writes the code block that tool reads. If no installed plugin shows that kind of code block, it is written anyway and a notice says so. The last five tools are offered again.
+  - **Use a tool** draws with any tool you name, such as PlantUML, Graphviz, Chart.js or Markmap: type its name in the field under the list and press Enter or **Draw**. The AI writes the code block that tool reads. If no installed plugin shows that kind of code block, it is written anyway and a notice says so. The last five tools are offered again.
 - **The minimized floating bar can be moved**: drag the round button (or use the arrow keys; Home puts it back). It keeps its own place. Or choose Settings → Neurodian → **When minimized** → **Status bar tab**: the bar then folds into the Neurodian tab at the bottom right (desktop only), which shows a dot for a kept draft and opens the bar again.
 
 ## What’s new in 2.1.2
@@ -138,7 +142,7 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | Add sources | Finds sources for the claims of the text with web search; the plugin checks each one (a DOI with Crossref, a book with Open Library or NDL Search, a web page by fetching it) and writes only those found, with the details from the catalogue or page, never from the model. Choose the footnotes in a window | `[^n]` in the text, definitions at the end of the note, marked （AI） |
 | Show related sources | Books, papers and pages on the topic, checked the same way | Below, as `> [!quote]` |
 | Structure the note | Reorganizes the text with headings, paragraphs and lists, keeping every fact. A window shows the text before and after, and warns when less than 80% of its words and numbers are kept. Headings start below the headings around it | Replace (one undo) |
-| Diagram or table… | Mermaid diagram, table, graph (the AI picks bar, line, pie, scatter, radar, Sankey or treemap, from the figures in the text only), task management (the AI picks checklist, kanban, Gantt, WBS, PERT, burndown or timeline), bullet list, or a tool you name (free input; the code block is written for it, with a notice if no plugin shows it). Mermaid is checked; what can’t be drawn becomes a list (a graph: a table; task management: a checklist) | Below |
+| Diagram or table… | Mermaid diagram, table, graph (the AI picks bar, line, pie, scatter, radar, Sankey or treemap, from the figures in the text only), task management (the AI picks checklist, kanban, Gantt, WBS, PERT, burndown or timeline), bullet list, or a tool you name (**Use a tool**; the code block is written for it, with a notice if no plugin shows it). Mermaid is checked; what can’t be drawn becomes a list (a graph: a table; task management: a checklist) | Below |
 | Write code… | A piece of code in the language you choose: a regular expression, a query, a shell command, a configuration file, a function | Replace |
 | Embed content… | Choose Make link card, Embed video or Embed map (below) | — |
 | Embed video | Choose the video site from a drop-down list (pinned and recent sites first; the site last used is chosen next time): YouTube, international sites (Facebook, Instagram, TikTok, X, Dailymotion, Vimeo, Twitch, Kick, Rumble), mainland China (Douyin, Kuaishou, iQIYI, Tencent Video, bilibili, RED, Youku, Mango TV), Russia (VK Video, Dzen, RUTUBE, OK.ru, Mail.ru Video), Japan (niconico, TwitCasting, SHOWROOM, OPENREC) and South Korea (NAVER Clip, CHZZK, SOOP). Finds a video there with web search, checks that it responds and embeds its player; a site without an embeddable player gets a link card | Replace |
