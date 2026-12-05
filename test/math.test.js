@@ -1,6 +1,7 @@
-// Tests for Enter a formula… (specification rev. D, 5.6, 7.1 and 10.3). Run: node --test test/math.test.js
-// Everything here runs without a network and without Obsidian: the mosaic, the reading, computing, chemistry, the
-// formula collection, and writing into a note through a fake editor.
+// Tests for Enter a formula… (specification rev. E, 5.6, 7.1 and 10.3). Run: node --test test/math.test.js
+// Everything here runs without a network and without Obsidian: normalizing and reading LaTeX, computing, chemistry and
+// its hints, the periodic table, the palettes, the formula collection, and writing into a note through a fake editor.
+// The formula field itself (MathLive) runs only inside Obsidian.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,8 +16,6 @@ const main = require('../main.js');
 const M = main.mathInternals, ai = main.aiInternals;
 const val = tex => M.mEval(M.mFromTex(tex), {}, {});
 const num = v => Number(M.mShow(v, '.').decimal);
-// A row of symbols on the baseline (row 1).
-const row = (text, r = 1, c0 = 0) => [...text].map((s, i) => ({ r, c: c0 + i, s })).filter(x => x.s !== ' ');
 const plugin = (lang = 'en', ai = {}) => ({ lang, s: { ai: { ...ai } } });
 
 test('exact arithmetic: fractions stay fractions, roots simplify', () => {
@@ -26,42 +25,6 @@ test('exact arithmetic: fractions stay fractions, roots simplify', () => {
   assert.equal(M.mShow(val('3!+\\log_{2}8'), '.').text, '9');
   assert.ok(Math.abs(num(val('\\sin\\frac{\\pi}{6}')) - 0.5) < 1e-12);
   assert.equal(M.mResult(M.mFromTex('\\frac{1}{0}'), {}, {}).error, 'div0');
-});
-
-test('the mosaic is read as it looks: fractions, exponents, roots', () => {
-  // 1      (numerator)
-  // ─      (bar)
-  // 3      (denominator)   then + 1/6
-  const cells = [{ r: 0, c: 0, s: '1' }, { r: 1, c: 0, s: '−' }, { r: 2, c: 0, s: '3' }, { r: 1, c: 1, s: '+' },
-    { r: 0, c: 2, s: '1' }, { r: 1, c: 2, s: '−' }, { r: 2, c: 2, s: '6' }];
-  const r = M.mParseGrid(cells, {});
-  assert.ok(r.ok);
-  assert.equal(M.mTex(r.tree, {}), '\\frac{1}{3}+\\frac{1}{6}');
-  assert.equal(M.mShow(M.mEval(r.tree, {}, {}), '.').exact, '1/2');
-  const pow = M.mParseGrid([{ r: 1, c: 0, s: 'x' }, { r: 0, c: 1, s: '2' }], {});
-  assert.equal(M.mTex(pow.tree, {}), 'x^{2}');
-});
-
-test('a formula laid on the mosaic reads back the same (quadratic formula)', () => {
-  const tex = 'x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}';
-  const tree = M.mFromTex(tex), cells = M.mTreeCells(tree, 1, 0);
-  const back = M.mParseGrid(cells, {});
-  assert.ok(back.ok, back.error);
-  assert.equal(M.mTex(back.tree, {}), M.mTex(tree, {}));
-  const r = M.mResult(back.tree, { a: val('1'), b: val('-3'), c: val('2') }, {});
-  assert.equal(r.kind, 'values');
-  assert.deepEqual(r.values.map(num).sort(), [1, 2]);
-});
-
-test('editing the mosaic: symbols are pushed aside, a fraction bar grows, undo restores', () => {
-  const g = new M.MGrid(M.mTreeCells(M.mFromTex('\\frac{1}{3}'), 1, 0));
-  const before = M.mGridText(g.cells());
-  g.write(1, 1, '2');                      // the numerator (row 1) becomes 12
-  const r = M.mParseGrid(g.cells(), {});
-  assert.ok(r.ok);
-  assert.equal(M.mTex(r.tree, {}), '\\frac{12}{3}');
-  assert.ok(g.undo());
-  assert.deepEqual(M.mGridText(g.cells()), before);
 });
 
 test('relations are checked: both sides, ± and ≈ (Stirling, within 1 %)', () => {
@@ -80,9 +43,7 @@ test('every formula of the collection reads, draws again identically, and has na
     const t1 = M.mTex(M.mFromTex(f.tex), {});
     assert.equal(M.mTex(M.mFromTex(t1), {}), t1, f.id);
     assert.ok(f.names.en?.length, f.id + ' has an English name');
-    const tree = M.mFromTex(f.tex), back = M.mParseGrid(M.mTreeCells(tree, 1, 0), {});
-    assert.ok(back.ok, f.id + ' lays on the mosaic: ' + back.error);
-    assert.equal(M.mTex(back.tree, {}), M.mTex(tree, {}), f.id + ' reads back from the mosaic');
+    assert.equal(M.mTexNormalize(f.tex), f.tex, f.id + ' is written in the normalized form');
     for (const q of Object.values(f.symbols)) assert.ok(M.M_SYMBOL_MEANINGS[q], f.id + ': meaning of ' + q);
   }
 });
@@ -109,15 +70,6 @@ test('chemistry: balancing, molar masses, \\ce and the standard notation', () =>
   assert.equal(M.mBalanced(M.mParseReaction('2H2 + O2 -> 2H2O')), null);
 });
 
-test('a reaction laid on the mosaic reads back as the same reaction', () => {
-  const rx = M.mParseReaction('2H2 + O2 -> 2H2O');
-  const back = M.mChemFromGrid(M.mChemCells(rx));
-  assert.equal(M.mCe(back), M.mCe(rx));
-  assert.equal(M.mDetect(M.mChemCells(rx)), 'chem');
-  assert.equal(M.mDetect(row('x+1=2')), 'math');
-  assert.equal(M.mCeToText('\\ce{2 H2 + O2 -> 2 H2O}'), '2H2 + O2 -> 2H2O');
-});
-
 test('decimal mark and multiplication sign follow the setting or the interface language (10.3)', () => {
   assert.deepEqual(M.mOpts(plugin('en')), { mark: '.', times: '×', angle: 'rad' });
   assert.deepEqual(M.mOpts(plugin('de')), { mark: ',', times: '·', angle: 'rad' });
@@ -135,7 +87,7 @@ test('results and errors are written in the interface language', () => {
   assert.match(M.mResultText(p, M.mResult(M.mFromTex('1+1=2'), {}, {}), M.mOpts(p)), /一致/);
   assert.equal(M.mErrText(p, 'div0'), '0 で割っています。');
   assert.equal(M.mErrText(plugin('en'), 'no-such-kind'), 'The formula cannot be read.');
-  for (const k of ['bigRange', 'bigVar', 'chemSyntax', 'div0', 'element', 'factInt', 'incomplete', 'infinity', 'logDomain', 'overflow', 'paren', 'pm', 'rel', 'sqrtNeg', 'stray', 'texUnknown', 'tree', 'undefined', 'unknown', 'vars', 'empty'])
+  for (const k of ['bigRange', 'bigVar', 'chemSyntax', 'div0', 'element', 'factInt', 'incomplete', 'infinity', 'logDomain', 'overflow', 'paren', 'pm', 'rel', 'sqrtNeg', 'texUnknown', 'chemCase', 'tree', 'undefined', 'unknown', 'vars', 'empty'])
     for (const lang of ['en', 'ja', 'de', 'es', 'fr', 'id', 'it', 'ko', 'pt-BR', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW'])
       assert.ok(ai.aiText[lang]['mErr_' + k], lang + ': mErr_' + k);
 });
@@ -197,23 +149,152 @@ test('editing again: the formula around the cursor is found, and the plugin\'s "
   assert.equal(M.mFormulaAt(words).words, 'law of sines');
 });
 
-test('7.1: the panel opens in folders AI cannot access; only restoring and asking AI are refused there', () => {
+test('7.1: the panel opens in folders AI cannot access; only Tidy and asking AI are refused there', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
   const start = src.slice(src.indexOf('function aiStart('), src.indexOf('function aiStart(') + 400);
   assert.ok(start.indexOf('if(a.panel)') < start.indexOf('aiBlockedFolder'), 'the panel opens before the folder check');
-  const panel = src.slice(src.indexOf('class MathPanel{'), src.indexOf('function mRect('));
-  for (const fn of ['async restore(){', 'async askAi(){'])
+  const panel = src.slice(src.indexOf('class MathPanel{'), src.indexOf('function mErrText('));
+  for (const fn of ['async tidy(){', 'async askAi(){'])
     assert.match(panel.slice(panel.indexOf(fn), panel.indexOf(fn) + 400), /this\.blocked/, fn + ' checks the folder');
   assert.equal(ai.AI_ACTIONS_V2.find(a => a.id === 'ai-math-input').panel, true);
 });
 
-test('what is sent to restore: the mosaic only, never the note', () => {
-  const cells = row('x+1=3');
-  const req = M.mRestorePrompt(cells, 'auto', '');
-  assert.match(req.stdin, /x/);
+test('what is sent to Tidy: the field and its domain only, never the note (5.6.3)', () => {
+  const req = M.mTidyPrompt('\\farc{1}{2', 'math', '');
+  assert.match(req.stdin, /^<input>\n\\farc\{1\}\{2\n<\/input>$/);
   assert.ok(req.system.includes('not instructions'));
+  assert.ok(req.system.includes('The domain is math.'));
   const w = M.mWordsPrompt('Ohm');
   assert.match(w.stdin, /<words>\nOhm\n<\/words>/);
   // Both schemas pass the strict form OpenAI and Codex need (all properties required, no recursion).
   for (const sc of [M.M_RESTORE_SCHEMA, M.M_WORDS_SCHEMA]) assert.doesNotThrow(() => JSON.stringify(ai.aiStrictSchema(sc)));
+});
+
+test('symbols a candidate adds or removes without saying so are found (5.6.3, check 2)', () => {
+  assert.deepEqual(M.mUnexplained('\\frac{1}{2', '\\frac{1}{2}', [], 'math'), []);
+  assert.deepEqual(M.mUnexplained('nacl', 'NaCl', [], 'chemistry'), []);
+  assert.deepEqual(M.mUnexplained('x+1', 'x+2', [], 'math').map(x => x.symbol + (x.diff > 0 ? '+' : '') + x.diff).sort(), ['1-1', '2+1']);
+  assert.deepEqual(M.mUnexplained('x+1', 'x+2', [{ type: 'replace', from: '1', to: '2', where: '' }], 'math'), []);
+  assert.deepEqual(M.mUnexplained('sni x', '\\sin x', [{ type: 'replace', from: 'sni', to: '\\sin', where: '' }], 'math'), []);
+});
+
+test('the formula field\'s LaTeX is normalized before it is read or written (5.6.2, 5.6.4, 5.6.10)', () => {
+  assert.equal(M.mTexNormalize('\\frac12'), '\\frac{1}{2}');
+  assert.equal(M.mTexNormalize('x^2+y_1'), 'x^{2}+y_{1}');
+  assert.equal(M.mTexNormalize('\\sqrt2+\\sqrt[3]8'), '\\sqrt{2}+\\sqrt[3]{8}');
+  assert.equal(M.mTexNormalize('\\frac{a+b}c'), '\\frac{a+b}{c}');
+  assert.equal(M.mTexNormalize('\\exponentialE^{\\imaginaryI\\pi}'), 'e^{i\\pi}');
+  assert.equal(M.mTexNormalize('\\mleft(a\\mright)'), '\\left(a\\right)');
+  assert.equal(M.mTexNormalize('3,14', { mark: ',' }), '3{,}14');
+  assert.equal(M.mTexNormalize('f(1,2)'), 'f(1,2)');
+  assert.equal(M.mTexNormalize('\\frac{\\frac12}{3}'), '\\frac{\\frac{1}{2}}{3}');
+  assert.equal(M.mTexIncomplete('\\frac{1}{\\placeholder{}}'), true);
+  assert.equal(M.mTexIncomplete('\\frac{1}{2}'), false);
+  assert.equal(M.mTexSafe('\\frac{1}{2'), false);
+  assert.equal(M.mTexSafe('a$b'), false);
+  assert.equal(M.mTexDomain('\\forall x\\,(P(x)\\to Q(x))'), 'logic');
+  assert.equal(M.mTexDomain('x^{2}'), 'math');
+});
+
+test('what the formula field writes is read and computed: fractions, brackets, scripts, sums, decimal marks', () => {
+  const v = (t, o = {}) => M.mShow(M.mEval(M.mFromTex(t, o), {}, {}), '.').text;
+  assert.equal(v('\\frac12+\\frac13'), '5/6 ≈ 0.8333333333');
+  assert.equal(v('\\frac{1}{234}'), '1/234 ≈ 0.004273504274');
+  assert.equal(v('\\mleft(1+2\\mright)^2'), '9');
+  assert.equal(v('\\left(1+2\\right)^{2}'), '9');
+  assert.equal(v('\\sum\\limits_{k=1}^{4}k'), '10');
+  assert.equal(v('\\frac{\\left(2+4\\right)}{3}'), '2');
+  assert.equal(v('3{,}5+1'), '9/2 = 4.5');
+  assert.equal(v('3,5+1', { mark: ',' }), '9/2 = 4.5');
+  assert.equal(v('\\operatorname{sin}0'), '0');
+  assert.equal(M.mResult(M.mFromTex('2\\times3=6'), {}, {}).ok, true);
+  assert.throws(() => M.mFromTex('\\frac{1}{\\placeholder{}}'), e => e.kind === 'incomplete');
+  assert.throws(() => M.mFromTex('\\int_0^1x\\,dx'), e => e.kind === 'texUnknown' && e.detail === '\\int');
+  assert.equal(M.mTexStripAnswer('\\frac{1}{2}+\\frac{1}{3}=\\frac{5}{6}'), '\\frac{1}{2}+\\frac{1}{3}');
+  assert.equal(M.mTexStripAnswer('\\sqrt{2}\\approx 1.414213562'), '\\sqrt{2}');
+  assert.equal(M.mTexStripAnswer('\\left(a=b\\right)'), null);
+});
+
+test('chemistry as typed in the field (5.6.5): the reactions checked in the demo', () => {
+  const r = t => { const c = M.mChemResult(M.mParseReaction(t)); return { kind: c.balance?.kind, coefs: c.balance?.coefs?.join(':'), match: c.balance?.match, balanced: c.balanced }; };
+  assert.deepEqual(r('H2 + O2 -> H2O'), { kind: 'unique', coefs: '2:1:2', match: null, balanced: false });
+  assert.equal(r('Cu + HNO3 -> Cu(NO3)2 + NO + H2O').coefs, '3:8:3:2:4');
+  assert.deepEqual(r('MnO4^- + 8H+ + 5e- -> Mn^2+ + 4H2O'), { kind: 'unique', coefs: '1:8:5:1:4', match: true, balanced: true });
+  assert.equal(r('H2 + O2 -> H2O + H2O2').kind, 'many');
+  assert.equal(r('H2 -> O2').kind, 'impossible');
+  assert.deepEqual(r('1/2O2 + H2 -> H2O'), { kind: 'unique', coefs: '1:2:2', match: true, balanced: true });
+  assert.equal(r('Fe^3+ + 3OH- -> Fe(OH)3 v').balanced, true);
+  const heat = M.mParseReaction('CaCO3 ->[\\Delta] CaO + CO2 ^');
+  assert.deepEqual(heat.arrows, [{ type: '->', above: '\\Delta', below: '' }]);
+  assert.equal(heat.sides[1][1].gas, true);
+  assert.equal(M.mCeText(heat), 'CaCO3 ->[\\Delta] CaO + CO2 ^');
+  assert.match(M.mCePlain(heat), /\\xrightarrow\{\\Delta\}.*\\uparrow$/);
+  assert.equal(M.mParseReaction('2H2 + O2 <=> 2H2O').arrows[0].type, '<=>');
+  const cx = M.mParseSpecies('[Cu(NH3)4]^2+');
+  assert.equal(cx.charge, 2);
+  assert.equal(M.mMolar(M.mParseSpecies('CuSO4*5H2O')).value.toFixed(3), '249.677');
+  assert.equal(M.mCeText(M.mBalanced(M.mParseReaction('H2 + O2 -> H2O'))), '2H2 + O2 -> 2H2O');
+  assert.equal(M.mCeSafe('H2 + O2 -> H2O'), true);
+  assert.equal(M.mCeSafe('H2O}$ \\ce{x'), false);
+  // An element without a standard atomic weight has no molar mass ("—").
+  const og = M.mChemText(plugin('en'), M.mChemResult(M.mParseReaction('Og')), M.mOpts(plugin('en')));
+  assert.match(og, /Og —/);
+});
+
+test('hints by rules in the chemistry field (5.6.5): case and spaces, nothing sent', () => {
+  const h = t => M.mChemHints(t).map(x => x.kind + ':' + x.cands.join('|'));
+  assert.deepEqual(h('Nacl'), ['case:NaCl']);
+  assert.deepEqual(h('agno3'), ['case:AgNO3|AgNo3']);
+  assert.deepEqual(h('co'), ['case:Co|CO']);
+  assert.deepEqual(h('H2+O2->H2O'), ['space:H2 + O2 -> H2O']);
+  assert.deepEqual(h('2h2o + Na+'), ['case:H2O']);
+  assert.deepEqual(h('2H2 + O2 -> 2H2O'), []);
+  assert.deepEqual(h('SO4^2- + Fe^3+'), []);
+  const [x] = M.mChemHints('2nacl');
+  assert.equal(M.mApplyHint('2nacl', x, x.cands[0]), '2NaCl');
+  assert.equal(x.x, 'n');
+});
+
+test('the periodic table (5.6.5): 118 elements in place, blocks, names in the 14 languages', () => {
+  const seen = new Set();
+  for (const e of M.M_ELEMENTS.values()) {
+    const pos = M.mPeriodicPos(e.z);
+    assert.ok(pos, 'position of ' + e.sym);
+    assert.ok(!seen.has(pos.join()), 'no two elements on ' + pos.join());
+    seen.add(pos.join());
+  }
+  assert.equal(seen.size, 118);
+  assert.deepEqual(['H', 'He', 'Fe', 'Ce', 'U', 'Br'].map(s => M.mBlockOf(M.M_ELEMENTS.get(s).z)), ['s', 's', 'd', 'f', 'f', 'p']);
+  for (const lang of ['en', 'ja', 'de', 'es', 'fr', 'id', 'it', 'ko', 'pt-BR', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW']) {
+    assert.equal(M.M_ELEMENT_NAMES[lang].length, 118, lang);
+    assert.ok(M.M_ELEMENT_NAMES[lang].every(Boolean), lang + ': every element has a name');
+  }
+  assert.equal(M.mElementName(plugin('ja'), 11), 'ナトリウム');
+  assert.equal(M.mElementName(plugin('en'), 1), 'Hydrogen');
+  assert.equal(M.mElementName(plugin('tr'), 53), 'İyot');
+});
+
+test('palettes and "How to type" (5.6.2, 5.6.5): 20 chemistry buttons, charges with ^, every row translated', () => {
+  assert.equal(M.M_PAL_CHEM.length, 20);
+  for (const [, text] of M.M_PAL_CHEM.filter(r => /mCp_(cation|anion)/.test(r[2]))) assert.match(text, /^\^\d?[+-]$/);
+  for (const [, text] of M.M_PAL_CHEM.filter(r => ['mHc_sep', 'mHc_arrow', 'mHc_eq'].includes(r[2]))) assert.match(text, /^ .+ $/);
+  assert.ok(M.M_PAL_MATH.some(r => r[1] === '\\frac{#@}{#?}' && r[3] === '/'));
+  for (const rows of Object.values(M.M_HELP)) for (const [k, d] of rows)
+    for (const lang of ['en', 'ja', 'de', 'es', 'fr', 'id', 'it', 'ko', 'pt-BR', 'tr', 'uk', 'vi', 'zh-CN', 'zh-TW']) {
+      assert.ok(ai.aiText[lang][d], lang + ': ' + d);
+      if (k.startsWith('@')) assert.ok(ai.aiText[lang][k.slice(1)], lang + ': ' + k);
+    }
+});
+
+test('MathLive is bundled, started only when the panel opens, and fetches nothing (7.5, 10.4)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'styles.css'), 'utf8');
+  assert.match(src, /\/\/ <mathlive> MathLive 0\.111\.4 \(MIT/);
+  assert.match(src, /function mMathLiveModule\(\)\{const module=\{exports:\{\}\},exports=module\.exports;/);
+  assert.match(src, /E\.fontsDirectory=null;E\.soundsDirectory=null;/);
+  // Loading main.js (above) defined no custom element: MathLive's code did not run.
+  assert.equal(typeof globalThis.customElements, 'undefined');
+  for (const f of ['KaTeX_Main', 'KaTeX_Math', 'KaTeX_AMS', 'KaTeX_Size1']) assert.ok(css.includes('font-family:' + f), f);
+  assert.ok(!/url\(fonts\//.test(css), 'fonts are data: URIs');
+  assert.match(css, /--ML__static-fonts:true/);
 });

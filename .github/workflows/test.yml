@@ -1,6 +1,6 @@
 name: Tests
 
-# Runs the tests of the AI actions and of Enter a formula… (specification rev. D, 12.3) on every push and pull request.
+# Runs the tests of the AI actions and of Enter a formula… (specification rev. E, 12) on every push and pull request.
 # They need nothing but Node: main.js is loaded with a stand-in for the obsidian module, and nothing goes to the network.
 on:
   push:

@@ -24,6 +24,17 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
 
+## What’s new in 2.3.0
+
+- **Enter a formula…** no longer uses the mosaic (specification rev. E). See [Enter a formula](#enter-a-formula).
+  - **Mathematics and logic** are typed in a **formula field** (MathLive): `/` makes a fraction of the term before it, `^` an exponent, `_` a subscript, and → or Tab leaves them. A **LaTeX field** below shows the same formula and can be edited; the two follow each other.
+  - **Chemistry** is typed on one line, such as `2H2 + O2 -> 2H2O`, and drawn with `\ce{}` as you type. A palette of 20 symbols and a **periodic table** (118 elements, their names in the interface language, atomic weights, blocks in colour) help you type. Hints by rules point out lower-case element symbols (`nacl` → `NaCl`; `co` → `Co` or `CO`) and a `+` without spaces, without sending anything.
+  - **Palettes** of symbols show each symbol’s name and how to type it. **? How to type** lists the keys of each field; it opens by itself the first time (can be turned off).
+  - **Tidy with AI** replaces Restore with AI: it sends only what is in the field and the field chosen, and only when you press it.
+  - MathLive and its fonts are in `main.js` and `styles.css`: nothing is downloaded. It starts only when the panel first opens.
+- **Embed content…**: link cards for **Medium**, **note**, **Bluesky** and **Twitch**; the sites are listed by estimated number of users.
+- The thinking-effort button sits right after the model it applies to.
+
 ## What’s new in 2.2.2
 
 - **New accent colour**: the accent is now a light blue, #7EC7D8 in dark mode and a deeper #237A8E in light mode (text on it keeps 4.5:1 or more). The text being processed by an AI action and its progress use the same colour instead of purple.
@@ -78,7 +89,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 ## What’s new in 2.1.2
 
-- **Make link card** asks what to link to: the **Official website** (as before), **Wikipedia** (in Obsidian’s language), **Encyclopædia Britannica**, or the official account on Facebook, YouTube, Instagram, WeChat, TikTok, Douyin, QQ, Weibo, Kuaishou, X (Twitter), Snapchat or Telegram. The choice is remembered.
+- **Make link card** asks what to link to: the **Official website** (as before), or, in order of estimated users, Facebook, Instagram, YouTube, TikTok, **Wikipedia** (in Obsidian’s language), WeChat, Telegram, Snapchat, Douyin, Kuaishou, X (Twitter), Weibo, QQ, Twitch, Medium, note, **Encyclopædia Britannica** or Bluesky (an official account on the social networks and blogs). The choice is remembered.
 - **Embed…** is now **Embed content…**, first in its group. **Structure the note** comes first in its group, above Add tags and links.
 - **Explain in detail** always searches the web.
 - The floating bar has its own buttons for **thinking effort** (bars show the level: more bars, more thinking), **display** (floating, sidebars, bottom, full page) and **Minimize**, which folds the bar into a round button at its corner (the draft is kept; a dot shows there is one).
@@ -106,7 +117,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Neurodian-2.2.0.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/2.2.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Neurodian-2.3.0.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/2.3.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Neurodian under **Community plugins**.
 4. Open a Markdown note, click the **Neurodian** tab in the status bar, and choose a provider.
 
@@ -186,7 +197,7 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | Embed content… | Choose Make link card, Embed video or Embed map (below) | — |
 | Embed video | Choose the video site from a drop-down list (pinned and recent sites first; the site last used is chosen next time): YouTube, international sites (Facebook, Instagram, TikTok, X, Dailymotion, Vimeo, Twitch, Kick, Rumble), mainland China (Douyin, Kuaishou, iQIYI, Tencent Video, bilibili, RED, Youku, Mango TV), Russia (VK Video, Dzen, RUTUBE, OK.ru, Mail.ru Video), Japan (niconico, TwitCasting, SHOWROOM, OPENREC) and South Korea (NAVER Clip, CHZZK, SOOP). Finds a video there with web search, checks that it responds and embeds its player; a site without an embeddable player gets a link card | Replace |
 | Embed map | Choose the map service from a drop-down list, as in Embed video (Google Maps by default; the service last used is chosen next time): Baidu Maps, Google Maps, KakaoMap, Waze, Yahoo! MAP, Yandex Maps, 2GIS. Embeds the map of the place with a link to open it in that service. Waze needs coordinates: when they are not known, only the link is written | Replace |
-| Make link card | First choose what to link to: the official website (the default), Wikipedia in Obsidian’s language (English when there is no article), Encyclopædia Britannica, or the official account on Facebook, YouTube, Instagram, WeChat, TikTok, Douyin, QQ, Weibo, Kuaishou, X (Twitter), Snapchat or Telegram (only accounts of companies, organizations and public figures, never of private people; the page found must be on that service). For the official website: finds the official site for keywords (or takes a URL); for a song or a video, the video on the video site last used in Embed video, embedded as that action does (the official site when it is not there). Checks that it responds and makes a card with the page’s title, description and image (a page without them gets a card titled with the keywords). A line of its own becomes a card, with a blank line kept below it; words inside a sentence become an ordinary link | Replace |
+| Make link card | First choose what to link to: the official website (the default), Wikipedia in Obsidian’s language (English when there is no article), Encyclopædia Britannica, or the official account on Facebook, Instagram, YouTube, TikTok, WeChat, Telegram, Snapchat, Douyin, Kuaishou, X (Twitter), Weibo, QQ, Twitch, Medium, note or Bluesky (the menu lists them in order of estimated users; only accounts of companies, organizations and public figures, never of private people; the page found must be on that service). For the official website: finds the official site for keywords (or takes a URL); for a song or a video, the video on the video site last used in Embed video, embedded as that action does (the official site when it is not there). Checks that it responds and makes a card with the page’s title, description and image (a page without them gets a card titled with the keywords). A line of its own becomes a card, with a blank line kept below it; words inside a sentence become an ordinary link | Replace |
 
 - Nothing is written into the note while an action runs. The range is highlighted and followed by a spinner and the time so far (“AI is working… 5s”, or “Waiting for its turn…”); the status bar shows how many actions are running. The × next to it cancels that action, and **Cancel AI actions** cancels all of them.
 - The language picker of Translate… lists pinned languages, the last five you used, then all languages by region; search by name, English name or language code (for example “serbian” or “sr”). Pin a language with its pin button or ⌘P (Ctrl+P), and remove one from the recent languages with its × button or ⌘⌫ (Ctrl+Backspace). The most widely spoken languages are in bold.
@@ -215,7 +226,7 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | The linked URL | That URL’s server | When a link card is made (checking it responds, reading its title) |
 | The video URL | YouTube (oEmbed) | When a video is embedded |
 | The place name | Google Maps | Each time the map is shown |
-| The symbols of the mosaic and their positions, and the field chosen | The provider for formulas (Settings → AI actions → Enter a formula…; the AI actions’ provider by default) | **Restore with AI** in Enter a formula… (or after each change, if **Restore automatically** is on) |
+| What is in the LaTeX field or the chemistry field, and the field chosen (mathematics, chemistry or logic) | The provider for formulas (Settings → AI actions → Enter a formula…; the AI actions’ provider by default) | Only when you press **Tidy with AI** in Enter a formula… |
 | The words typed in the Words tab of Enter a formula… | Wikidata (`www.wikidata.org`) | When the built-in collection does not know them and you choose **Search Wikidata** (can be turned off) |
 | The same words | The provider for formulas | When you choose **Ask AI** |
 
@@ -251,23 +262,25 @@ Settings stay in the vault (`.obsidian/plugins/note-cli/data.json`); API keys ar
 
 **Enter a formula…** opens a panel at the bottom right of the editor (drag it by its handle, or move it with the arrow keys; Home puts it back). With the cursor on a formula of the note (`$…$`, a `$$` block or `\ce{…}`), the panel opens with that formula, and **Insert** replaces it; a selection that is not a formula is searched in the Words tab.
 
-**The mosaic.** One symbol per cell. Arrow keys move; typing writes; symbols in the way are pushed to the right (and lit for a moment); **Insert** switches to overwriting. Space opens an empty column, Backspace and Delete erase, Alt + arrows move the selection (or the symbol) one cell, Shift + arrows select, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z undo and redo. With the mouse, drag a symbol to move it, drag from an empty cell to select, drag a selection to move it, and double-click a symbol to select the structure it belongs to (a fraction, a root). On touch screens, press and hold to drag.
+**The formula field** (mathematics and logic). Type as you would write: `/` makes the term before it the numerator and moves to the denominator (a selection, or a bracket and what is in it, becomes the numerator), `^` an exponent, `_` a subscript; → or Tab leaves a denominator, exponent or subscript. `\` and a name, then Enter, enters a LaTeX command (`\alpha`, `\frac`); `sqrt` and `pi` typed as words become √ and π. The **LaTeX field** below holds the same formula: what is written there shows in the formula field, and what cannot be drawn is shown in red while the formula field keeps the last version that could be. **? How to type** (beside each field) lists the keys; Esc closes it. It opens by itself the first time each field is used (Settings → AI actions → Enter a formula… can stop this).
 
-- A fraction: the numerator above a row of `−`, the denominator below it. The line grows by itself when the numerator or the denominator grows.
-- An exponent one row up and to the right; a subscript one row down. `√` takes everything up to the next empty column (or a group in brackets). `Σ` and `∏` take their bounds above and below.
-- The field (mathematics, chemistry, logic) is detected, or chosen at the top.
+**Palettes.** Buttons for operators, relations, fractions, roots, Σ, ∏, ∫, Greek letters and, for logic, ∧ ∨ ¬ → ↔ ∀ ∃ ⊢ ⊨ ⊤ ⊥. Each shows its name and how to type it, and enters its symbol at the cursor.
+
+- The field (mathematics, chemistry, logic) is chosen at the top.
 
 **Computing.** Fractions and roots stay exact (`1/3 + 1/6 = 1/2`, `√2 · √8 = 4`); other values are shown to 10 significant digits. `sin`, `cos`, `tan` use radians or degrees (the **rad / deg** button, remembered). Σ and ∏ to ∞ are approximated by their partial sum of 20 000 terms and marked ≈. An equation whose sides can both be computed shows whether they agree: exactly for exact values, to a relative 10⁻⁹ with decimals, 10⁻⁴ with approximations, and 1 % for `≈`. **This is a numeric check, not a proof**: `sin(π/6)` shows `0.5` because the tiny error of the decimal calculation is rounded away. `x = …` with an unknown `x` is solved by computing its right side (both values with ±). **Values…** gives letters values, and the answer follows each keystroke.
 
-**Chemistry.** Type `CH4 + O2 -> CO2 + H2O` on the mosaic or in the Words tab (`→`, `⇌`, `⇄`; charges as `Fe^3+` or above right; states `(aq)`, `(s)`, `(l)`, `(g)`; hydrates with `·`). The panel says whether the equation is balanced, gives its coefficients (or says there are several or none), and lists molar masses; with **With the answer**, an unbalanced equation is inserted with its coefficients. Elements without a standard atomic weight use the mass number of their longest-lived isotope, marked *.
+**Chemistry.** Type one line, such as `CH4 + O2 -> CO2 + H2O`; it is drawn with `\ce{}` as you type (or in the standard notation when mhchem is not available). Substances are separated by ` + ` with spaces; charges right after the substance (`Na+`, `Cl-`, `SO4^2-`); arrows `->`, `<=>`, `<-->`, with a condition above (`->[\Delta]`); states `(s)`, `(l)`, `(g)`, `(aq)`; hydrates with `*` (`CuSO4*5H2O`); `^` and `v` after a space for a gas given off and a precipitate; `e-` for electrons; coefficients may be fractions (`1/2O2`). The **Symbols** palette has these 20 notations, and the **Periodic table** palette enters an element (its name in the interface language, atomic weight and block are shown on each cell). **Hints by rules**, sending nothing: an element symbol starting with a small letter gets candidates (`nacl` → `NaCl`; `agno3` → `AgNO3`, `AgNo3`; `co` → `Co`, `CO`, rare elements last), and a `+` between substances without spaces is pointed out. The panel says whether the equation is balanced, gives its coefficients (or says there are several or none; **Apply the coefficients** writes them), and lists molar masses; with **With the answer**, an unbalanced equation is inserted with its coefficients. Elements without a standard atomic weight have no molar mass: they show “—”.
 
 **Words.** Formula names are matched in the interface language and in English against the built-in collection: 52 formulas of mathematics, statistics and physics, each checked with numbers when the plugin is built. Their names, aliases and the meanings of their symbols come from [Wikidata](https://www.wikidata.org/) (CC0). **Search Wikidata** looks further (the words only), and **Ask AI** asks the provider for formulas; a formula written by AI gets a footnote saying so (can be turned off).
 
-**Restore with AI** (Enter) sends the mosaic (the symbols and their positions, never the note) to the provider for formulas, and shows up to three candidates that draw correctly, with the changes each made; symbols added or removed without a stated change are pointed out. Choose one to put it on the mosaic.
+**Tidy with AI** sends what is in the field (the LaTeX, or the line of chemistry; never the note) and the field chosen to the provider for formulas, only when you press it, and shows up to three candidates that draw correctly, with the changes each made; symbols added or removed without a stated change are pointed out. Choose one to put it in the field.
 
-**Insert** (Ctrl/Cmd+Enter) writes the formula as its own line (`$$…$$`) or in the text (`$…$`), with its answer (`= 5/6`, `≈ 1.414213562`) and, if you like, the meanings of its symbols. It is one change, undone with one undo. Settings → AI actions → **Enter a formula…** has the provider for formulas, automatic restoring, the decimal mark, the multiplication sign, the AI mark and Wikidata.
+**Insert** (Ctrl/Cmd+Enter) writes the formula as its own line (`$$…$$`) or in the text (`$…$`), with its answer (`= 5/6`, `≈ 1.414213562`) and, if you like, the meanings of its symbols. It is one change, undone with one undo. Settings → AI actions → **Enter a formula…** has the provider for formulas, opening How to type the first time, the decimal mark, the multiplication sign, the AI mark and Wikidata.
 
-Not yet: handwriting and images, structural formulas (SMILES), and the mobile layout (the plugin is for the desktop).
+Not yet: handwriting and images, structural formulas (SMILES), and a setting to choose the notation of logic.
+
+MathLive (MIT) is bundled in `main.js`, and its KaTeX fonts in `styles.css`; it fetches no fonts or sounds and starts only when the panel first opens. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Attaching files
 
@@ -305,7 +318,7 @@ Under **Folders AI cannot access** in the settings, add the vault folders that C
 - In both, a request for approval that names a path inside one of the folders (its full path, or a path relative to the vault such as `Private/a.md`) is refused without asking, even when **Allow all requests** is on, and a notice says which folder caused it. A word that is only spelled like the folder, such as `/private/tmp` on macOS or `private` in the text of an edit, does not count.
 - **OpenRouter** cannot open files in the vault; it receives only what you type and the files you attach.
 - **AI actions** (2.0) cannot be chosen in a note inside one of the folders: the editor menu shows them greyed out under the reason, and the commands only show a notice. Nothing in those folders is sent to an action started from another note.
-- **Enter a formula…** (2.2) still opens there, because the mosaic, computing, balancing and the formula collection send nothing; **Restore with AI** and **Ask AI** are turned off in those notes.
+- **Enter a formula…** (2.2) still opens there, because the fields, computing, balancing, the hints by rules and the formula collection send nothing; **Tidy with AI** and **Ask AI** are turned off in those notes.
 
 The folders are hidden from the AI, not encrypted: a note you write the conversation to, or a file you attach yourself, is still sent.
 

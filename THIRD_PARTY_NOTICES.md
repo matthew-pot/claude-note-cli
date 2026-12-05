@@ -42,5 +42,31 @@ collection is built; each entry keeps its Wikidata item ID.
 The molar masses of Enter a formula… use the abridged standard atomic weights
 of the IUPAC Commission on Isotopic Abundances and Atomic Weights (CIAAW),
 as published at [ciaaw.org](https://www.ciaaw.org/). Elements without a
-standard atomic weight use the mass number of their longest-lived isotope,
-shown as an estimate.
+standard atomic weight have no molar mass (shown as “—”).
+
+## MathLive
+
+The formula field of Enter a formula… is **MathLive 0.111.4**
+(https://github.com/arnog/mathlive, npm package `mathlive@0.111.4`),
+copyright (c) 2017 - present Arno Gourdol, licensed under the MIT License: see
+[licenses/MathLive-MIT.txt](licenses/MathLive-MIT.txt).
+
+How it is included: [tools/embed-mathlive.js](tools/embed-mathlive.js) writes
+the unmodified `mathlive.min.js` of the package into main.js, between the
+`<mathlive>` markers, inside a function that runs only when the panel first
+opens, and its KaTeX fonts (woff2, base64) into styles.css, between the
+`<mathlive-fonts>` markers. MathLive is configured to fetch no fonts and no
+sounds (`fontsDirectory` and `soundsDirectory` are null).
+
+MathLive's package contains the KaTeX fonts (KaTeX, https://github.com/KaTeX/KaTeX,
+MIT License, copyright Khan Academy and other contributors) and the mhchem parser
+by Martin Hensel (https://github.com/mhchem/mhchemParser, Apache License 2.0),
+which keep their own licenses.
+
+## Element names: Wikidata
+
+The element names of the periodic table in Enter a formula… (main.js, between
+the `<elements>` markers, written by
+[tools/build-elements.js](tools/build-elements.js)) come from
+[Wikidata](https://www.wikidata.org/), available under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

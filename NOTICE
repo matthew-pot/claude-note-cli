@@ -8,8 +8,9 @@ native-src) is licensed under the MIT License. See LICENSE.
 main.js also contains liblouis 3.40.0 compiled to WebAssembly, with some of
 its braille tables, for the braille encoding of the Translate… action. liblouis
 is licensed under the GNU Lesser General Public License 2.1 or later, not the
-MIT License: see THIRD_PARTY_NOTICES.md and licenses/LGPL-2.1.txt. The rest of
-main.js is this project's own code. Claude Code and Codex are not included: the plugin starts the
+MIT License: see THIRD_PARTY_NOTICES.md and licenses/LGPL-2.1.txt. main.js
+also contains MathLive 0.111.4 (MIT License, see licenses/MathLive-MIT.txt),
+and styles.css its KaTeX fonts. The rest of main.js is this project's own code. Claude Code and Codex are not included: the plugin starts the
 executables already installed on the user's computer. OpenRouter and the
 optional cloud speech services (OpenAI, Google Gemini, Groq, Deepgram) are
 reached only with the user's own API keys.
