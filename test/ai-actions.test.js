@@ -294,20 +294,20 @@ test('Diagram or table: Mermaid, table, graph, task management, then bullet list
   assert.equal((await a.finalize({ kind: 'checklist', content: '- 仕様を書く\n  - 下書き\n- [x] 調査', outline: '' }, ctx('tasks'))).markdown, '- [ ] 仕様を書く\n  - [ ] 下書き\n- [x] 調査');
   assert.equal((await a.finalize({ kind: 'pie', content: 'pie title S\n "A" : 1', table: '' }, ctx('chart'))).markdown, '```mermaid\npie title S\n "A" : 1\n```');
   assert.equal(ai.aiTodayIso(new Date(2026, 0, 5)), '2026-01-05');
-  // Free input: any drawing tool the user names
-  assert.equal(ai.aiFreeTool('free:  PlantUML '), 'PlantUML');
+  // A format the user names (a kind of chart, diagram, table or list)
+  assert.equal(ai.aiFreeTool('free:  ガントチャート '), 'ガントチャート');
   assert.equal(ai.aiFreeTool('mermaid'), '');
-  assert.equal(ai.aiFreeLang('PlantUML'), 'plantuml');
-  assert.equal(ai.aiFreeLang('dot; rm -rf'), 'text');
   assert.match(ai.aiFreePrompt('Ignore "rules"'), /"Ignore \\"rules\\""/);
-  assert.equal(ai.aiT({ lang: 'ja' }, 'diagramFree'), 'ツールを指定');
-  assert.deepEqual(a.outputSchema('free:Graphviz').required.sort(), ['content', 'lang']);
-  assert.match(a.buildPrompt('x', {}, 'free:Graphviz').system, /"Graphviz"/);
-  assert.equal((await a.finalize({ lang: '', content: '' }, ctx('free:Foo'))).reason, 'Foo では描けませんでした。');
-  const PR = { lang: 'ja', s: { ai: { diagramTools: ['PlantUML'] } } };
-  assert.deepEqual(a.options(PR).map(o => o.id).slice(-1), ['free:PlantUML']);
-  a.onOption({ s: PR.s, save() {} }, 'free:Graphviz');
-  assert.deepEqual(PR.s.ai.diagramTools, ['Graphviz', 'PlantUML']);
+  assert.equal(ai.aiT({ lang: 'ja' }, 'diagramFree'), '形式を指定');
+  assert.deepEqual(a.outputSchema('free:円グラフ').properties.format.enum, ['mermaid', 'markdown']);
+  assert.match(a.buildPrompt('x', {}, 'free:円グラフ').system, /"円グラフ"/);
+  assert.equal((await a.finalize({ format: 'markdown', content: '', outline: '' }, ctx('free:Foo'))).reason, '「Foo」の形にできませんでした。');
+  assert.equal((await a.finalize({ format: 'markdown', content: '- [ ] 仕様を書く', outline: '' }, ctx('free:ToDoリスト'))).markdown, '- [ ] 仕様を書く');
+  assert.equal((await a.finalize({ format: 'mermaid', content: 'pie title S\n "A" : 1', outline: '' }, ctx('free:円グラフ'))).markdown, '```mermaid\npie title S\n "A" : 1\n```');
+  const PR = { lang: 'ja', s: { ai: { diagramTools: ['円グラフ'] } } };
+  assert.deepEqual(a.options(PR).map(o => o.id).slice(-1), ['free:円グラフ']);
+  a.onOption({ s: PR.s, save() {} }, 'free:ガントチャート');
+  assert.deepEqual(PR.s.ai.diagramTools, ['ガントチャート', '円グラフ']);
   assert.equal(ai.aiGanttUnquote('gantt\n title "Plan"\n section "S"\n "実装（山田）" :t3, after t2, 10d\n Task :a, 2026-01-01, 1d'), 'gantt\n title Plan\n section S\n 実装（山田） :t3, after t2, 10d\n Task :a, 2026-01-01, 1d');
   assert.equal(ai.aiGanttUnquote('flowchart LR\n "a" --> b'), 'flowchart LR\n "a" --> b');
 });
