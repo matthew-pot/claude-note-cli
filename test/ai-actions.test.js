@@ -12,7 +12,7 @@ const os = require('os');
 class Stub { constructor() {} }
 const obsidian = {
   Plugin: Stub, PluginSettingTab: Stub, Setting: Stub, Modal: Stub, FuzzySuggestModal: Stub, SuggestModal: Stub, AbstractInputSuggest: Stub,
-  TFolder: Stub, TFile: Stub, ToggleComponent: Stub, MarkdownRenderer: Stub, Notice: Stub,
+  TFolder: Stub, TFile: Stub, ToggleComponent: Stub, MarkdownRenderer: Stub, Notice: Stub, ItemView: Stub, Menu: Stub,
   normalizePath: s => s, getLanguage: () => 'en', setIcon: () => {},
   requestUrl: async () => ({ status: 404 }), loadMermaid: async () => ({ parse: async () => true }), editorInfoField: {},
 };
@@ -24,6 +24,9 @@ Module._load = function (request, parent, isMain) {
   return load.call(this, request, parent, isMain);
 };
 const ai = require('../main.js').aiInternals;
+// 2.0: liblouis and its tables are in braille.js, which the plugin downloads on first use; the tests read the copy here.
+const BRAILLE = path.join(__dirname, '..', 'braille.js');
+ai.aiLouisSetHost({ read: async () => fs.readFileSync(BRAILLE, 'utf8'), write: async () => {}, remove: async () => {}, fetch: async () => { throw new Error('no download in tests'); } });
 const HERE = ai.AI_HERE;
 const FAKE = path.join(__dirname, 'fake-claude.js');
 fs.chmodSync(FAKE, 0o755);
@@ -1072,4 +1075,46 @@ test('Look up meaning searches the web by default; saved settings from before 1.
   assert.equal(ai.aiMigrate(S).defineSearch, false, 'turned off again after the switch: stays off');
   const a = ai.aiAction('ai-define');
   assert.equal(a.searchSetting, 'defineSearch');
+});
+
+// ---------- 2.0 ----------
+test('Braille tables: braille.js matches the SHA-256 in main.js; a file that does not match is never used', async () => {
+  assert.equal(ai.aiLouisHash(fs.readFileSync(BRAILLE, 'utf8')), ai.AI_LOUIS_SHA256);
+  assert.match(ai.AI_LOUIS_URL, /^https:\/\/github\.com\/matthew-pot\/neurodian\/releases\/download\/[\d.]+\/braille\.js$/);
+  assert.equal(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').includes('BEGIN liblouis'), false);
+  let removed = 0, written = null;
+  // A kept file from another version is removed, the download is checked, and a bad download is not run or kept.
+  ai.aiLouisSetHost({ read: async () => 'old', remove: async () => { removed++; }, write: async c => { written = c; }, fetch: async () => 'tampered', text: k => k });
+  await assert.rejects(ai.aiEncode('braille', 'en-US', 'Hi'), /brailleBad/);
+  assert.equal(removed, 1); assert.equal(written, null);
+  // A good download is kept and used.
+  ai.aiLouisSetHost({ read: async () => null, remove: async () => {}, write: async c => { written = c; }, fetch: async () => fs.readFileSync(BRAILLE, 'utf8') });
+  assert.equal((await ai.aiEncode('braille', 'en-US', 'Hello, world!')).text, '⠠⠓⠑⠇⠇⠕⠂⠀⠸⠺⠖');
+  assert.equal(ai.aiLouisHash(written), ai.AI_LOUIS_SHA256);
+  // Offline: braille fails; Japanese braille, Morse code and spelling alphabets do not need the tables.
+  ai.aiLouisSetHost({ read: async () => null, remove: async () => {}, write: async () => {}, fetch: async () => { throw new Error('offline'); } });
+  await assert.rejects(ai.aiEncode('braille', 'de-DE', 'Haus'), /offline/);
+  assert.equal((await ai.aiEncode('morse', 'en-US', 'SOS')).text, '... --- ...');
+  ai.aiLouisSetHost({ read: async () => fs.readFileSync(BRAILLE, 'utf8'), write: async () => {}, remove: async () => {}, fetch: async () => { throw new Error('no download in tests'); } });
+});
+
+test('Folders AI cannot access: AI actions find the folder of a note, case and slashes ignored', () => {
+  const p = { s: { blocked: ['Private', '/Work/Secret/'] } };
+  assert.equal(ai.aiBlockedFolder(p, { path: 'Private/a.md' }), 'Private');
+  assert.equal(ai.aiBlockedFolder(p, { path: 'private/sub/b.md' }), 'Private');
+  assert.equal(ai.aiBlockedFolder(p, { path: 'Work/Secret/c.md' }), 'Work/Secret');
+  assert.equal(ai.aiBlockedFolder(p, { path: 'Privateer/a.md' }), null);
+  assert.equal(ai.aiBlockedFolder(p, { path: 'Work/c.md' }), null);
+  assert.equal(ai.aiBlockedFolder({ s: {} }, { path: 'Private/a.md' }), null);
+  // The description of the setting says that it applies to AI actions too, in every language.
+  for (const [lang, v] of Object.entries(ai.i18n.blockedText)) assert.ok(v.split('|')[1].length > ai.i18n.blockedText[lang].split('|')[0].length, lang);
+  assert.match(ai.i18n.blockedText.en.split('|')[1], /AI actions do not run/);
+});
+
+test('Answers in notes: the place of the answer is found after it is written', () => {
+  const entry = { id: 'x1', user: 'You', question: 'Q', provider: 'Claude Code', answer: 'A', date: '' };
+  const note = ai.patchTurn(ai.patchTurn('', { ...entry, answer: null }), entry);
+  const done = note.lastIndexOf('<!-- neurodian:x1:complete -->');
+  const from = note.lastIndexOf('=====\n\n**', done);
+  assert.ok(from > 0 && note.slice(from, done).includes('\n\nA\n\n'));
 });

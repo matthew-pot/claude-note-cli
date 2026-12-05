@@ -1,26 +1,98 @@
-/* Neurodian (formerly Claude Note CLI)
-   One accent per provider: it marks who you are talking to (top edge, focus ring, send button).
-   Everything else follows the active Obsidian theme. */
+/* Neurodian
+   Colours come from the active Obsidian theme. One accent, --nd-accent, with a value for light mode and one for dark
+   mode, marks focus, progress and the send button (text on it: 4.5:1 or more; borders and marks: 3:1 or more).
+   The provider you talk to is shown by a small dot in its colour and its name, never by colour alone. */
+body, .theme-dark { --nd-accent: #FF9E6B; --nd-on-accent: #1b1b1b; }
+.theme-light { --nd-accent: #B4501E; --nd-on-accent: #ffffff; }
+.cnc-dock.nd-accent-obsidian { --nd-accent: var(--interactive-accent); --nd-on-accent: var(--text-on-accent); }
 .cnc-dock {
   --cnc-hue: var(--color-orange);
-  --cnc-frame: #FFA07A;
   --cnc-gap: 10px;
-  position: fixed; z-index: 16; left: var(--ribbon-width, 44px); right: 0;
-  bottom: max(var(--status-bar-height, 24px), 26px);
-  height: clamp(260px, 36vh, 540px); max-height: 75vh;
+  --nd-radius: 12px;
+  --nd-ease: cubic-bezier(.16, 1, .3, 1);
   display: flex; flex-direction: column;
-  background: var(--background-primary); color: var(--text-normal);
-  border-top: 2px solid var(--cnc-frame);
-  box-shadow: 0 -6px 24px rgba(0, 0, 0, .08);
-  font-size: var(--font-ui-small);
+  color: var(--text-normal); font-size: var(--font-ui-small);
 }
-/* Frame colours (top edge, input outline) are light; --cnc-hue stays strong for the send button and names. */
-.cnc-dock[data-provider="codex"], [data-provider="codex"] { --cnc-hue: var(--color-blue); --cnc-frame: #9CCBFF; }
-.cnc-dock[data-provider="openrouter"], [data-provider="openrouter"] { --cnc-hue: var(--color-purple); --cnc-frame: #C9B3F5; }
-[data-provider="claude"] { --cnc-hue: var(--color-orange); --cnc-frame: #FFA07A; }
+[data-provider="claude"] { --cnc-hue: var(--color-orange); }
+[data-provider="codex"] { --cnc-hue: var(--color-blue); }
+[data-provider="openrouter"] { --cnc-hue: var(--color-purple); }
 .cnc-dock[hidden] { display: none; }
 .cnc-glyph { display: inline-flex; align-items: center; }
 .cnc-glyph svg { width: 14px; height: 14px; }
+.nd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* In a view (sidebar, under a pane, a tab): the chat fills it. */
+.workspace-leaf-content .view-content.nd-view-host { padding: 0; overflow: hidden; }
+.cnc-dock.is-view { height: 100%; min-height: 0; background: var(--background-primary); }
+
+/* Floating input bar at the bottom right of the editor. The plugin sets its place and size (styles left, right,
+   top, bottom, width, height); the conversation opens above the input. Slightly see-through, with a blurred
+   background where the system can draw one, and an opaque background where it cannot. */
+.cnc-dock.is-float {
+  position: fixed; z-index: 25; width: 440px; max-height: calc(100vh - 48px);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border); border-radius: var(--nd-radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .16);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .cnc-dock.is-float {
+    background: color-mix(in srgb, var(--background-primary) 84%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15);
+  }
+}
+.cnc-dock.is-float:focus-within, .cnc-dock.is-float.is-busy {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .16), 0 0 0 1px color-mix(in srgb, var(--nd-accent) 60%, transparent), 0 0 20px color-mix(in srgb, var(--nd-accent) 20%, transparent);
+}
+.cnc-dock.is-float[data-phase="approval"], .cnc-dock.is-float[data-phase="failed"] { border-color: var(--text-warning); }
+.cnc-dock.is-float.is-dragging { user-select: none; }
+.cnc-dock.is-float .cnc-bar { padding: 6px 8px 6px 10px; }
+.cnc-dock.is-float .cnc-log { padding: 12px 14px 4px; }
+.cnc-dock.is-float .cnc-composer { padding: 6px 8px 8px; }
+.cnc-dock.is-float .cnc-box { border-color: transparent; background: transparent; border-radius: 10px; padding: 2px; }
+.cnc-dock.is-float .cnc-box:focus-within { border-color: transparent; box-shadow: none; }
+.cnc-dock.is-float.is-open .cnc-composer { border-top: 1px solid var(--background-modifier-border); }
+/* Second row: move, add files, dictate, model, note, conversation. */
+.nd-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.nd-row .cnc-icon { width: 28px; height: 28px; }
+.nd-row .cnc-icon svg { width: 16px; height: 16px; }
+.nd-row .cnc-model { width: 9.5em; min-width: 5em; flex: 0 1 auto; height: 26px; font-size: var(--font-ui-smaller); }
+.nd-row .cnc-note-pick {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; flex: 0 1 auto; max-width: 14em; height: 26px;
+  padding: 0 6px; background: transparent; box-shadow: none; color: var(--text-muted); font-size: var(--font-ui-smaller);
+}
+.nd-row .cnc-note-pick:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.nd-row .nd-history { margin-inline-start: auto; }
+.nd-row .nd-history[aria-expanded="true"] { color: var(--nd-accent); }
+.nd-grip { cursor: grab; color: var(--text-faint); }
+.cnc-dock.is-dragging .nd-grip { cursor: grabbing; }
+.nd-grip:focus-visible { color: var(--text-normal); box-shadow: 0 0 0 2px var(--nd-accent); }
+/* The handle for the size sits at the corner away from the one the bar is fixed to. */
+.nd-resize { position: absolute; width: 14px; height: 14px; z-index: 1; touch-action: none; }
+.cnc-dock[data-corner="br"] .nd-resize { top: -2px; left: -2px; cursor: nwse-resize; }
+.cnc-dock[data-corner="bl"] .nd-resize { top: -2px; right: -2px; cursor: nesw-resize; }
+.cnc-dock[data-corner="tr"] .nd-resize { bottom: -2px; left: -2px; cursor: nesw-resize; }
+.cnc-dock[data-corner="tl"] .nd-resize { bottom: -2px; right: -2px; cursor: nwse-resize; }
+/* Over the text: the note gets room at its end, so its last lines scroll above the bar. */
+body.nd-float-pad .workspace-split.mod-root .cm-sizer::after,
+body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { content: ""; display: block; height: var(--nd-float-pad, 0px); }
+/* The answer just written into the note, for a moment. */
+.nd-flash { background-color: color-mix(in srgb, var(--nd-accent) 22%, transparent); border-radius: 2px; }
+
+/* Waiting: thinking, a tool, an approval, done, failed. Colour, an icon and words together. */
+.nd-status {
+  display: flex; align-items: center; gap: 6px; min-height: 22px; padding: 0 8px 4px;
+  color: var(--text-muted); font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums;
+}
+.nd-status[hidden] { display: none; }
+.nd-status .cnc-glyph svg { width: 14px; height: 14px; }
+.nd-status[data-phase="done"] .cnc-glyph { color: var(--nd-accent); }
+.nd-status[data-phase="approval"], .nd-status[data-phase="failed"] { color: var(--text-warning); }
+.nd-status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nd-spin {
+  flex: none; width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--nd-accent) 25%, transparent); border-top-color: var(--nd-accent);
+}
+.nd-status .nd-retry { height: 22px; padding: 0 10px; margin-inline-start: auto; font-size: var(--font-ui-smaller); }
 
 /* Header */
 .cnc-bar {
@@ -74,7 +146,8 @@
   font-size: var(--font-ui-smaller); color: var(--text-faint);
 }
 .cnc-who { font-weight: var(--font-semibold); color: var(--text-muted); }
-.is-reply .cnc-who { color: var(--cnc-hue); }
+.is-reply .cnc-who { color: var(--text-normal); display: inline-flex; align-items: center; gap: 6px; }
+.is-reply .cnc-who::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--cnc-hue); }
 .cnc-turn-tools { margin-inline-start: auto; opacity: 0; transition: opacity .12s; }
 .cnc-turn:hover .cnc-turn-tools, .cnc-turn:focus-within .cnc-turn-tools { opacity: 1; }
 .cnc-turn-tools .cnc-icon { width: 24px; height: 22px; padding: 0; }
@@ -99,7 +172,7 @@
 .cnc-body.is-pending { display: inline-flex; gap: 4px; padding: 6px 0; }
 .cnc-body.is-pending::before, .cnc-body.is-pending::after { content: ""; }
 .cnc-body.is-pending::before, .cnc-body.is-pending::after {
-  width: 6px; height: 6px; border-radius: 50%; background: var(--cnc-hue);
+  width: 6px; height: 6px; border-radius: 50%; background: var(--nd-accent);
 }
 @keyframes cnc-breathe { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 .cnc-retry { margin-top: 6px; }
@@ -123,15 +196,15 @@
 .cnc-box {
   display: flex; flex-direction: column; gap: 6px; padding: 4px;
   background: var(--background-primary); border: 1px solid var(--background-modifier-border);
-  border-radius: 20px; transition: border-color .12s, box-shadow .12s;
+  border-radius: var(--nd-radius); transition: border-color .15s var(--nd-ease), box-shadow .15s var(--nd-ease);
 }
 .cnc-box.has-files { padding-top: 8px; }
 .cnc-box > .cnc-files { padding: 0 8px; }
 .cnc-box:focus-within {
-  border-color: var(--cnc-frame);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cnc-frame) 22%, transparent);
+  border-color: var(--nd-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nd-accent) 22%, transparent);
 }
-.cnc-dock.is-dropping .cnc-box { border-style: dashed; border-color: var(--cnc-frame); background: color-mix(in srgb, var(--cnc-frame) 8%, var(--background-primary)); }
+.cnc-dock.is-dropping .cnc-box, .cnc-dock.is-float.is-dropping .cnc-box { border: 1px dashed var(--nd-accent); background: color-mix(in srgb, var(--nd-accent) 8%, transparent); }
 .cnc-line { display: flex; align-items: flex-end; gap: 2px; }
 .cnc-line textarea {
   flex: 1; min-width: 0; min-height: 30px; resize: none; padding: 6px 6px;
@@ -141,8 +214,8 @@
 .cnc-line textarea:focus, .cnc-line textarea:focus-visible { box-shadow: none; border: 0; }
 .cnc-icon { width: 30px; height: 30px; flex: none; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
 .cnc-icon svg { width: 17px; height: 17px; }
-.cnc-line .cnc-send { background: var(--cnc-hue); color: #fff; }
-.cnc-line .cnc-send:hover { background: var(--cnc-hue); filter: brightness(1.08); color: #fff; }
+.cnc-line .cnc-send { background: var(--nd-accent); color: var(--nd-on-accent); }
+.cnc-line .cnc-send:hover { background: var(--nd-accent); filter: brightness(1.08); color: var(--nd-on-accent); }
 .cnc-line .cnc-send:disabled { opacity: .4; }
 .cnc-mic[data-phase="recording"] { color: var(--text-error); background: color-mix(in srgb, var(--text-error) 12%, transparent); }
 @keyframes cnc-spin { to { transform: rotate(360deg); } }
@@ -161,7 +234,7 @@
   background: transparent; box-shadow: none; border-radius: var(--radius-s); font-size: var(--font-ui-small);
 }
 .cnc-menu .cnc-option:hover, .cnc-menu .cnc-option:focus-visible { background: var(--background-modifier-hover); box-shadow: none; outline: none; }
-.cnc-menu .cnc-option:focus-visible { box-shadow: inset 2px 0 0 var(--cnc-hue); }
+.cnc-menu .cnc-option:focus-visible { box-shadow: inset 2px 0 0 var(--nd-accent); }
 .cnc-option code { flex: none; min-width: 13em; font-family: var(--font-monospace); color: var(--text-normal); background: none; padding: 0; }
 .cnc-option span { color: var(--text-muted); }
 
@@ -177,8 +250,14 @@
   .cnc-menu .cnc-option { flex-direction: column; gap: 2px; }
   .cnc-option code { min-width: 0; }
 }
-/* Animations run only when the system does not ask for reduced motion. */
+/* Animations run only when the system does not ask for reduced motion, and move only transform and opacity:
+   opening the conversation (decelerating, 150–350 ms) and the arc of the waiting mark. */
+@keyframes nd-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: no-preference) {
+  .cnc-dock.is-float.nd-opening > .cnc-bar, .cnc-dock.is-float.nd-opening > .cnc-log { animation: nd-in .24s var(--nd-ease); }
+  .cnc-dock.is-float:not([hidden]) { animation: nd-in .2s var(--nd-ease); }
+  .nd-spin { animation: cnc-spin .9s linear infinite; }
+  .nd-status[data-phase="done"] .cnc-glyph { animation: nd-in .18s var(--nd-ease); }
   .cnc-body.is-pending::before, .cnc-body.is-pending::after { animation: cnc-breathe 1.2s ease-in-out infinite; }
   .cnc-body.is-pending::after { animation-delay: .3s; }
   .cnc-mic[data-phase="recording"] { animation: cnc-breathe 1.6s ease-in-out infinite; }

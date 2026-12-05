@@ -1,10 +1,8 @@
-# Neurodian 1.8.3
+# Neurodian 2.0.0
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
-Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the Obsidian window, attach files, and write the conversation into your Markdown notes.
-
-![A question sent from the panel at the bottom and Claude Code's answer, both written into the note](https://raw.githubusercontent.com/matthew-pot/neurodian/main/assets/neurodian-1-chat-to-note.gif)
+AI actions on the text of your notes, with Claude Code, Codex or OpenRouter: translate, proofread, summarize, look up a meaning, turn text into a diagram, a table or code, embed a link card, a video or a map, or run an instruction you wrote in the note. Results are checked before they are written, the AI never gets access to your vault, and your instructions stay in the note. A chat is at hand too, in a floating input bar, and can write the conversation into your notes.
 
 **Run with instruction…** — select text, type what to do, and the result appears below it:
 
@@ -14,22 +12,36 @@ Chat with Claude Code, Codex or OpenRouter from a panel at the bottom of the Obs
 
 ![Translate into French, Proofread, Summarize and Look up meaning run in turn on one note](https://raw.githubusercontent.com/matthew-pot/neurodian/main/assets/neurodian-3-ai-actions.gif)
 
-*In these recordings, some waiting time for the AI is sped up.*
+The chat, writing a question and its answer into the note:
 
-For Obsidian desktop 1.11.4 or later. Open and close the panel with the **Terminal** tab at the bottom edge of the window, or with **Neurodian: Terminal** in the command palette.
+![A question sent from the chat and Claude Code's answer, both written into the note](https://raw.githubusercontent.com/matthew-pot/neurodian/main/assets/neurodian-1-chat-to-note.gif)
+
+*In these recordings, some waiting time for the AI is sped up. They show version 1.x, where the chat was a panel at the bottom of the window; from 2.0 it is a floating input bar by default.*
+
+For Obsidian desktop 1.11.4 or later. Open and close the chat with the **Neurodian** tab in the status bar, or with **Neurodian: Terminal** in the command palette.
 
 A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
 
+## What’s new in 2.0
+
+- **AI actions come first.** Select text, choose **AI actions ▸** in the editor menu, and the checked result is written into the note. The AI never gets your vault: actions run without tools in an empty folder outside it, and what they return is checked (URLs respond, videos exist, diagrams draw) before anything is written.
+- **The chat is a floating input bar** at the bottom right of the editor. Its conversation opens above it when you want it, and the chat can also be shown in the right or left sidebar, under the editor, or as a full page (see [Where the chat is shown](#where-the-chat-is-shown)).
+- **Light mode**: the panel follows the colours of your Obsidian theme, with one accent colour (or Obsidian’s own, in the settings).
+- **Folders AI cannot access** now apply to AI actions too.
+- **Braille tables are downloaded when first used**, so `main.js` is about a third of its former size.
+
+**Coming from 1.x?** Your settings are kept. The first start of 2.0 shows a notice with **Use the previous layout (full width at the bottom)**; the same choice is in Settings → Neurodian → **Display** at any time.
+
 ## Install and update
 
 1. If you use an earlier version, disable it under **Community plugins** in Obsidian's settings.
-2. Download `Neurodian-1.8.3.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/1.8.3), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
+2. Download `Neurodian-2.0.0.zip` from the [release](https://github.com/matthew-pot/neurodian/releases/tag/2.0.0), unzip it, and copy everything inside its `note-cli` folder to `.obsidian/plugins/note-cli/` in your vault. Voice input on a Mac also needs the included `NoteSpeech.app`. Keep your existing `data.json`. The plugin ID is the same as in earlier versions.
 3. Restart Obsidian and enable Neurodian under **Community plugins**.
-4. Open a Markdown note, click the tab at the bottom, and choose a provider.
+4. Open a Markdown note, click the **Neurodian** tab in the status bar, and choose a provider.
 
-The release also carries `main.js`, `manifest.json` and `styles.css` on their own. Those three files are enough for everything except the macOS on-device speech recognition, which needs `NoteSpeech.app` in the plugin folder.
+The release also carries `main.js`, `manifest.json`, `styles.css` and `braille.js` on their own. The first three are enough for everything except the macOS on-device speech recognition, which needs `NoteSpeech.app` in the plugin folder. `braille.js` holds the braille tables; the plugin downloads it from the release of its version the first time you choose braille, checks it against the SHA-256 written in `main.js` (a file that does not match is never used) and keeps it in the plugin folder. **Delete braille tables** in Settings → AI actions removes it.
 
 ## Providers
 
@@ -42,11 +54,33 @@ The release also carries `main.js`, `manifest.json` and `styles.css` on their ow
 - The model and thinking effort are remembered per provider. **Automatic** uses the provider's default. Which effort levels a model accepts depends on the model.
 - Claude Code and Codex work in the current vault. What is sent to OpenRouter is the questions and answers of the same conversation. Choosing a note only sets where the conversation is written.
 
+## Where the chat is shown
+
+Choose under **Display** in the settings, or from the layout button in the chat’s header:
+
+| Display | Where |
+| --- | --- |
+| Floating (default) | An input bar at the bottom right of the editor area; the conversation opens above it |
+| Right sidebar / Left sidebar | A tab in that sidebar |
+| Full width at the bottom | A pane under the active pane (when the editor is split side by side, under the active side only) |
+| Full page | A tab in the editor area |
+
+Switching keeps what you are typing, the attached files and an answer that is on its way. The **Neurodian** tab in the status bar (and **Neurodian: Terminal** in the command palette) opens and closes the floating bar, or brings the chat’s tab to the front. Opening a note or a link never replaces the chat’s tab.
+
+**The floating bar**
+
+- The first row is the input (Send, and Stop while waiting); the second row has Move, Add files, Dictate, the model, the note answers are written to, and **Show conversation**.
+- The input grows a line at a time up to six lines, then scrolls; the bar grows upwards. After sending it is one line again.
+- While waiting it shows “Thinking… 12s”, the tool being run when Claude Code or Codex reports it, or a warning icon while an approval is waiting. A failure shows **Retry**. You can keep typing the next message meanwhile. With reduced motion turned on in the system, nothing moves.
+- The conversation opens by itself for an approval, a failure or the output of a panel command such as `/help`, and stays open while **Write to note** is off. When an answer is written into the note, the editor scrolls to it and highlights it for a moment (or a notice says where it went, if you were editing elsewhere or the note is not open).
+- Drag the Move handle to place the bar; near an edge it snaps to it, and it keeps its distance from the nearest corner when the window changes size. With the keyboard: Tab to the Move button, arrow keys move it by 16 px (64 px with Shift), Home puts it back. Esc in an empty input minimizes it. The corner handle changes its size.
+- With **Readable line length** on, the bar narrows into the margin next to the text when 320 px or more are free there; otherwise it covers the text, and the note gets room at its end so its last lines can scroll above the bar. Once you move or resize the bar by hand, it stays as you left it.
+
 ## Conversation and notes
 
 Press Enter to send and Shift+Enter for a new line. Confirming a Japanese (or other IME) conversion does not send. While an answer is being generated, **Stop** interrupts it.
 
-**Write to note** is on by default. Click the note name at the top of the panel to search for and choose any Markdown note in the vault. If you open another note while waiting for an answer, the plugin still writes to the note chosen when you sent. The question is added to the end of the note when you send, and the answer is added right after that question when it is complete. In a note that is open in the editor, text is inserted through the editor and saved. So that the insertion point is not lost while you edit during a wait, a hidden marker comment is added to the Markdown. If you stop or a connection error occurs, the question already sent stays in the note. If writing fails, use **Retry saving** in the panel.
+**Write to note** is on by default. Click the note name (at the top of the chat, or in the second row of the floating bar) to search for and choose any Markdown note in the vault. If you open another note while waiting for an answer, the plugin still writes to the note chosen when you sent. The question is added to the end of the note when you send, and the answer is added right after that question when it is complete. In a note that is open in the editor, text is inserted through the editor and saved. So that the insertion point is not lost while you edit during a wait, a hidden marker comment is added to the Markdown. If you stop or a connection error occurs, the question already sent stays in the note. If writing fails, use **Retry saving** in the panel.
 
 `-----` is placed before each question, and `=====` before and after each answer. Your messages are headed with **You** (in Obsidian’s language), or with the name set in **Your name** in the settings. Each answer is headed with the provider and the model that answered, by the name the provider gives it (for example **Claude Code · Opus 5.5**). The model box also shows Claude Code’s names for its models (Opus 5.5, Fable 5.2, …), while the alias (`opus`, `fable`) is what is passed to Claude Code. The time shown is the local time on your computer when the answer finished, followed by its time zone, for example (JST). By default each answer shows its date and time, both in the panel and in the note; turn this off with **Answer timestamps** in the settings. With English (GB), dates are day/month/year and times use the 24-hour clock.
 
@@ -100,6 +134,7 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | The linked URL | That URL’s server | When a link card is made (checking it responds, reading its title) |
 | The video URL | YouTube (oEmbed) | When a video is embedded |
 | The place name | Google Maps | Each time the map is shown |
+| Nothing (a download only) | GitHub (the release of this version) | The first time braille is chosen in Translate… (`braille.js`, the braille tables) |
 
 ## Attaching files
 
@@ -136,6 +171,7 @@ Under **Folders AI cannot access** in the settings, add the vault folders that C
 - **Codex** runs with a permission profile like `workspace-write` in which those folders have no access. This needs a Codex version with permission profiles (tested with 0.172).
 - In both, a request for approval that names a path inside one of the folders (its full path, or a path relative to the vault such as `Private/a.md`) is refused without asking, even when **Allow all requests** is on, and a notice says which folder caused it. A word that is only spelled like the folder, such as `/private/tmp` on macOS or `private` in the text of an edit, does not count.
 - **OpenRouter** cannot open files in the vault; it receives only what you type and the files you attach.
+- **AI actions** (2.0) cannot be chosen in a note inside one of the folders: the editor menu shows them greyed out under the reason, and the commands only show a notice. Nothing in those folders is sent to an action started from another note.
 
 The folders are hidden from the AI, not encrypted: a note you write the conversation to, or a file you attach yourself, is still sent.
 
@@ -157,4 +193,4 @@ If the microphone doesn't work on a Mac, check Obsidian's permission in System S
 
 ## License
 
-[MIT](LICENSE), except liblouis, which main.js contains for braille and which is under the [GNU LGPL 2.1 or later](licenses/LGPL-2.1.txt): see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). See [NOTICE](NOTICE) for trademarks and third-party services.
+[MIT](LICENSE), except liblouis, which `braille.js` (downloaded on first use of braille) contains and which is under the [GNU LGPL 2.1 or later](licenses/LGPL-2.1.txt): see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). See [NOTICE](NOTICE) for trademarks and third-party services.

@@ -1,6 +1,6 @@
 name: Release
 
-# Attaches main.js, manifest.json and styles.css from the tagged commit to the release for that tag,
+# Attaches main.js, manifest.json, styles.css and braille.js (the braille tables, downloaded by main.js on first use) from the tagged commit to the release for that tag,
 # and creates artifact attestations for them.
 # The tag name must equal the version in manifest.json (for example 0.5.1). Works both when a release
 # is published from the GitHub web UI (uploads the files to that release) and when an annotated tag
@@ -64,6 +64,7 @@ jobs:
             main.js
             manifest.json
             styles.css
+            braille.js
 
       - name: Create or update release
         env:
@@ -71,7 +72,7 @@ jobs:
         run: |
           tag="${{ steps.tag.outputs.name }}"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" main.js manifest.json styles.css --clobber
+            gh release upload "$tag" main.js manifest.json styles.css braille.js --clobber
             # Obsidian's review checks that the release name contains the version. A release published
             # from the web UI with the title left empty has no name, so give it the tag as its name.
             name=$(gh release view "$tag" --json name --jq .name)
@@ -80,5 +81,5 @@ jobs:
               *) gh release edit "$tag" --title="$tag" ;;
             esac
           else
-            gh release create "$tag" --title="$tag" --notes-from-tag --verify-tag main.js manifest.json styles.css
+            gh release create "$tag" --title="$tag" --notes-from-tag --verify-tag main.js manifest.json styles.css braille.js
           fi
