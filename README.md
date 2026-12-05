@@ -1,4 +1,4 @@
-# Neurodian 2.1.7
+# Neurodian 2.4.0
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
@@ -23,6 +23,19 @@ For Obsidian desktop 1.11.4 or later. Open and close the chat with the **Neurodi
 A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
+
+## What’s new in 2.4.0
+
+- **Make a document…** (specification rev. F, 5.5): a report, a handout, slides, a comparison table, an FAQ or a video script and storyboard, made from the selection (or the note) as a **new note** in the same folder, with a link to it below the text. A window shows the kind, the note’s name and folder first.
+  - **Research on the web to fill in** is **on by default** (can be changed in the settings and each time). The AI searches the web and gives a source for each sentence; the plugin checks that every source exists (as Add sources does) and **matches each sentence against its web page**: the numbers and names of the sentence must be on the page (a name in a script the page does not use, such as a Japanese name against an English page, is not counted; full-width and half-width, thousands separators, decimal commas, %, 万 and million are read alike). Sentences that cannot be matched get “(not matched)” in their footnote, or can be left out. Papers and books cannot be read, so they are “No matching”. A callout at the top of the note counts sources and sentences of each kind.
+  - The page text is only used for matching; it is not written or kept. Matching shows that the numbers and names are on the page, **not that the page supports the sentence**. Pages drawn with JavaScript may not be readable.
+  - Notes made with web research get the properties `source: neurodian-web` and `created`. They are in an ordinary folder: see [Text from the web in your vault](#text-from-the-web-in-your-vault).
+  - The waiting text says what it is doing (researching, checking the sources, matching, writing); × stops it and nothing is written. **Undo** in the notice moves the note to the trash.
+- **Collect the latest…** (8): articles and videos on the topic of the selection, **published in a period** (24 hours, 7 days or 30 days). The plugin reads each page’s publication date itself (`article:published_time`, JSON-LD `datePublished`, `<time>`); pages outside the period or without a date that can be checked are not written, and the notice says how many. The same URL (also with tracking parameters) is written once, and reports with nearly the same title become one item with “Other reports on the same story”.
+  - The notes go into `Neurodian Feed/<topic>/` (one note per collection by default, or one per item), and a link to them is added below the text. **Chats cannot read this folder**; **Mark as reviewed…** moves a note out.
+  - **Keep sending (subscribe)** in the same window, or **Subscribe to this topic…** in the command palette, collects new items regularly while Obsidian is open. Subscriptions are listed in the settings, where they can be changed, disabled or **unsubscribed** (the notes are kept). URLs collected just before are not sent again.
+- **Embed content…**: **Stock chart** (a TradingView chart, after the symbol is confirmed in TradingView’s symbol search) and **Image** (search Wikimedia Commons, Bing, 360 Images or pages found by AI, and **choose the image yourself** from the results, at one of four sizes: Extra large, Large, Medium or Small; the author and licence, or the page it came from, are written below it. Where Commons does not respond, as in mainland China, Bing is searched instead).
+- **Make link card**: Baidu Baike, Fandom, Namuwiki, Wiktionary, Urban Dictionary, Kotobank and NAVER Knowledge Encyclopedia.
 
 ## What’s new in 2.3.0
 
@@ -194,10 +207,14 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | Structure the note | Reorganizes the text with headings, paragraphs and lists, keeping every fact. A window shows the text before and after, and warns when less than 80% of its words and numbers are kept. Headings start below the headings around it | Replace (one undo) |
 | Diagram or table… | 63 formats in 9 groups, or Automatic, from a picker with a filter, pins, recent formats and a request field. Numbers and dates must be in the text; totals, shares and critical paths are computed by the plugin. Mermaid is checked; what can’t be drawn becomes a list | Below |
 | Write code… | A piece of code in the language you choose: a regular expression, a query, a shell command, a configuration file, a function | Replace |
-| Embed content… | Choose Make link card, Embed video or Embed map (below) | — |
+| Make a document… | A report, a handout, slides, a comparison table, an FAQ or a video script and storyboard, as a new note. By default researches on the web: every source is checked and each sentence is matched against its source page (see What’s new in 2.4.0) | A link below, the document in a new note |
+| Collect the latest… | Articles and videos of a period on the topic, each page checked (it responds, its publication date is in the period, the same story once); can also subscribe | A link below, the items in `Neurodian Feed/<topic>/` |
+| Embed content… | Choose Make link card, Embed video, Embed map, Stock chart or Image (below) | — |
+| Stock chart | Finds the symbol (a symbol written as `NASDAQ:AAPL` is used as it is), confirms it in TradingView’s symbol search and embeds a TradingView chart with a link to its page | Replace |
+| Image | Searches for the words and shows images to choose from, in **Wikimedia Commons** (the default), **Bing**, **360 Images** or **pages found by AI** (web search; for Simplified Chinese, sites reachable from mainland China first). The source last used is chosen next time; Simplified Chinese starts with 360 Images. When Commons does not respond (it is blocked in mainland China), Bing is searched instead. A **size** is chosen in the same window before clicking an image: Extra large (the note’s width), Large (800 px, the default), Medium (480 px) or Small (240 px); the size last used is kept. From Commons, the image is written with its file page, author and licence; from the others, with a link to the page it came from and a note that its rights are not known. Bing and 360 Images have no public API: the plugin reads the result lists their search pages use, which may change without notice | Below |
 | Embed video | Choose the video site from a drop-down list (pinned and recent sites first; the site last used is chosen next time): YouTube, international sites (Facebook, Instagram, TikTok, X, Dailymotion, Vimeo, Twitch, Kick, Rumble), mainland China (Douyin, Kuaishou, iQIYI, Tencent Video, bilibili, RED, Youku, Mango TV), Russia (VK Video, Dzen, RUTUBE, OK.ru, Mail.ru Video), Japan (niconico, TwitCasting, SHOWROOM, OPENREC) and South Korea (NAVER Clip, CHZZK, SOOP). Finds a video there with web search, checks that it responds and embeds its player; a site without an embeddable player gets a link card | Replace |
 | Embed map | Choose the map service from a drop-down list, as in Embed video (Google Maps by default; the service last used is chosen next time): Baidu Maps, Google Maps, KakaoMap, Waze, Yahoo! MAP, Yandex Maps, 2GIS. Embeds the map of the place with a link to open it in that service. Waze needs coordinates: when they are not known, only the link is written | Replace |
-| Make link card | First choose what to link to: the official website (the default), Wikipedia in Obsidian’s language (English when there is no article), Encyclopædia Britannica, or the official account on Facebook, Instagram, YouTube, TikTok, WeChat, Telegram, Snapchat, Douyin, Kuaishou, X (Twitter), Weibo, QQ, Twitch, Medium, note or Bluesky (the menu lists them in order of estimated users; only accounts of companies, organizations and public figures, never of private people; the page found must be on that service). For the official website: finds the official site for keywords (or takes a URL); for a song or a video, the video on the video site last used in Embed video, embedded as that action does (the official site when it is not there). Checks that it responds and makes a card with the page’s title, description and image (a page without them gets a card titled with the keywords). A line of its own becomes a card, with a blank line kept below it; words inside a sentence become an ordinary link | Replace |
+| Make link card | First choose what to link to: the official website (the default), Wikipedia in Obsidian’s language (English when there is no article), Encyclopædia Britannica, or the official account on Facebook, Instagram, YouTube, TikTok, WeChat, Telegram, Snapchat, Douyin, Kuaishou, X (Twitter), Weibo, QQ, Twitch, Medium, note or Bluesky, or an article of Baidu Baike, Fandom, Namuwiki, Kotobank or NAVER Knowledge Encyclopedia, or an entry of Wiktionary (in Obsidian’s language) or Urban Dictionary (the menu lists them in order of estimated users; only accounts of companies, organizations and public figures, never of private people; the page found must be on that service). For the official website: finds the official site for keywords (or takes a URL); for a song or a video, the video on the video site last used in Embed video, embedded as that action does (the official site when it is not there). Checks that it responds and makes a card with the page’s title, description and image (a page without them gets a card titled with the keywords). A line of its own becomes a card, with a blank line kept below it; words inside a sentence become an ordinary link | Replace |
 
 - Nothing is written into the note while an action runs. The range is highlighted and followed by a spinner and the time so far (“AI is working… 5s”, or “Waiting for its turn…”); the status bar shows how many actions are running. The × next to it cancels that action, and **Cancel AI actions** cancels all of them.
 - The language picker of Translate… lists pinned languages, the last five you used, then all languages by region; search by name, English name or language code (for example “serbian” or “sr”). Pin a language with its pin button or ⌘P (Ctrl+P), and remove one from the recent languages with its × button or ⌘⌫ (Ctrl+Backspace). The most widely spoken languages are in bold.
@@ -229,6 +246,12 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | What is in the LaTeX field or the chemistry field, and the field chosen (mathematics, chemistry or logic) | The provider for formulas (Settings → AI actions → Enter a formula…; the AI actions’ provider by default) | Only when you press **Tidy with AI** in Enter a formula… |
 | The words typed in the Words tab of Enter a formula… | Wikidata (`www.wikidata.org`) | When the built-in collection does not know them and you choose **Search Wikidata** (can be turned off) |
 | The same words | The provider for formulas | When you choose **Ask AI** |
+| The selection or the note, and the kind of document | The chosen provider (web search runs at the provider) | Make a document… (with web research, searching too) |
+| The URLs of the sources of a document | Those URLs’ servers | Make a document… with web research (checking that they exist and matching the sentences) |
+| The selection (to sum up the topic) and the topic | The chosen provider (web search runs at the provider) | Collect the latest…, and each run of a subscription |
+| The URLs of the articles and videos found | Those URLs’ servers | Collect the latest… and subscriptions (checking that they respond, reading the date) |
+| The words of a stock chart (or the candidate symbols) | The chosen provider; TradingView (`symbol-search.tradingview.com`) | Stock chart |
+| The words of an image search | The source chosen: Wikimedia Commons (`commons.wikimedia.org`), Bing (`www.bing.com`), 360 Images (`image.so.com`), or the chosen provider (web search) and the pages it finds | Image (when you search) |
 
 **Network requests.** The plugin connects to the network only for something you start, and only to these hosts:
 
@@ -240,8 +263,20 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | `www.youtube.com` | Embed video: checking that a YouTube video exists (oEmbed) |
 | The URL of a link card, a video page or a suggested source | Checking that it responds and reading its title |
 | `www.wikidata.org` | Enter a formula…: looking up a formula by its name (only the words you typed), when the built-in collection does not know it |
+| The source pages of a document, and the article and video pages found | Make a document… with web research and Collect the latest…: checking that they respond, matching sentences (the text is not kept), reading the publication date |
+| `symbol-search.tradingview.com` | Stock chart: confirming the symbol |
+| `commons.wikimedia.org`, `www.bing.com` (`cn.bing.com` in mainland China), `image.so.com` | Image: searching, and getting the image’s address, author and licence (Commons). The thumbnails shown to choose from load from those services and from the sites the images are on |
+| The address of the chosen image | Image: checking that it answers as an image |
 
-Claude Code and Codex are separate programs on your computer; they make their own connections to their providers. Maps and video players written into a note load from their services when the note is shown. Formulas are drawn by the MathJax that comes with Obsidian, without a connection. The plugin has no telemetry.
+Claude Code and Codex are separate programs on your computer; they make their own connections to their providers. Maps, video players, stock charts (`s.tradingview.com`) and images (`upload.wikimedia.org`) written into a note load from their services when the note is shown. Formulas are drawn by the MathJax that comes with Obsidian, without a connection. The plugin has no telemetry.
+
+### Text from the web in your vault
+
+**Collect the latest…** puts text from the web (titles of articles and the AI’s short summaries) into your vault, and a subscription does so again and again. A web page can hide instructions for an AI. A chat with tools (Claude Code, Codex) that reads such a note could follow them. That is why these notes go into their own folder (`Neurodian Feed/` by default, changeable in the settings), which **chats cannot read** once it exists, with the same rules as [Folders AI cannot access](#folders-ai-cannot-access). You can read and edit the notes freely, and AI actions (which have no tools) work on them. **Mark as reviewed…** (command palette, or the file menu of such a note) moves a note to a folder you choose, after which chats can read it.
+
+**Make a document…** with web research writes a summary made by the AI, not the articles themselves, and only after you confirm it, so it is written next to your note rather than in that folder. It still brings text from the web into an ordinary note: such notes carry `source: neurodian-web`, so they can be found and checked before a chat is asked to work on them.
+
+**Show related sources** and **Collect the latest…** differ: related sources are books, papers and pages of any date, written below the text; the latest are articles and videos published in the chosen period, written to new notes in the folder above.
 
 ### Files outside the vault
 
@@ -318,6 +353,7 @@ Under **Folders AI cannot access** in the settings, add the vault folders that C
 - In both, a request for approval that names a path inside one of the folders (its full path, or a path relative to the vault such as `Private/a.md`) is refused without asking, even when **Allow all requests** is on, and a notice says which folder caused it. A word that is only spelled like the folder, such as `/private/tmp` on macOS or `private` in the text of an edit, does not count.
 - **OpenRouter** cannot open files in the vault; it receives only what you type and the files you attach.
 - **AI actions** (2.0) cannot be chosen in a note inside one of the folders: the editor menu shows them greyed out under the reason, and the commands only show a notice. Nothing in those folders is sent to an action started from another note.
+- The folder of collected notes (`Neurodian Feed/` by default, 2.4) is kept from chats in the same way once it exists, without being listed here; AI actions still work there. See [Text from the web in your vault](#text-from-the-web-in-your-vault).
 - **Enter a formula…** (2.2) still opens there, because the fields, computing, balancing, the hints by rules and the formula collection send nothing; **Tidy with AI** and **Ask AI** are turned off in those notes.
 
 The folders are hidden from the AI, not encrypted: a note you write the conversation to, or a file you attach yourself, is still sent.

@@ -258,7 +258,7 @@ test('Command IDs are fixed', () => {
 });
 
 test('Link cards: targets, hosts and searches', () => {
-  assert.deepEqual(ai.AI_LINK_SITES.map(v => v.id), ['official', 'facebook', 'instagram', 'youtube', 'tiktok', 'wikipedia', 'wechat', 'telegram', 'snapchat', 'douyin', 'kuaishou', 'x', 'weibo', 'qq', 'twitch', 'medium', 'note', 'britannica', 'bluesky']);
+  assert.deepEqual(ai.AI_LINK_SITES.map(v => v.id), ['official', 'facebook', 'instagram', 'youtube', 'tiktok', 'wikipedia', 'wechat', 'telegram', 'snapchat', 'douyin', 'kuaishou', 'x', 'weibo', 'qq', 'baidubaike', 'fandom', 'twitch', 'medium', 'note', 'namuwiki', 'wiktionary', 'britannica', 'urbandictionary', 'bluesky', 'kotobank', 'naverterms']);
   assert.ok(ai.aiOnHosts('https://ja.wikipedia.org/wiki/京都', ['wikipedia.org']));
   assert.ok(ai.aiOnHosts('https://twitter.com/nasa', ['x.com', 'twitter.com']));
   assert.ok(!ai.aiOnHosts('https://notwikipedia.org/x', ['wikipedia.org']));

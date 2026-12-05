@@ -1,0 +1,212 @@
+// Tests for the checks of Make a document… and Collect the latest… (specification rev. F, 6.3 and 12.3):
+// matching a sentence against its source page, reading publication dates, normalizing URLs and telling the same story.
+// Pages are saved HTML in this file; nothing goes to the network. Run: node --test test/web.test.js
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Module = require('module');
+
+class Stub { constructor() {} }
+const obsidian = {
+  Plugin: Stub, PluginSettingTab: Stub, Setting: Stub, Modal: Stub, FuzzySuggestModal: Stub, SuggestModal: Stub, AbstractInputSuggest: Stub,
+  TFolder: Stub, TFile: Stub, ToggleComponent: Stub, MarkdownRenderer: Stub, Notice: Stub, ItemView: Stub, Menu: Stub,
+  normalizePath: s => s, getLanguage: () => 'en', setIcon: () => {}, requestUrl: async () => ({ status: 404 }), editorInfoField: {},
+};
+const load = Module._load;
+Module._load = function (request, ...rest) { return request === 'obsidian' ? obsidian : load.call(this, request, ...rest); };
+const ai = require('../main.js').aiInternals;
+
+const page = (body, lang = 'en', head = '') => `<!doctype html><html lang="${lang}"><head><title>T</title>${head}<script>var x=123456;</script></head><body>${body}</body></html>`;
+const idx = html => ai.aiPageIndex(ai.aiHtmlText(html));
+
+test('Numbers: decimal marks, group separators, full-width digits', () => {
+  assert.equal(ai.aiDecimalMark('de-DE'), ',');
+  assert.equal(ai.aiDecimalMark('es-MX'), '.');
+  assert.equal(ai.aiDecimalMark('ja'), '.');
+  assert.equal(ai.aiDecimalMark(''), '');
+  assert.equal(ai.aiReadNumber('1,234,567.50', '.'), '1234567.5');
+  assert.equal(ai.aiReadNumber('1.234.567,50', ','), '1234567.5');
+  assert.equal(ai.aiReadNumber('1,23', '.'), null);
+  const forms = ai.aiNumberForms('売上は１２，３４５円、利益率は３．５％', '.').map(s => [...s]);
+  assert.deepEqual(forms, [['12345'], ['3.5']]);
+  // Unknown mark: both readings.
+  assert.deepEqual([...ai.aiNumberForms('1,234', '')[0]].sort(), ['1.234', '1234']);
+});
+
+test('Numbers: 万, 億 and million read as values', () => {
+  const f = ai.aiNumberForms('人口は1億2000万人', '.');
+  assert.ok(f.every(s => s.has('120000000')));
+  assert.ok(ai.aiNumberForms('2.5 million users', '.')[0].has('2500000'));
+  assert.ok(ai.aiNumberForms('3万人', '.')[0].has('30000'));
+});
+
+test('Matching a sentence: numbers and names, with spelling variants', () => {
+  const en = idx(page('<p>Revenue rose to $12,345 million, up 3.5%, Apple said in Cupertino.</p>'));
+  assert.equal(ai.aiMatchSentence('Apple reported revenue of 12345 million dollars (+3.5 %).', en).ok, true);
+  const miss = ai.aiMatchSentence('Apple reported revenue of 12,346 million dollars.', en);
+  assert.equal(miss.ok, false); assert.deepEqual(miss.missing, ['12346']);
+  assert.equal(ai.aiMatchSentence('Growth at Samsung reached 3.5%.', en).ok, false);
+  // A French page writes 3,5 and 12 345 (narrow no-break space).
+  const fr = idx(page('<p>La croissance atteint 3,5&nbsp;% et 12&#8239;345 emplois.</p>', 'fr'));
+  assert.equal(ai.aiMatchSentence('Growth reached 3.5% and 12,345 jobs.', fr).ok, true);
+  // Japanese: full-width digits, katakana names.
+  const ja = idx(page('<p>トヨタの販売台数は１，０３０万台でした。</p>', 'ja'));
+  assert.equal(ai.aiMatchSentence('トヨタの販売台数は1030万台だった。', ja).ok, true);
+  assert.equal(ai.aiMatchSentence('ホンダの販売台数は1030万台だった。', ja).ok, false);
+  // Scripts are not page text.
+  assert.equal(ai.aiMatchSentence('The value was 123456.', idx(page('<p>Nothing here.</p>'))).ok, false);
+});
+
+test('Publication dates: metadata, JSON-LD, <time>, none', () => {
+  const now = Date.parse('2026-12-05T12:00:00Z');
+  const meta = page('', 'en', '<meta property="article:published_time" content="2026-12-01T09:30:00+09:00">');
+  assert.equal(ai.aiPublished(meta, now).toISOString(), '2026-12-01T00:30:00.000Z');
+  const ld = page('', 'en', '<script type="application/ld+json">{"@graph":[{"@type":"NewsArticle","datePublished":"2026-11-30"}]}</script>');
+  assert.equal(ai.aiPublished(ld, now).toISOString().slice(0, 10), '2026-11-30');
+  const video = page('', 'en', '<meta itemprop="uploadDate" content="2026-12-03T10:00:00-08:00">');
+  assert.equal(ai.aiPublished(video, now).toISOString(), '2026-12-03T18:00:00.000Z');
+  assert.equal(ai.aiPublished(page('<time pubdate datetime="2026-12-02">2 Dec</time><time datetime="2020-01-01">old</time>'), now).toISOString().slice(0, 10), '2026-12-02');
+  // Several days in <time> and nothing marked: not known.
+  assert.equal(ai.aiPublished(page('<time datetime="2026-12-02">a</time><time datetime="2026-11-02">b</time>'), now), null);
+  assert.equal(ai.aiPublished(page('<p>no date</p>'), now), null);
+  // A date in the future is not a publication date.
+  assert.equal(ai.aiPublished(page('', 'en', '<meta name="date" content="2027-06-01">'), now), null);
+  // The period: 7 days.
+  const since = now - 7 * 86400000;
+  assert.equal(ai.aiInPeriod(new Date('2026-12-01'), since, now), true);
+  assert.equal(ai.aiInPeriod(new Date('2026-11-20'), since, now), false);
+  assert.equal(ai.aiInPeriod(null, since, now), false);
+});
+
+test('URLs: tracking parameters, www, YouTube forms', () => {
+  assert.equal(ai.aiNormUrl('https://www.example.com/news/1/?utm_source=x&b=2&a=1#top'), 'example.com/news/1?a=1&b=2');
+  assert.equal(ai.aiNormUrl('http://example.com/news/1?fbclid=abc'), ai.aiNormUrl('https://m.example.com/news/1/'));
+  assert.equal(ai.aiNormUrl('https://youtu.be/dQw4w9WgXcQ?si=abc'), ai.aiNormUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ&feature=share'));
+  assert.equal(ai.aiNormUrl('ftp://example.com/x'), '');
+});
+
+test('The same story: nearly the same titles, grouped once', () => {
+  assert.equal(ai.aiSameStory('Apple unveils new iPhone 18 with longer battery - The Verge', 'Apple unveils new iPhone 18 with longer battery | Reuters'), true);
+  assert.equal(ai.aiSameStory('Apple unveils new iPhone 18', 'Samsung unveils new Galaxy S27'), false);
+  const d = new Date();
+  const g = ai.aiStoryGroups([
+    { url: 'https://a.com/1?utm_source=x', title: 'Big storm hits Kyoto overnight', outlet: 'A', published: d },
+    { url: 'https://a.com/1', title: 'Big storm hits Kyoto overnight', outlet: 'A', published: d },
+    { url: 'https://b.com/2', title: 'Big storm hits Kyoto overnight – B News', outlet: 'B', published: d },
+    { url: 'https://c.com/3', title: 'Election results announced', outlet: 'C', published: d },
+  ]);
+  assert.equal(g.length, 2);
+  assert.deepEqual(g[0].also.map(x => x.outlet), ['B']);
+});
+
+test('Make a document: the prompt, web research on and off', () => {
+  assert.match(ai.aiDocSystem('report', true), /web search/);
+  assert.match(ai.aiDocSystem('slides', true), /---/);
+  assert.match(ai.aiDocSystem('faq', false), /add nothing that is not in it/);
+  assert.doesNotMatch(ai.aiDocSystem('faq', false), /web search/);
+  const a = ai.AI_ACTIONS_V3.find(x => x.id === 'ai-document');
+  assert.equal(a.timeoutSec({ s: { ai: { docTimeout: 300 } } }, { option: { web: true } }), 600);
+  assert.equal(a.timeoutSec({ s: { ai: { docTimeout: 300 } } }, { option: { web: false } }), 300);
+});
+
+test('Make a document: checked sources, footnotes, marks and counts', async () => {
+  const P = { lang: 'en', s: { ai: {} } };
+  const pages = { 'https://example.org/bridge': page('<p>The Akashi Kaikyō Bridge is 1,991 m long and opened in 1998 near Kobe.</p>') };
+  const web = url => ({ kind: 'web', title: 'x', url, authors: [], year: '', isbn: '', doi: '' });
+  const book = { kind: 'book', title: 'Bridges of Japan', authors: ['A. Author'], year: '2001', isbn: '9780000000002', doi: '', url: '' };
+  const out = { parts: [
+    { md: '## Bridge', claims: [] },
+    { md: 'The Akashi Kaikyō Bridge is 1,991 m long. It cost 500 billion yen. It opened in 1998.', claims: [
+      { text: 'The Akashi Kaikyō Bridge is 1,991 m long.', sources: [web('https://example.org/bridge')] },
+      { text: 'It cost 500 billion yen.', sources: [web('https://example.org/bridge')] },
+      { text: 'It opened in 1998.', sources: [] } ] },
+    { md: 'Engineers studied wind at 80 m/s.', claims: [{ text: 'Engineers studied wind at 80 m/s.', sources: [book] }] },
+    { md: 'A made-up claim.', claims: [{ text: 'A made-up claim.', sources: [web('https://example.org/missing')] }] },
+  ] };
+  const ctx = (settings) => ({ plugin: P, settings, signal: new AbortController().signal, phase: () => {},
+    getPage: async url => pages[url] ? { url, title: 'Bridge', site: 'Example', html: pages[url] } : null,
+    checkSource: async s => s.kind === 'book' ? { authors: s.authors, title: s.title, publisher: '', year: s.year, url: 'https://openlibrary.org/x' } : null });
+  const r = await ai.aiDocWeb(out, ctx({}));
+  assert.deepEqual(r.counts, { sources: 2, matched: 1, unmatched: 1, nocheck: 1, none: 2, omitted: 0 });
+  assert.match(r.body, /1,991 m long\.\[\^1\] It cost 500 billion yen\.\[\^2\] It opened in 1998\./);
+  assert.match(r.notes[1], /^\[\^2\]: .*\(AI\) \(not matched\)$/);
+  assert.doesNotMatch(r.notes[0], /not matched/);
+  assert.equal(r.notes.length, 3);
+  // "Leave them out": the sentence that could not be matched is not written.
+  const o = await ai.aiDocWeb(out, ctx({ docUnmatched: 'omit' }));
+  assert.equal(o.counts.omitted, 1);
+  assert.doesNotMatch(o.body, /500 billion/);
+  assert.equal(o.notes.length, 2);
+});
+
+test('Make a document and Collect the latest: menu, picker, notes target', () => {
+  assert.ok(ai.AI_MENU_DEFAULT.includes('ai-document') && ai.AI_MENU_DEFAULT.at(-1) === 'ai-latest');
+  const editor = (doc, a, b = a) => ({ getValue: () => doc, listSelections: () => [{ anchor: a, head: b }], posToOffset: o => o });
+  const t1 = ai.aiNoteTarget(editor('---\nx: 1\n---\nLine one\n\nLine two', 20));
+  assert.equal(t1.input, 'Line one\n\nLine two'); assert.equal(t1.text, 'Line one');
+  const t2 = ai.aiNoteTarget(editor('Text\n\n', 6));
+  assert.equal(t2.ok, true); assert.equal(t2.from, 6); assert.equal(t2.text, ''); assert.equal(t2.input, 'Text\n\n');
+  assert.equal(ai.aiNoteTarget(editor('---\na: 1\n---\n', 3)).ok, false);
+  const t3 = ai.aiNoteTarget(editor('abc def', 0, 3));
+  assert.equal(t3.input, 'abc');
+});
+
+test('The folder of collected notes is kept from chats once it exists', () => {
+  const p = { s: { blocked: ['Private'], ai: { feedFolder: 'Neurodian Feed' } }, app: { vault: { getAbstractFileByPath: x => x === 'Neurodian Feed' ? {} : null } } };
+  assert.deepEqual(ai.chatBlocked(p), ['Private', 'Neurodian Feed']);
+  p.app.vault.getAbstractFileByPath = () => null;
+  assert.deepEqual(ai.chatBlocked(p), ['Private']);
+  assert.equal(ai.aiInFeed({ s: { ai: { feedFolder: 'Neurodian Feed' } } }, 'Neurodian Feed/AI/x.md'), true);
+  assert.equal(ai.aiInFeed({ s: { ai: { feedFolder: 'Neurodian Feed' } } }, 'Neurodian Feedback/x.md'), false);
+});
+
+test('Embed content: stock chart and image', () => {
+  assert.ok(ai.AI_EMBED_KINDS.includes('ai-stock') && ai.AI_EMBED_KINDS.includes('ai-image'));
+  assert.equal(ai.aiTvDirect('NASDAQ:AAPL'), true);
+  assert.equal(ai.aiTvDirect('TSE:7203'), true);
+  assert.equal(ai.aiTvDirect('Apple'), false);
+  const md = ai.aiTvMarkdown({ lang: 'ja' }, { exchange: 'TSE', ticker: '7203', name: 'Toyota Motor' }, 400);
+  assert.match(md, /<iframe src="https:\/\/s\.tradingview\.com\/widgetembed\/\?symbol=TSE%3A7203&amp;/);
+  assert.match(md, /\(https:\/\/www\.tradingview\.com\/symbols\/TSE-7203\/\)/);
+  const stock = ai.AI_EMBED_V4.find(a => a.id === 'ai-stock');
+  assert.equal(stock.needsCli('NYSE:IBM'), false);
+  assert.equal(stock.needsCli('IBM の株価'), true);
+});
+
+test('Image: Bing and 360 Images result lists, and the image check', async () => {
+  const q = '京都';
+  const m = JSON.stringify({ purl: 'https://example.jp/kyoto', murl: 'https://example.jp/a.jpg', turl: 'https://ts3.mm.bing.net/th?id=OIP.x&pid=15.1', t: '京都 & 祇園' }).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const bing = ai.aiBingImages(`<a class="iusc" m="${m}" href="#"></a><a m="{&quot;murl&quot;:&quot;javascript:x&quot;}"></a><a class="iusc" m="${m}"></a>`, q);
+  assert.equal(bing.length, 1);
+  assert.deepEqual(bing[0], { manual: true, url: 'https://example.jp/a.jpg', alt: 'https://ts3.mm.bing.net/th?id=OIP.x&pid=15.1', thumb: 'https://ts3.mm.bing.net/th?id=OIP.x&pid=15.1', page: 'https://example.jp/kyoto', title: '京都 & 祇園', license: 'example.jp', query: q });
+  // 360 Images cuts some titles inside a \u escape; the list still parses, and http images become https.
+  const so = '{"total":2,"list":[{"title":"\\u4eac\\u90fd\\u","img":"http:\\/\\/p0.so.qhimg.com\\/t01.jpg","thumb":"https:\\/\\/p2.ssl.qhimgs1.com\\/t01.jpg","_thumb":"https:\\/\\/p2.ssl.qhimgs1.com\\/sdr\\/_240_\\/t01.jpg","link":"https:\\/\\/www.example.cn\\/kyoto"},{"title":"x","img":"http:\\/\\/p0.so.qhimg.com\\/t02.jpg","link":""}]}';
+  const s3 = ai.aiSo360Images(so, q);
+  assert.equal(s3.length, 1);
+  assert.equal(s3[0].url, 'https://p2.ssl.qhimgs1.com/t01.jpg');
+  assert.equal(s3[0].thumb, 'https://p2.ssl.qhimgs1.com/sdr/_240_/t01.jpg');
+  assert.equal(s3[0].license, 'example.cn');
+  assert.deepEqual(ai.aiSo360Images('not json', q), []);
+  assert.deepEqual(ai.AI_IMG_SOURCES, ['commons', 'bing', 'so360', 'web']);
+});
+
+test('Image: four sizes, written as Obsidian image widths', async () => {
+  assert.deepEqual(Object.keys(ai.AI_IMG_SIZES), ['xl', 'l', 'm', 's']);
+  assert.equal(ai.aiImgAlt('Kinkaku-ji', 'xl'), 'Kinkaku-ji');
+  assert.equal(ai.aiImgAlt('Kinkaku-ji', 'l'), 'Kinkaku-ji|800');
+  assert.equal(ai.aiImgAlt('Kinkaku-ji', 'm'), 'Kinkaku-ji|480');
+  assert.equal(ai.aiImgAlt('Kinkaku-ji', 's'), 'Kinkaku-ji|240');
+  assert.equal(ai.aiImgAlt('Kinkaku-ji', 'bogus'), 'Kinkaku-ji|800');
+});
+
+test('Matching: a name in a script the page does not use is not counted', () => {
+  const idx = p => ai.aiPageIndex(ai.aiHtmlText(p));
+  const en = idx('<html lang="en"><p>' + 'The Akashi Kaikyo Bridge has a central span of 1,991 m. Its main cables have 36,830 wires each. '.repeat(3) + '</p></html>');
+  // Japanese names cannot be on an English page: the numbers decide.
+  assert.equal(ai.aiMatchSentence('明石海峡大橋の主ケーブルは36,830本の鋼線でできている。', en).ok, true);
+  assert.equal(ai.aiMatchSentence('明石海峡大橋の主ケーブルは36,831本の鋼線でできている。', en).ok, false);
+  // A Latin name is still checked against it.
+  assert.equal(ai.aiMatchSentence('The Great Belt Bridge has a span of 1,991 m.', en).ok, false);
+  // Nothing left to check: not matched.
+  assert.equal(ai.aiMatchSentence('明石海峡大橋は神戸にある。', en).ok, false);
+});
