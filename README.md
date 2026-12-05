@@ -1,4 +1,4 @@
-# Neurodian 2.1.6
+# Neurodian 2.1.7
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
@@ -23,6 +23,11 @@ For Obsidian desktop 1.11.4 or later. Open and close the chat with the **Neurodi
 A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
+
+## What’s new in 2.1.7
+
+- **AI actions from the chat**: a ✨ **AI actions** button in every display (in the floating bar’s second row; next to Add files in the sidebars, at the bottom and on the full page) opens the same actions as the editor menu, for the selected text (or the line with the cursor) of the note being edited. The note keeps its selection while you use the chat.
+- The minimized floating bar is now a speech-bubble button (✨ is AI actions).
 
 ## What’s new in 2.1.6
 
@@ -105,7 +110,7 @@ Switching keeps what you are typing, the attached files and an answer that is on
 
 **The floating bar**
 
-- The first row is the input (Send, and Stop while waiting); the second row has Move, Add files, Dictate, the model, the note answers are written to, **Show conversation**, **Thinking effort** (gauge for automatic, then one to four bars and a lightning bolt for the maximum), **Display** and **Minimize**.
+- The first row is the input (Send, and Stop while waiting); the second row has Move, Add files, Dictate, ✨ **AI actions**, the model, the note answers are written to, **Show conversation**, **Thinking effort** (gauge for automatic, then one to four bars and a lightning bolt for the maximum), **Display** and **Minimize**.
 - **Minimize** (or Esc in an empty input) folds the bar into a round button at its corner; click it to bring the bar back with its draft and attachments. Drag the button, or use the arrow keys on it, to move it; Home puts it back. With **When minimized** set to **Status bar tab**, the bar folds into the Neurodian tab instead. A turning ring shows that an answer is awaited, and an approval or a failure opens the bar by itself.
 - The bar starts at the bottom right: there it sits beside the ends of lines rather than their beginnings, away from the file list, and where chat bars usually are. With **Right-to-left** on in Obsidian’s editor settings it starts at the bottom left instead. You can move it anywhere.
 - The input grows a line at a time up to six lines, then scrolls; the bar grows upwards. After sending it is one line again.
@@ -126,7 +131,7 @@ The conversation in the panel is kept per note and per provider, and is cleared 
 
 ## AI actions
 
-Run AI on the selected text (or the line with the cursor; the whole note for Add tags and links and Structure the note) from **AI actions ▸** in the editor menu (right-click) or from the command palette, and write the result into the note. Choose where AI actions run under **Provider** in Settings → AI actions, separately from the panel:
+Run AI on the selected text (or the line with the cursor; the whole note for Add tags and links and Structure the note) from **AI actions ▸** in the editor menu (right-click), from the ✨ **AI actions** button of the chat, or from the command palette, and write the result into the note. Choose where AI actions run under **Provider** in Settings → AI actions, separately from the panel:
 
 - **Claude Code** (default) runs your local `claude` non-interactively, so your Claude subscription sign-in is used and no API key is needed.
 - **Codex** runs your local `codex exec` non-interactively with the Codex sign-in chosen in the settings (ChatGPT sign-in or API key).
