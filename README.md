@@ -1,4 +1,4 @@
-# Neurodian 2.4.1
+# Neurodian 2.4.2
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
@@ -23,6 +23,11 @@ For Obsidian desktop 1.11.4 or later. Open and close the chat with the **Neurodi
 A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
+
+## What’s new in 2.4.2
+
+- **Write code…**: 45 programming languages, chosen from a list like the video sites of Embed video (pinned, recent, then all; type to search), in nine groups with the group beside each language: hardware description (Verilog, VHDL); systems and low-level (C++, C, Go, Rust, Assembly); enterprise and general-purpose object-oriented (Java, C#, Visual Basic, Groovy, COBOL, Delphi, Smalltalk); web and scripting (JavaScript, Python, TypeScript, ShellScript, PHP, Ruby, Lua, Perl, PowerShell, HTML, CSS); mobile apps (Kotlin, Dart, Swift, Objective-C); scientific computing and data analysis (R, MATLAB, Julia, Fortran); databases and logic (SQL, Prolog, Datalog); functional and concurrent (Scala, Elixir, Haskell, Lisp, Erlang, OCaml); proof assistants (Lean, Rocq, Agda). The language last used is chosen next time.
+- **Collect the latest…** tells each piece of news once. Besides nearly the same titles, the AI names the news each page reports, so pages with different titles, or in other languages, on the same news are found too; the other pages are listed under the first in “Other reports on the same story”. A subscription also leaves out news it has already collected, even at a new address. A notice says how many were left out.
 
 ## What’s new in 2.4.1
 
@@ -215,9 +220,9 @@ Each provider has its own model per action. Left empty, Claude Code uses Haiku (
 | Show related sources | Books, papers and pages on the topic, checked the same way | Below, as `> [!quote]` |
 | Structure the note | Reorganizes the text with headings, paragraphs and lists, keeping every fact. A window shows the text before and after, and warns when less than 80% of its words and numbers are kept. Headings start below the headings around it | Replace (one undo) |
 | Diagram or table… | 63 formats in 9 groups, or Automatic, from a picker with a filter, pins, recent formats and a request field. Numbers and dates must be in the text; totals, shares and critical paths are computed by the plugin. Mermaid is checked; what can’t be drawn becomes a list | Below |
-| Write code… | A piece of code in the language you choose: a regular expression, a query, a shell command, a configuration file, a function | Replace |
+| Write code… | A piece of code in the language you choose (45 languages in nine groups, chosen like a video site): a regular expression, a query, a shell command, a configuration file, a function | Replace |
 | Make a document… | A report, a handout, slides, a comparison table, an FAQ or a video script and storyboard, as a new note. By default researches on the web: every source is checked and each sentence is matched against its source page (see What’s new in 2.4.0) | A link below, the document in a new note |
-| Collect the latest… | Articles and videos of a period on the topic, each page checked (it responds, its publication date is in the period, the same story once); can also subscribe | A link below, the items in `Neurodian Feed ✨/<topic>/` |
+| Collect the latest… | Articles and videos of a period on the topic, each page checked (it responds, its publication date is in the period, the same news once, even under other titles or in other languages); can also subscribe | A link below, the items in `Neurodian Feed ✨/<topic>/` |
 | Embed content… | Choose Link, Website, Video, Image, Map or Stock chart (Link is Make link card below; Video and Map are Embed video and Embed map) | — |
 | Website | Shows the website itself in the note, browsable (Back, Forward, Reload, Open in the browser). Takes a URL, or words (the official website is found with web search). Sizes: Fit the note (the default), Extra large, Large, Medium, Small. Written as a `neurodian-web` code block that Neurodian draws with a web view like Obsidian’s Web viewer | Replace |
 | Stock chart | Finds the symbol (a symbol written as `NASDAQ:AAPL` is used as it is), confirms it in TradingView’s symbol search and embeds a TradingView chart with a link to its page | Replace |

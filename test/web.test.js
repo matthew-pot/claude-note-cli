@@ -236,3 +236,34 @@ test('Settings: no limit on AI actions at the same time by default; the feed fol
   const U = {}; ai.aiMigrate(U);
   assert.equal(U.feedFolder, 'Neurodian Feed ✨');
 });
+
+test('Write code: languages in nine groups, chosen from a list like video sites', () => {
+  const ids = ai.AI_CODE_LANGS.map(v => v.id);
+  for (const id of ['verilog', 'vhdl', 'cpp', 'c', 'go', 'rust', 'asm', 'java', 'csharp', 'vbnet', 'groovy', 'cobol', 'delphi', 'smalltalk', 'javascript', 'python', 'typescript', 'bash', 'php', 'ruby', 'lua', 'perl', 'kotlin', 'dart', 'swift', 'objectivec', 'r', 'matlab', 'julia', 'fortran', 'sql', 'prolog', 'datalog', 'scala', 'elixir', 'haskell', 'lisp', 'erlang', 'ocaml', 'lean', 'rocq', 'agda'])
+    assert.ok(ids.includes(id), id);
+  assert.equal(new Set(ids).size, ids.length);
+  const cats = [...new Set(ai.AI_CODE_LANGS.map(v => v.cat))];
+  assert.deepEqual(cats, ['hdl', 'system', 'enterprise', 'web', 'mobile', 'science', 'data', 'functional', 'proof']);
+  const a = ai.aiAction('ai-code');
+  assert.equal(a.sitePicker, 'code');
+  assert.match(a.buildPrompt('x', {}, 'rocq').system, /^Write Rocq \(formerly Coq\) code/);
+  const p = { s: { ai: { lang: 'ja', codeLang: 'python', codePinned: ['rust'], codeRecent: ['go'] } }, save() {} };
+  const items = ai.aiSiteItems(p, 'code', '');
+  assert.deepEqual(items.slice(0, 2).map(x => [x.id, x.section]), [['rust', 'pinned'], ['go', 'recent']]);
+  assert.equal(items.filter(x => x.group).length, 8);
+  assert.equal(ai.aiSiteItems(p, 'code', 'coq')[0].id, 'rocq');
+  assert.equal(ai.aiSiteItems(p, 'code', 'C言語')[0].id, 'c');
+  assert.equal(ai.aiT({ lang: 'ja' }, 'ccat_proof'), '定理証明支援系');
+  assert.equal(ai.aiT({ lang: 'ja' }, 'cl_c'), 'C言語');
+});
+
+test('Collect the latest: the same news named by the model is told once', () => {
+  const d = new Date();
+  const g = ai.aiStoryGroups([
+    { url: 'https://a.com/1', title: 'iPhone 18 発表、バッテリーが長持ちに', outlet: 'A', published: d, story: 'Apple releases iPhone 18' },
+    { url: 'https://b.com/2', title: 'Apple unveils its new phone', outlet: 'B', published: d, story: 'Apple releases iPhone 18' },
+    { url: 'https://c.com/3', title: 'Election results announced', outlet: 'C', published: d, story: 'Election results' },
+  ]);
+  assert.equal(g.length, 2);
+  assert.deepEqual(g[0].also.map(x => x.outlet), ['B']);
+});
