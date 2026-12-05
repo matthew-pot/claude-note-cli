@@ -24,6 +24,11 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
 
+## What’s new in 2.2.2
+
+- **New accent colour**: the accent is now a light blue, #7EC7D8 in dark mode and a deeper #237A8E in light mode (text on it keeps 4.5:1 or more). The text being processed by an AI action and its progress use the same colour instead of purple.
+- **AI actions stand out in the floating bar**: the ✨ button is larger than the other buttons (34 px, icon 21 px) and drawn in the accent colour.
+
 ## What’s new in 2.2.1
 
 - Fixes for Obsidian’s automated review of 2.2.0: the plugin description is within the 250-character limit again, and the formula panel’s reduced-motion style no longer uses `!important`. Nothing else changes.

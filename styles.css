@@ -2,8 +2,8 @@
    Colours come from the active Obsidian theme. One accent, --nd-accent, with a value for light mode and one for dark
    mode, marks focus, progress and the send button (text on it: 4.5:1 or more; borders and marks: 3:1 or more).
    The provider you talk to is shown by a small dot in its colour and its name, never by colour alone. */
-body, .theme-dark { --nd-accent: #FF9E6B; --nd-on-accent: #1b1b1b; }
-.theme-light { --nd-accent: #B4501E; --nd-on-accent: #ffffff; }
+body, .theme-dark { --nd-accent: #7EC7D8; --nd-on-accent: #0E3A45; --nd-accent-rgb: 126, 199, 216; }
+.theme-light { --nd-accent: #237A8E; --nd-on-accent: #ffffff; --nd-accent-rgb: 35, 122, 142; }
 .cnc-dock.nd-accent-obsidian { --nd-accent: var(--interactive-accent); --nd-on-accent: var(--text-on-accent); }
 .cnc-dock {
   --cnc-hue: var(--color-orange);
@@ -55,6 +55,10 @@ body, .theme-dark { --nd-accent: #FF9E6B; --nd-on-accent: #1b1b1b; }
 .nd-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .nd-row .cnc-icon { width: 28px; height: 28px; }
 .nd-row .cnc-icon svg { width: 16px; height: 16px; }
+/* AI actions stand out in the floating bar: larger than the other buttons, in the accent colour. */
+.cnc-dock.is-float .nd-row .cnc-icon.nd-ai-actions { width: 34px; height: 34px; color: var(--nd-accent); }
+.cnc-dock.is-float .nd-row .cnc-icon.nd-ai-actions svg { width: 21px; height: 21px; }
+.cnc-dock.is-float .nd-row .cnc-icon.nd-ai-actions:hover { background: color-mix(in srgb, var(--nd-accent) 14%, transparent); }
 .nd-row .cnc-model { width: 9.5em; min-width: 5em; flex: 0 1 auto; height: 26px; font-size: var(--font-ui-smaller); }
 .nd-row .cnc-note-pick {
   display: inline-flex; align-items: center; gap: 5px; min-width: 0; flex: 0 1 auto; max-width: 14em; height: 26px;
@@ -266,12 +270,12 @@ body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { con
 
 /* AI actions: the range being processed. Nothing is written into the note while it runs. */
 .cnc-ai-pending {
-  background-color: rgba(var(--color-purple-rgb), 0.12);
-  border-bottom: 1px dashed rgba(var(--color-purple-rgb), 0.7);
+  background-color: rgba(var(--nd-accent-rgb), 0.12);
+  border-bottom: 1px dashed rgba(var(--nd-accent-rgb), 0.7);
   animation: cnc-ai-pulse 1.6s ease-in-out infinite;
 }
 @keyframes cnc-ai-pulse {
-  50% { background-color: rgba(var(--color-purple-rgb), 0.24); }
+  50% { background-color: rgba(var(--nd-accent-rgb), 0.24); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cnc-ai-pending { animation: none; }
@@ -293,7 +297,7 @@ body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { con
   margin-inline-start: 6px;
   padding: 0 4px 0 6px;
   border-radius: var(--radius-s);
-  background-color: rgba(var(--color-purple-rgb), 0.12);
+  background-color: rgba(var(--nd-accent-rgb), 0.12);
   color: var(--text-muted);
   font-size: var(--font-smaller);
   line-height: 1.6;
@@ -306,7 +310,7 @@ body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { con
   flex: none;
   width: 0.8em;
   height: 0.8em;
-  border: 2px solid rgba(var(--color-purple-rgb), 0.9);
+  border: 2px solid rgba(var(--nd-accent-rgb), 0.9);
   border-right-color: transparent;
   border-radius: 50%;
   animation: cnc-ai-spin 0.9s linear infinite;
