@@ -196,7 +196,7 @@ test('Image: four sizes, written as Obsidian image widths', async () => {
   assert.equal(ai.aiImgAlt('Kinkaku-ji', 'l'), 'Kinkaku-ji|800');
   assert.equal(ai.aiImgAlt('Kinkaku-ji', 'm'), 'Kinkaku-ji|480');
   assert.equal(ai.aiImgAlt('Kinkaku-ji', 's'), 'Kinkaku-ji|240');
-  assert.equal(ai.aiImgAlt('Kinkaku-ji', 'bogus'), 'Kinkaku-ji|800');
+  assert.equal(ai.aiImgAlt('Kinkaku-ji', 'bogus'), 'Kinkaku-ji|480'); // Medium is the default
 });
 
 test('Matching: a name in a script the page does not use is not counted', () => {
@@ -209,4 +209,30 @@ test('Matching: a name in a script the page does not use is not counted', () => 
   assert.equal(ai.aiMatchSentence('The Great Belt Bridge has a span of 1,991 m.', en).ok, false);
   // Nothing left to check: not matched.
   assert.equal(ai.aiMatchSentence('明石海峡大橋は神戸にある。', en).ok, false);
+});
+
+test('Embed…: the menu order and names; websites, their sizes and sites that refuse frames', () => {
+  assert.deepEqual(ai.AI_EMBED_KINDS, ['ai-link-card', 'ai-website', 'ai-video', 'ai-image', 'ai-map', 'ai-stock']);
+  const P = { lang: 'ja', s: { ai: {} } };
+  assert.deepEqual(ai.AI_EMBED_KINDS.map(id => ai.aiT(P, ai.AI_EMBED_LABELS[id])), ['リンク', 'ウェブサイト', '動画', '画像', '地図', '株価チャート']);
+  assert.deepEqual(Object.keys(ai.AI_WEB_SIZES), ['fit', 'xl', 'l', 'm', 's']);
+  // The note gets a code block that Neurodian draws as a web view.
+  assert.equal(ai.aiWebsiteMarkdown('https://obsidian.md/', 'fit'), '```neurodian-web\nhttps://obsidian.md/\nsize: fit\n```');
+  assert.equal(ai.aiWebsiteMarkdown('https://example.org/a`b\nc', 'bogus'), '```neurodian-web\nhttps://example.org/abc\nsize: fit\n```');
+  assert.deepEqual(ai.aiWebsiteBlock('https://obsidian.md/\nsize: m'), { url: 'https://obsidian.md/', size: 'm' });
+  assert.deepEqual(ai.aiWebsiteBlock('size: XL\n  https://example.org  '), { url: 'https://example.org/', size: 'xl' });
+  assert.deepEqual(ai.aiWebsiteBlock('javascript:alert(1)'), { url: '', size: 'fit' });
+  assert.deepEqual(ai.aiWebsiteBlock('https://example.org/\nsize: huge'), { url: 'https://example.org/', size: 'fit' });
+});
+
+test('Settings: no limit on AI actions at the same time by default; the feed folder', () => {
+  const S = { concurrency: 2 }; ai.aiMigrate(S);
+  assert.equal(S.concurrency, 0);
+  const T = { concurrency: 4 }; ai.aiMigrate(T);
+  assert.equal(T.concurrency, 4);
+  // Once migrated, a 2 the user sets later stays.
+  T.concurrency = 2; ai.aiMigrate(T);
+  assert.equal(T.concurrency, 2);
+  const U = {}; ai.aiMigrate(U);
+  assert.equal(U.feedFolder, 'Neurodian Feed ✨');
 });

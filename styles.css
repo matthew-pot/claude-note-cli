@@ -604,3 +604,15 @@ body.nd-float-pad .workspace-split.mod-root .markdown-preview-sizer::after { con
 .nd-commons-item img{width:100%;height:120px;object-fit:cover;border-radius:2px;background:var(--background-primary)}
 .nd-commons-cap{font-size:var(--font-ui-smaller);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+/* MathLive takes clicks only where text can be selected (2.4.1: clicking a box of the formula field moves into it). */
+.nd-math-mf{user-select:text;-webkit-user-select:text}
+.nd-math-slotnav{display:flex;gap:4px;margin-left:auto}
+.nd-math-slotbtn{font-size:var(--font-ui-smaller);padding:2px 8px}
+/* Embed website (2.4.1): a web view with a small toolbar; the height follows the width at 4:3. */
+.nd-web{max-width:100%;border:1px solid var(--background-modifier-border);border-radius:8px;overflow:hidden;background:var(--background-secondary)}
+.nd-web-bar{display:flex;align-items:center;gap:2px;padding:2px 4px;border-bottom:1px solid var(--background-modifier-border)}
+.nd-web-btn:disabled{opacity:.4}
+.nd-web-url{flex:1;min-width:0;font-size:var(--font-ui-smaller);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.nd-web-frame{aspect-ratio:4/3;width:100%}
+.nd-web-frame webview,.nd-web-frame iframe{display:flex;width:100%;height:100%;border:0}
+.nd-web-bad{padding:8px;color:var(--text-error)}

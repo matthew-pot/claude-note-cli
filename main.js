@@ -153,14 +153,14 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='2.4.0';
+const VERSION='2.4.1';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
 // The folders chats cannot read: the user's, and the folder of collected notes once it exists (specification rev. F, 7.2).
 // AI actions are not kept out of the latter: they have no tools.
 function chatBlocked(p){
-  const list=[...(p.s?.blocked||[])],feed=blockedFolders([p.s?.ai?.feedFolder||'Neurodian Feed'])[0];
+  const list=[...(p.s?.blocked||[])],feed=blockedFolders([p.s?.ai?.feedFolder||aiDefaults.feedFolder])[0];
   if(feed && p.app?.vault?.getAbstractFileByPath(feed))list.push(feed);
   return blockedFolders(list);
 }
@@ -2770,7 +2770,7 @@ const AI_LANG_BY_ID=new Map(AI_LANGUAGES.map(l=>[l.id,l]));
 const AI_CUSTOM='custom:';
 // Languages kept by version 1.7 (target language and translation pair) under their old ids.
 const AI_LANG_OLD={en:'en-US',ko:'ko-KR',de:'de-DE',es:'es-ES'};
-const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],videoSite:'youtube',videoPinned:[],videoRecent:[],mapSite:'google',mapPinned:[],mapRecent:[],diagramPinned:[],diagramRecent:[],diagramRequests:[],diagramProbe:null,linkSite:'official',linkPinned:[],linkRecent:[],applyModes:{},provider:'claude',models:{},codexModels:{},routerModels:{},modifier:'alt',defineSearch:true,explainSearch:false,newLimit:2,menu:null,menuHidden:[],contextLimit:50000,concurrency:2,timeout:120,mapHeight:300,debug:false,docWeb:true,docUnmatched:'mark',docFolder:'',docKind:'report',docTimeout:300,imageSrc:'',imageSize:'l',feedFolder:'Neurodian Feed',latestGroup:true,subs:[],latestRecent:[]};
+const aiDefaults={autoSource:'',autoTarget:'',trPairs:{},linkFormat:'card',langPinned:[],langRecent:[],videoSite:'youtube',videoPinned:[],videoRecent:[],mapSite:'google',mapPinned:[],mapRecent:[],diagramPinned:[],diagramRecent:[],diagramRequests:[],diagramProbe:null,linkSite:'official',linkPinned:[],linkRecent:[],applyModes:{},provider:'claude',models:{},codexModels:{},routerModels:{},modifier:'alt',defineSearch:true,explainSearch:false,newLimit:2,menu:null,menuHidden:[],contextLimit:50000,concurrency:0,timeout:120,mapHeight:300,debug:false,docWeb:true,docUnmatched:'mark',docFolder:'',docKind:'report',docTimeout:300,imageSrc:'',imageSize:'m',feedFolder:'Neurodian Feed ✨',latestGroup:true,subs:[],latestRecent:[]};
 const aiCodeLangs=[['python','Python'],['javascript','JavaScript'],['typescript','TypeScript'],['java','Java'],['c','C'],['cpp','C++'],['csharp','C#'],['go','Go'],['rust','Rust'],['swift','Swift'],['kotlin','Kotlin'],['ruby','Ruby'],['php','PHP'],['bash','Shell (bash)'],['powershell','PowerShell'],['sql','SQL'],['html','HTML'],['css','CSS']];
 // ---- Video sites ----
 // YouTube, then the sites by the region they serve (international, mainland China, Russia, Japan, South Korea), each
@@ -5023,6 +5023,10 @@ const aiText11={"en": {"imgSrcLabel": "Search in", "imgSrc_commons": "Wikimedia 
 for(const [lang,t] of Object.entries(aiText11))Object.assign(aiText[lang],t);
 const aiText12={"en": {"imgSize": "Size", "imgSize_xl": "Extra large (note width)", "imgSize_l": "Large (800 px)", "imgSize_m": "Medium (480 px)", "imgSize_s": "Small (240 px)"}, "ja": {"imgSize": "サイズ", "imgSize_xl": "特大（ノートの幅）", "imgSize_l": "大（800 px）", "imgSize_m": "中（480 px）", "imgSize_s": "小（240 px）"}, "de": {"imgSize": "Größe", "imgSize_xl": "Sehr groß (Notizbreite)", "imgSize_l": "Groß (800 px)", "imgSize_m": "Mittel (480 px)", "imgSize_s": "Klein (240 px)"}, "es": {"imgSize": "Tamaño", "imgSize_xl": "Muy grande (ancho de la nota)", "imgSize_l": "Grande (800 px)", "imgSize_m": "Mediano (480 px)", "imgSize_s": "Pequeño (240 px)"}, "fr": {"imgSize": "Taille", "imgSize_xl": "Très grande (largeur de la note)", "imgSize_l": "Grande (800 px)", "imgSize_m": "Moyenne (480 px)", "imgSize_s": "Petite (240 px)"}, "id": {"imgSize": "Ukuran", "imgSize_xl": "Sangat besar (lebar catatan)", "imgSize_l": "Besar (800 px)", "imgSize_m": "Sedang (480 px)", "imgSize_s": "Kecil (240 px)"}, "it": {"imgSize": "Dimensione", "imgSize_xl": "Molto grande (larghezza della nota)", "imgSize_l": "Grande (800 px)", "imgSize_m": "Media (480 px)", "imgSize_s": "Piccola (240 px)"}, "ko": {"imgSize": "크기", "imgSize_xl": "특대(노트 너비)", "imgSize_l": "대(800 px)", "imgSize_m": "중(480 px)", "imgSize_s": "소(240 px)"}, "pt-BR": {"imgSize": "Tamanho", "imgSize_xl": "Extra grande (largura da nota)", "imgSize_l": "Grande (800 px)", "imgSize_m": "Médio (480 px)", "imgSize_s": "Pequeno (240 px)"}, "tr": {"imgSize": "Boyut", "imgSize_xl": "Çok büyük (not genişliği)", "imgSize_l": "Büyük (800 px)", "imgSize_m": "Orta (480 px)", "imgSize_s": "Küçük (240 px)"}, "uk": {"imgSize": "Розмір", "imgSize_xl": "Дуже великий (ширина нотатки)", "imgSize_l": "Великий (800 px)", "imgSize_m": "Середній (480 px)", "imgSize_s": "Малий (240 px)"}, "vi": {"imgSize": "Kích thước", "imgSize_xl": "Rất lớn (rộng bằng ghi chú)", "imgSize_l": "Lớn (800 px)", "imgSize_m": "Vừa (480 px)", "imgSize_s": "Nhỏ (240 px)"}, "zh-CN": {"imgSize": "尺寸", "imgSize_xl": "特大（笔记宽度）", "imgSize_l": "大（800 px）", "imgSize_m": "中（480 px）", "imgSize_s": "小（240 px）"}, "zh-TW": {"imgSize": "尺寸", "imgSize_xl": "特大（筆記寬度）", "imgSize_l": "大（800 px）", "imgSize_m": "中（480 px）", "imgSize_s": "小（240 px）"}};
 for(const [lang,t] of Object.entries(aiText12))Object.assign(aiText[lang],t);
+const aiText13={"en": {"mPrevSlot": "← Previous box", "mNextSlot": "Next box →", "embLink": "Link", "embWebsite": "Website", "embVideo": "Video", "embImage": "Image", "embMap": "Map", "embStock": "Stock chart", "website": "Embed website", "webSizeTitle": "Size of the website", "webSize_fit": "Fit the note", "webSize_xl": "Extra large (1200 px)", "webSize_l": "Large (960 px)", "webSize_m": "Medium (720 px)", "webSize_s": "Small (480 px)", "noLimit": "No limit", "concurrencyDesc": "Empty: no limit. With a number, further actions wait their turn (up to 10).", "ltSetFolderRename": "Renaming it renames the folder, with its notes.", "ltFolderExists": "A folder named {folder} already exists, so nothing was renamed.", "ltFolderRenameFail": "The folder could not be renamed: {x}"}, "ja": {"mPrevSlot": "← 前の枠", "mNextSlot": "次の枠 →", "embLink": "リンク", "embWebsite": "ウェブサイト", "embVideo": "動画", "embImage": "画像", "embMap": "地図", "embStock": "株価チャート", "website": "ウェブサイトを埋め込む", "webSizeTitle": "ウェブサイトの表示サイズ", "webSize_fit": "ノートに合わせる", "webSize_xl": "特大（1200 px）", "webSize_l": "大（960 px）", "webSize_m": "中（720 px）", "webSize_s": "小（480 px）", "noLimit": "上限なし", "concurrencyDesc": "空欄なら上限なし。数を入れると、超えた分は順番待ちになります（10件まで）。", "ltSetFolderRename": "名前を変えると、今あるフォルダもノートごと名前を変えます。", "ltFolderExists": "{folder} という名前のフォルダがすでにあるため、名前を変えませんでした。", "ltFolderRenameFail": "フォルダの名前を変えられませんでした：{x}"}, "de": {"mPrevSlot": "← Vorheriges Feld", "mNextSlot": "Nächstes Feld →", "embLink": "Link", "embWebsite": "Website", "embVideo": "Video", "embImage": "Bild", "embMap": "Karte", "embStock": "Aktienchart", "website": "Website einbetten", "webSizeTitle": "Größe der Website", "webSize_fit": "An die Notiz anpassen", "webSize_xl": "Sehr groß (1200 px)", "webSize_l": "Groß (960 px)", "webSize_m": "Mittel (720 px)", "webSize_s": "Klein (480 px)", "noLimit": "Keine Grenze", "concurrencyDesc": "Leer: keine Grenze. Mit einer Zahl warten weitere Aktionen, bis sie an der Reihe sind (bis zu 10).", "ltSetFolderRename": "Beim Umbenennen wird der Ordner samt Notizen umbenannt.", "ltFolderExists": "Ein Ordner namens {folder} existiert bereits; nichts wurde umbenannt.", "ltFolderRenameFail": "Der Ordner konnte nicht umbenannt werden: {x}"}, "es": {"mPrevSlot": "← Casilla anterior", "mNextSlot": "Casilla siguiente →", "embLink": "Enlace", "embWebsite": "Sitio web", "embVideo": "Vídeo", "embImage": "Imagen", "embMap": "Mapa", "embStock": "Gráfico bursátil", "website": "Insertar sitio web", "webSizeTitle": "Tamaño del sitio web", "webSize_fit": "Ajustar a la nota", "webSize_xl": "Muy grande (1200 px)", "webSize_l": "Grande (960 px)", "webSize_m": "Mediano (720 px)", "webSize_s": "Pequeño (480 px)", "noLimit": "Sin límite", "concurrencyDesc": "Vacío: sin límite. Con un número, las demás acciones esperan su turno (hasta 10).", "ltSetFolderRename": "Al cambiar el nombre, la carpeta y sus notas también cambian de nombre.", "ltFolderExists": "Ya existe una carpeta llamada {folder}; no se cambió ningún nombre.", "ltFolderRenameFail": "No se pudo cambiar el nombre de la carpeta: {x}"}, "fr": {"mPrevSlot": "← Case précédente", "mNextSlot": "Case suivante →", "embLink": "Lien", "embWebsite": "Site web", "embVideo": "Vidéo", "embImage": "Image", "embMap": "Carte", "embStock": "Graphique boursier", "website": "Intégrer un site web", "webSizeTitle": "Taille du site web", "webSize_fit": "Ajuster à la note", "webSize_xl": "Très grande (1200 px)", "webSize_l": "Grande (960 px)", "webSize_m": "Moyenne (720 px)", "webSize_s": "Petite (480 px)", "noLimit": "Sans limite", "concurrencyDesc": "Vide : sans limite. Avec un nombre, les actions suivantes attendent leur tour (jusqu’à 10).", "ltSetFolderRename": "Le renommer renomme aussi le dossier et ses notes.", "ltFolderExists": "Un dossier nommé {folder} existe déjà : rien n’a été renommé.", "ltFolderRenameFail": "Impossible de renommer le dossier : {x}"}, "id": {"mPrevSlot": "← Kotak sebelumnya", "mNextSlot": "Kotak berikutnya →", "embLink": "Tautan", "embWebsite": "Situs web", "embVideo": "Video", "embImage": "Gambar", "embMap": "Peta", "embStock": "Grafik saham", "website": "Sematkan situs web", "webSizeTitle": "Ukuran situs web", "webSize_fit": "Sesuaikan dengan catatan", "webSize_xl": "Sangat besar (1200 px)", "webSize_l": "Besar (960 px)", "webSize_m": "Sedang (720 px)", "webSize_s": "Kecil (480 px)", "noLimit": "Tanpa batas", "concurrencyDesc": "Kosong: tanpa batas. Dengan angka, aksi berikutnya menunggu giliran (hingga 10).", "ltSetFolderRename": "Mengganti nama juga mengganti nama folder beserta catatannya.", "ltFolderExists": "Folder bernama {folder} sudah ada, jadi tidak ada yang diganti namanya.", "ltFolderRenameFail": "Folder tidak dapat diganti namanya: {x}"}, "it": {"mPrevSlot": "← Casella precedente", "mNextSlot": "Casella successiva →", "embLink": "Link", "embWebsite": "Sito web", "embVideo": "Video", "embImage": "Immagine", "embMap": "Mappa", "embStock": "Grafico azionario", "website": "Incorpora sito web", "webSizeTitle": "Dimensione del sito web", "webSize_fit": "Adatta alla nota", "webSize_xl": "Molto grande (1200 px)", "webSize_l": "Grande (960 px)", "webSize_m": "Media (720 px)", "webSize_s": "Piccola (480 px)", "noLimit": "Nessun limite", "concurrencyDesc": "Vuoto: nessun limite. Con un numero, le altre azioni attendono il proprio turno (fino a 10).", "ltSetFolderRename": "Rinominandola si rinomina anche la cartella con le sue note.", "ltFolderExists": "Esiste già una cartella {folder}: non è stato rinominato nulla.", "ltFolderRenameFail": "Impossibile rinominare la cartella: {x}"}, "ko": {"mPrevSlot": "← 이전 칸", "mNextSlot": "다음 칸 →", "embLink": "링크", "embWebsite": "웹사이트", "embVideo": "동영상", "embImage": "이미지", "embMap": "지도", "embStock": "주가 차트", "website": "웹사이트 삽입", "webSizeTitle": "웹사이트 표시 크기", "webSize_fit": "노트에 맞춤", "webSize_xl": "특대(1200 px)", "webSize_l": "대(960 px)", "webSize_m": "중(720 px)", "webSize_s": "소(480 px)", "noLimit": "제한 없음", "concurrencyDesc": "비워 두면 제한 없음. 숫자를 넣으면 초과분은 차례를 기다립니다(최대 10개).", "ltSetFolderRename": "이름을 바꾸면 지금 있는 폴더도 노트와 함께 이름이 바뀝니다.", "ltFolderExists": "{folder} 폴더가 이미 있어 이름을 바꾸지 않았습니다.", "ltFolderRenameFail": "폴더 이름을 바꿀 수 없습니다: {x}"}, "pt-BR": {"mPrevSlot": "← Caixa anterior", "mNextSlot": "Próxima caixa →", "embLink": "Link", "embWebsite": "Site", "embVideo": "Vídeo", "embImage": "Imagem", "embMap": "Mapa", "embStock": "Gráfico de ações", "website": "Incorporar site", "webSizeTitle": "Tamanho do site", "webSize_fit": "Ajustar à nota", "webSize_xl": "Extra grande (1200 px)", "webSize_l": "Grande (960 px)", "webSize_m": "Médio (720 px)", "webSize_s": "Pequeno (480 px)", "noLimit": "Sem limite", "concurrencyDesc": "Vazio: sem limite. Com um número, as demais ações aguardam a vez (até 10).", "ltSetFolderRename": "Renomear também renomeia a pasta e suas notas.", "ltFolderExists": "Já existe uma pasta chamada {folder}; nada foi renomeado.", "ltFolderRenameFail": "Não foi possível renomear a pasta: {x}"}, "tr": {"mPrevSlot": "← Önceki kutu", "mNextSlot": "Sonraki kutu →", "embLink": "Bağlantı", "embWebsite": "Web sitesi", "embVideo": "Video", "embImage": "Görsel", "embMap": "Harita", "embStock": "Hisse grafiği", "website": "Web sitesi göm", "webSizeTitle": "Web sitesinin boyutu", "webSize_fit": "Nota sığdır", "webSize_xl": "Çok büyük (1200 px)", "webSize_l": "Büyük (960 px)", "webSize_m": "Orta (720 px)", "webSize_s": "Küçük (480 px)", "noLimit": "Sınır yok", "concurrencyDesc": "Boş: sınır yok. Bir sayı girilirse diğerleri sırasını bekler (en fazla 10).", "ltSetFolderRename": "Yeniden adlandırmak klasörü notlarıyla birlikte yeniden adlandırır.", "ltFolderExists": "{folder} adlı bir klasör zaten var; hiçbir şey yeniden adlandırılmadı.", "ltFolderRenameFail": "Klasör yeniden adlandırılamadı: {x}"}, "uk": {"mPrevSlot": "← Попереднє поле", "mNextSlot": "Наступне поле →", "embLink": "Посилання", "embWebsite": "Вебсайт", "embVideo": "Відео", "embImage": "Зображення", "embMap": "Мапа", "embStock": "Біржовий графік", "website": "Вбудувати вебсайт", "webSizeTitle": "Розмір вебсайту", "webSize_fit": "За шириною нотатки", "webSize_xl": "Дуже великий (1200 px)", "webSize_l": "Великий (960 px)", "webSize_m": "Середній (720 px)", "webSize_s": "Малий (480 px)", "noLimit": "Без обмеження", "concurrencyDesc": "Порожньо — без обмеження. З числом решта дій чекає своєї черги (до 10).", "ltSetFolderRename": "Перейменування перейменовує й саму теку разом із нотатками.", "ltFolderExists": "Тека {folder} уже існує, тож нічого не перейменовано.", "ltFolderRenameFail": "Не вдалося перейменувати теку: {x}"}, "vi": {"mPrevSlot": "← Ô trước", "mNextSlot": "Ô sau →", "embLink": "Liên kết", "embWebsite": "Trang web", "embVideo": "Video", "embImage": "Hình ảnh", "embMap": "Bản đồ", "embStock": "Biểu đồ cổ phiếu", "website": "Nhúng trang web", "webSizeTitle": "Kích thước trang web", "webSize_fit": "Vừa với ghi chú", "webSize_xl": "Rất lớn (1200 px)", "webSize_l": "Lớn (960 px)", "webSize_m": "Vừa (720 px)", "webSize_s": "Nhỏ (480 px)", "noLimit": "Không giới hạn", "concurrencyDesc": "Để trống: không giới hạn. Nhập một số thì các thao tác khác chờ đến lượt (tối đa 10).", "ltSetFolderRename": "Đổi tên cũng đổi tên thư mục cùng các ghi chú trong đó.", "ltFolderExists": "Đã có thư mục tên {folder}, nên không đổi tên.", "ltFolderRenameFail": "Không đổi tên được thư mục: {x}"}, "zh-CN": {"mPrevSlot": "← 上一个框", "mNextSlot": "下一个框 →", "embLink": "链接", "embWebsite": "网站", "embVideo": "视频", "embImage": "图片", "embMap": "地图", "embStock": "股票图表", "website": "嵌入网站", "webSizeTitle": "网站显示尺寸", "webSize_fit": "适应笔记", "webSize_xl": "特大（1200 px）", "webSize_l": "大（960 px）", "webSize_m": "中（720 px）", "webSize_s": "小（480 px）", "noLimit": "不限", "concurrencyDesc": "留空表示不限。填入数字后，超出的操作会排队等待（最多 10 个）。", "ltSetFolderRename": "改名时，现有文件夹连同笔记也会改名。", "ltFolderExists": "已存在名为 {folder} 的文件夹，因此没有改名。", "ltFolderRenameFail": "无法为文件夹改名：{x}"}, "zh-TW": {"mPrevSlot": "← 上一個框", "mNextSlot": "下一個框 →", "embLink": "連結", "embWebsite": "網站", "embVideo": "影片", "embImage": "圖片", "embMap": "地圖", "embStock": "股價圖表", "website": "嵌入網站", "webSizeTitle": "網站顯示尺寸", "webSize_fit": "配合筆記", "webSize_xl": "特大（1200 px）", "webSize_l": "大（960 px）", "webSize_m": "中（720 px）", "webSize_s": "小（480 px）", "noLimit": "不限", "concurrencyDesc": "留空表示不限。填入數字後，超出的動作會排隊等候（最多 10 個）。", "ltSetFolderRename": "改名時，現有資料夾連同筆記也會改名。", "ltFolderExists": "已有名為 {folder} 的資料夾，因此沒有改名。", "ltFolderRenameFail": "無法為資料夾改名：{x}"}};
+for(const [lang,t] of Object.entries(aiText13))Object.assign(aiText[lang],t);
+const aiText14={"en": {"webBack": "Back", "webForward": "Forward", "webReload": "Reload", "webOpenBrowser": "Open in the browser", "webBadBlock": "No web address in this block."}, "ja": {"webBack": "戻る", "webForward": "進む", "webReload": "再読み込み", "webOpenBrowser": "ブラウザで開く", "webBadBlock": "このブロックにはWebのアドレスがありません。"}, "de": {"webBack": "Zurück", "webForward": "Vorwärts", "webReload": "Neu laden", "webOpenBrowser": "Im Browser öffnen", "webBadBlock": "In diesem Block steht keine Webadresse."}, "es": {"webBack": "Atrás", "webForward": "Adelante", "webReload": "Recargar", "webOpenBrowser": "Abrir en el navegador", "webBadBlock": "Este bloque no tiene una dirección web."}, "fr": {"webBack": "Précédent", "webForward": "Suivant", "webReload": "Recharger", "webOpenBrowser": "Ouvrir dans le navigateur", "webBadBlock": "Ce bloc ne contient pas d’adresse web."}, "id": {"webBack": "Kembali", "webForward": "Maju", "webReload": "Muat ulang", "webOpenBrowser": "Buka di peramban", "webBadBlock": "Blok ini tidak berisi alamat web."}, "it": {"webBack": "Indietro", "webForward": "Avanti", "webReload": "Ricarica", "webOpenBrowser": "Apri nel browser", "webBadBlock": "Questo blocco non contiene un indirizzo web."}, "ko": {"webBack": "뒤로", "webForward": "앞으로", "webReload": "새로고침", "webOpenBrowser": "브라우저에서 열기", "webBadBlock": "이 블록에 웹 주소가 없습니다."}, "pt-BR": {"webBack": "Voltar", "webForward": "Avançar", "webReload": "Recarregar", "webOpenBrowser": "Abrir no navegador", "webBadBlock": "Este bloco não tem endereço web."}, "tr": {"webBack": "Geri", "webForward": "İleri", "webReload": "Yeniden yükle", "webOpenBrowser": "Tarayıcıda aç", "webBadBlock": "Bu blokta web adresi yok."}, "uk": {"webBack": "Назад", "webForward": "Вперед", "webReload": "Перезавантажити", "webOpenBrowser": "Відкрити в браузері", "webBadBlock": "У цьому блоці немає вебадреси."}, "vi": {"webBack": "Quay lại", "webForward": "Tiến", "webReload": "Tải lại", "webOpenBrowser": "Mở trong trình duyệt", "webBadBlock": "Khối này không có địa chỉ web."}, "zh-CN": {"webBack": "后退", "webForward": "前进", "webReload": "重新加载", "webOpenBrowser": "在浏览器中打开", "webBadBlock": "此代码块中没有网址。"}, "zh-TW": {"webBack": "上一頁", "webForward": "下一頁", "webReload": "重新載入", "webOpenBrowser": "在瀏覽器中開啟", "webBadBlock": "此區塊中沒有網址。"}};
+for(const [lang,t] of Object.entries(aiText14))Object.assign(aiText[lang],t);
 
 // ---- Checks shared by the actions (specification 6.3) ----
 // A tag as Obsidian writes it: letters, digits, _ - and /, no spaces, not only digits.
@@ -6063,7 +6067,22 @@ function aiResearchSettings(tab,h){
   new Setting(h).setName(T('docSetFolder')).setDesc(T('docSetFolderDesc')).addText(x=>x.setPlaceholder(T('docSameFolder')).setValue(s.docFolder||'').onChange(v=>{s.docFolder=v.trim();save();}));
   new Setting(h).setName(T('docSetTimeout')).setDesc(T('docSetTimeoutDesc')).addText(x=>{x.inputEl.type='number';x.inputEl.min='30';x.inputEl.max='3600';x.setPlaceholder(String(aiDefaults.docTimeout)).setValue(String(s.docTimeout)).onChange(v=>{const n=Number(v);if(v.trim() && Number.isFinite(n) && n>=30 && n<=3600){s.docTimeout=n;save();}});});
   new Setting(h).setName(T('latest')).setHeading();
-  new Setting(h).setName(T('ltSetFolder')).setDesc(T('ltSetFolderDesc')).addText(x=>x.setPlaceholder(aiDefaults.feedFolder).setValue(s.feedFolder===aiDefaults.feedFolder?'':s.feedFolder||'').onChange(v=>{s.feedFolder=blockedFolders([v])[0]||aiDefaults.feedFolder;save();}));
+  // Any folder name. When it is changed (on leaving the field), the existing folder is renamed with it, so the notes
+  // in it stay kept from chats.
+  new Setting(h).setName(T('ltSetFolder')).setDesc(T('ltSetFolderDesc')+' '+T('ltSetFolderRename')).addText(x=>{
+    x.setPlaceholder(aiDefaults.feedFolder).setValue(aiFeedRoot(p));
+    x.inputEl.addEventListener('change',async()=>{
+      const before=aiFeedRoot(p),next=blockedFolders([x.getValue()])[0]||aiDefaults.feedFolder;
+      if(next===before){x.setValue(before);return;}
+      const vault=p.app.vault,old=vault.getAbstractFileByPath(before);
+      if(old instanceof TFolder){
+        if(vault.getAbstractFileByPath(next)){new Notice(T('ltFolderExists',{folder:next}));x.setValue(before);return;}
+        try{const parent=next.includes('/')?next.slice(0,next.lastIndexOf('/')):'';if(parent)await aiEnsureFolder(p.app,parent);await p.app.fileManager.renameFile(old,next);}
+        catch(e){new Notice(T('ltFolderRenameFail',{x:String(e?.message||e)}));x.setValue(before);return;}
+      }
+      s.feedFolder=next;save();x.setValue(next);
+    });
+  });
   new Setting(h).setName(T('ltSetGroup')).setDesc(T('ltSetGroupDesc')).addToggle(x=>x.setValue(s.latestGroup!==false).onChange(v=>{s.latestGroup=v;save();}));
   new Setting(h).setName(T('ltSubs')).setDesc(T('ltSubsDesc')).setHeading();
   const subs=s.subs||[];
@@ -6143,7 +6162,7 @@ async function aiCommonsSearch(q,width,signal){
 // Sizes of an embedded image: the width it is shown at in the note (Obsidian's ![alt|width]); Extra large fills the
 // width of the note. Commons is asked for a file twice as wide, for sharp images on high-density screens.
 const AI_IMG_SIZES={xl:0,l:800,m:480,s:240};
-const aiImgSize=k=>Object.hasOwn(AI_IMG_SIZES,k)?k:'l';
+const aiImgSize=k=>Object.hasOwn(AI_IMG_SIZES,k)?k:'m';
 const aiImgAlt=(alt,size)=>{const w=AI_IMG_SIZES[aiImgSize(size)];return alt+(w?'|'+w:'');};
 async function aiCommonsMarkdown(P,pick,signal){
   const w=AI_IMG_SIZES[aiImgSize(pick.size)];
@@ -6288,7 +6307,64 @@ async function aiManualImage(P,pick,signal){
   const from=pick.page?'['+aiEscTitle(pick.title||new URL(pick.page).hostname)+']('+aiEscUrl(pick.page)+')':aiMdText(new URL(res.url).hostname);
   return aiOk('!['+aiImgAlt(aiEscTitle(pick.query||pick.title||''),pick.size)+']('+aiEscUrl(res.url)+')\n'+from+' — '+aiT(P,'imgRights'));
 }
+// ---- Embed website (2.4.1): the page itself in the note, browsable as in a browser ----
+// The note gets a small code block (the address and the size); Neurodian draws it with the same kind of web view as
+// Obsidian's Web viewer, which also shows sites that refuse to be framed (most large sites). Without Neurodian (or on a
+// phone) the block still shows the address. Widths; the height follows at 4:3. Fit (the default) takes the note's
+// width. The page runs apart from Obsidian (no access to the vault or to Obsidian itself) and keeps its own cookies.
+const AI_WEB_SIZES={fit:0,xl:1200,l:960,m:720,s:480};
+const AI_WEB_LANG='neurodian-web';
+function aiWebsiteMarkdown(url,size){
+  const k=Object.hasOwn(AI_WEB_SIZES,size)?size:'fit';
+  return '```'+AI_WEB_LANG+'\n'+String(url).replace(/[\r\n`]/g,'')+'\nsize: '+k+'\n```';
+}
+function aiWebsiteBlock(src){
+  const lines=String(src||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  const url=aiHttpUrl(lines.find(x=>!/^size\s*:/i.test(x))||'');
+  const size=(lines.map(x=>/^size\s*:\s*(\w+)/i.exec(x)?.[1]).find(Boolean)||'').toLowerCase();
+  return {url:url?url.href:'',size:Object.hasOwn(AI_WEB_SIZES,size)?size:'fit'};
+}
+function aiRenderWebsite(p,src,el){
+  const T=k=>aiT(p,k),{url,size}=aiWebsiteBlock(src);
+  el.addClass('nd-web');
+  if(!url){el.createDiv({cls:'nd-web-bad',text:T('webBadBlock')});return;}
+  const w=AI_WEB_SIZES[size];
+  if(w)el.style.width=w+'px';
+  const bar=el.createDiv({cls:'nd-web-bar'});
+  const frame=el.createDiv({cls:'nd-web-frame'});
+  let view=null;
+  // A web view on the desktop; an ordinary frame on a phone (where sites that refuse frames stay blank).
+  if(!p.app.isMobile){
+    view=document.createElement('webview');
+    view.setAttribute('src',url);view.setAttribute('partition','persist:neurodian-web');
+    frame.appendChild(view);
+  }else frame.createEl('iframe',{attr:{src:url,sandbox:'allow-scripts allow-same-origin allow-forms',loading:'lazy'}});
+  const btn=(icon,label,run)=>{const b=bar.createEl('button',{cls:'clickable-icon nd-web-btn',attr:{'aria-label':label,title:label}});setIcon(b,icon);b.onclick=run;return b;};
+  const back=btn('arrow-left',T('webBack'),()=>view?.canGoBack?.() && view.goBack());
+  const fwd=btn('arrow-right',T('webForward'),()=>view?.canGoForward?.() && view.goForward());
+  btn('rotate-cw',T('webReload'),()=>view?.reload?.());
+  const addr=bar.createDiv({cls:'nd-web-url',text:url});
+  btn('external-link',T('webOpenBrowser'),()=>window.open(view?.getURL?.()||url));
+  if(view){
+    const sync=()=>{try{addr.setText(view.getURL());back.disabled=!view.canGoBack();fwd.disabled=!view.canGoForward();}catch{}};
+    for(const ev of ['did-navigate','did-navigate-in-page','dom-ready'])view.addEventListener(ev,sync);
+    back.disabled=fwd.disabled=true;
+  }
+}
 const AI_EMBED_V4=[
+  {id:'ai-website',key:'website',labelKey:'website',icon:'globe',category:'embed',stage:3,noCommand:true,applyMode:'replace',tools:'websearch',routable:false,webSizePicker:true,
+    outputSchema:aiSchema({url:{type:'string'}}),
+    needsCli:input=>!aiIsUrl(input),
+    buildPrompt:(input)=>({system:'Use web search to find the official website for the keywords in the material and put the URL of its home page in "url" (the page of the website a person would open first; a particular page of it only if the keywords name that page). Only return a URL that appeared in the search results; never make one up. '+AI_RULES,stdin:aiMaterial(input)}),
+    finalize:async(out,ctx)=>{
+      const P=ctx.plugin,url=out?String(out.url||'').trim():ctx.input.trim().replace(/^<|>$/g,''),fromUser=!out && ctx.userUrl;
+      if(!aiHttpUrl(url))return aiFail(aiT(P,'badUrl',{url}));
+      let res;
+      try{res=await aiFetch(url,{blockPrivate:!fromUser,signal:ctx.signal});}
+      catch(e){if(e.kind==='cancelled')throw e;return aiFail(aiT(P,e.kind==='blockedUrl'||e.kind==='badUrl'?e.kind:'unreachable',{url}));}
+      if(res.status>=400 && ![401,403,429].includes(res.status))return aiFail(aiT(P,'unreachable',{url}));
+      return aiOk(aiWebsiteMarkdown(res.url,ctx.option));
+    }},
   {id:'ai-stock',key:'stock',labelKey:'stock',icon:'candlestick-chart',category:'embed',stage:3,noCommand:true,applyMode:'replace',tools:'none',routable:false,
     needsCli:text=>!aiTvDirect(text),
     outputSchema:aiSchema({symbols:{type:'array',items:aiSchema({exchange:{type:'string'},ticker:{type:'string'}})}}),
@@ -6308,7 +6384,9 @@ const AI_EMBED_V4=[
     finalize:async(out,ctx)=>!ctx.option?aiFail(aiT(ctx.plugin,'imgNone')):ctx.option.manual?aiManualImage(ctx.plugin,ctx.option,ctx.signal):aiOk(await aiCommonsMarkdown(ctx.plugin,ctx.option,ctx.signal))}
 ];
 AI_ACTIONS.push(...AI_EMBED_V4);
-AI_EMBED_KINDS.push('ai-stock','ai-image');
+// The kinds in the Embed… menu, in this order and with these short names.
+AI_EMBED_KINDS.splice(0,AI_EMBED_KINDS.length,'ai-link-card','ai-website','ai-video','ai-image','ai-map','ai-stock');
+const AI_EMBED_LABELS={'ai-link-card':'embLink','ai-website':'embWebsite','ai-video':'embVideo','ai-image':'embImage','ai-map':'embMap','ai-stock':'embStock'};
 function aiLatestStart(p,editor,info,tg,subscribe){
   const a=aiAction('ai-latest');
   new AILatestModal(p,{input:tg.input||tg.text,file:info?.file,subscribe},o=>{
@@ -6875,7 +6953,7 @@ function aiStart(p,a,editor,info,target){
   if(blocked){aiNotice(p,p.t('aiBlocked').replace('{folder}',blocked));return;}
   if(a.embedPicker){
     const kinds=AI_EMBED_KINDS.map(aiAction).filter(k=>k.stage<=AI_STAGE);
-    new AIOptionModal(p,kinds.map(k=>({id:k.id,label:aiT(p,k.labelKey)})),aiT(p,'chooseEmbed'),o=>aiStart(p,aiAction(o.id),editor,info,target)).open();
+    new AIOptionModal(p,kinds.map(k=>({id:k.id,label:aiT(p,AI_EMBED_LABELS[k.id]||k.labelKey)})),aiT(p,'chooseEmbed'),o=>aiStart(p,aiAction(o.id),editor,info,target)).open();
     return;
   }
   let tg=a.noteInput?aiNoteTarget(editor):target||aiTarget(editor);
@@ -6892,6 +6970,7 @@ function aiStart(p,a,editor,info,target){
   }
   if(a.docPicker){new AIDocModal(p,info?.file,o=>aiRun(p,a,editor,info,tg,{...o,input:tg.input})).open();return;}
   if(a.latestPicker){aiLatestStart(p,editor,info,tg,false);return;}
+  if(a.webSizePicker){new AIOptionModal(p,Object.keys(AI_WEB_SIZES).map(k=>({id:k,label:aiT(p,'webSize_'+k)})),aiT(p,'webSizeTitle'),o=>aiRun(p,a,editor,info,tg,o.id)).open();return;}
   if(a.imagePicker){new AICommonsModal(p,tg.text,pick=>aiRun(p,a,editor,info,tg,pick)).open();return;}
   if(a.askPrompt){new AIPromptModal(p,text=>aiRun(p,a,editor,info,tg,text)).open();return;}
   if(a.sitePicker && !(a.needsCli && !a.needsCli(tg.text))){new AISiteModal(p,a.sitePicker,id=>aiRun(p,a,editor,info,tg,id)).open();return;}
@@ -7432,7 +7511,10 @@ function aiMigrate(S){
   S.subs=Array.isArray(S.subs)?S.subs.filter(x=>x && typeof x.id==='string' && typeof x.topic==='string' && x.topic.trim()).map(x=>({...x,seen:Array.isArray(x.seen)?x.seen.filter(u=>typeof u==='string').slice(0,1000):[]})):[];
   S.latestRecent=Array.isArray(S.latestRecent)?S.latestRecent.filter(x=>x && typeof x.k==='string' && Array.isArray(x.urls)).slice(0,20):[];
   if(!['mark','omit'].includes(S.docUnmatched))S.docUnmatched='mark';
-  if(typeof S.feedFolder!=='string'||!blockedFolders([S.feedFolder])[0])S.feedFolder='Neurodian Feed';
+  if(typeof S.feedFolder!=='string'||!blockedFolders([S.feedFolder])[0])S.feedFolder=aiDefaults.feedFolder;
+  // 2.4.1: AI actions run without a limit unless one is set; 2, the old default, becomes no limit once.
+  if(!S.concurrencyFree){if(S.concurrency===2)S.concurrency=0;S.concurrencyFree=true;}
+  if(!(Number(S.concurrency)>=1))S.concurrency=0;
   return S;
 }
 function aiCardClasses(box){
@@ -7449,7 +7531,7 @@ function aiSetup(p){
   p.s.ai={...aiDefaults,...ai,applyModes:{...ai.applyModes},models:{...ai.models},codexModels:{...ai.codexModels},routerModels:{...ai.routerModels}};
   aiMigrate(p.s.ai);
   const A=p.ai={jobs:new Map(),views:new Set(),procs:new Set(),notices:new Set(),trackers:new Set(),feedRuns:new Set(),feedBusy:false,probe:null,field:null,dir:path.join(os.tmpdir(),'note-cli-ai-'+process.pid)};
-  A.queue=new AIQueue(()=>Math.max(1,Math.min(10,Math.round(Number(p.s.ai.concurrency)||aiDefaults.concurrency))));
+  A.queue=new AIQueue(()=>{const n=Math.round(Number(p.s.ai.concurrency));return n>=1?Math.min(n,50):Infinity;});
   // 2.0 and 2.1 downloaded the braille tables to braille-tables.json in the plugin folder; they are in main.js now.
   const oldLouis=normalizePath((p.manifest?.dir||'')+'/braille-tables.json'),ad=p.app.vault.adapter;
   p.app.workspace.onLayoutReady(()=>{ad.exists(oldLouis).then(x=>x && ad.remove(oldLouis)).catch(()=>{});});
@@ -7480,6 +7562,9 @@ function aiSetup(p){
   }});
   noteCmd('ai-latest',T('latest'),'newspaper',(editor,info)=>aiStart(p,aiAction('ai-latest'),editor,info));
   noteCmd('feed-subscribe',T('subscribe'),'rss',(editor,info)=>{const tg=aiNoteTarget(editor);if(tg.ok)aiLatestStart(p,editor,info,tg,true);});
+  p.app.workspace.onLayoutReady(()=>{
+    if(p.s.ai.feedFolder==='Neurodian Feed' && !p.app.vault.getAbstractFileByPath('Neurodian Feed')){p.s.ai.feedFolder=aiDefaults.feedFolder;p.save?.();}
+  });
   p.addCommand({id:'feed-mark-reviewed',name:T('fdReviewed'),icon:'check-check',checkCallback:checking=>{
     const f=p.app.workspace.getActiveFile();
     if(!f||!aiInFeed(p,f.path))return false;
@@ -7498,6 +7583,7 @@ function aiSetup(p){
   p.registerDomEvent(window,'beforeunload',()=>aiKill(p));
   A.bar=p.addStatusBarItem();A.bar.addClass('cnc-ai-bar','cnc-hidden');
   // Link cards: the paragraphs of a "link-card" callout are marked as description, image and site for styles.css.
+  p.registerMarkdownCodeBlockProcessor(AI_WEB_LANG,(src,el)=>aiRenderWebsite(p,src,el));
   p.registerMarkdownPostProcessor(el=>{
     const boxes=[...el.querySelectorAll('.callout[data-callout="link-card"] > .callout-content')];
     if(el.matches?.('.callout[data-callout="link-card"] > .callout-content'))boxes.push(el);
@@ -7653,7 +7739,14 @@ function aiSettings(tab,h){
     x.setPlaceholder(String(aiDefaults[key])).setValue(String(s[key])).onChange(v=>{const n=Number(v);if(v.trim() && Number.isFinite(n) && n>=min && n<=max){s[key]=n;save();}});
   });
   num('contextLimit','contextLimit','contextLimitDesc',1000,1000000);
-  num('concurrency','concurrency','concurrencyDesc',1,10);
+  // Empty: no limit (the default). A number from 1 to 50 makes further actions wait their turn.
+  new Setting(h).setName(T('concurrency')).setDesc(T('concurrencyDesc')).addText(x=>{
+    x.inputEl.type='number';x.inputEl.min='1';x.inputEl.max='50';
+    x.setPlaceholder(T('noLimit')).setValue(Number(s.concurrency)>=1?String(s.concurrency):'').onChange(v=>{
+      const t=v.trim(),n=Number(t);
+      if(!t){s.concurrency=0;save();}else if(Number.isInteger(n) && n>=1 && n<=50){s.concurrency=n;save();}
+    });
+  });
   num('timeout','timeoutSet','timeoutDesc',5,3600);
   num('mapHeight','mapHeight','',100,2000);
   num('newLimit','newLimit','newLimitDesc',0,20);
@@ -8905,7 +8998,12 @@ M_HELP.logic=M_HELP.math;
 let mMathLiveLib=null;
 function mMathLive(p){
   if(mMathLiveLib)return mMathLiveLib;
-  const ML=mMathLiveModule(),E=ML.MathfieldElement;
+  let ML=mMathLiveModule(),E=ML.MathfieldElement;
+  // A window keeps the first <math-field> class it was given: after the plugin is reloaded (an update, or turning
+  // it off and on) a new copy of MathLive cannot make fields of its own ("Illegal constructor"). The one already
+  // registered is used instead.
+  const R=globalThis.customElements?.get?.('math-field');
+  if(R && R!==E){ML={...ML,MathfieldElement:R};E=R;}
   E.fontsDirectory=null;E.soundsDirectory=null;
   try{E.keypressSound=null;E.plonkSound=null;}catch{}
   try{E.locale=({'pt-BR':'pt','zh-CN':'zh-cn','zh-TW':'zh-tw'})[p?.lang]||p?.lang||'en';}catch{}
@@ -9043,6 +9141,14 @@ class MathPanel{
     const top=w.createDiv({cls:'nd-math-fieldhead'});
     top.createSpan({cls:'nd-math-label',text:this.T('mMathField')});
     this.helpBtnMath=this.helpButton(top);
+    // The places to fill (the boxes of a fraction, an exponent…) can also be reached with the mouse: click one, or
+    // use these buttons.
+    const nav=top.createDiv({cls:'nd-math-slotnav'});
+    for(const [k,cmd] of [['mPrevSlot','moveToPreviousPlaceholder'],['mNextSlot','moveToNextPlaceholder']]){
+      const b=nav.createEl('button',{cls:'nd-math-key nd-math-slotbtn',text:this.T(k),attr:{'aria-label':this.T(k),title:this.T(k)}});
+      b.addEventListener('pointerdown',e=>e.preventDefault());
+      b.onclick=()=>{if(!this.mf)return;try{this.mf.executeCommand(cmd);}catch{}this.mf.focus();};
+    }
     try{
       const ML=mMathLive(this.p),mf=this.mf=new ML.MathfieldElement();
       mf.classList.add('nd-math-mf');
@@ -12837,7 +12943,7 @@ return module.exports;}
 // </mathlive>
 
 // Pure helpers of the AI actions, for the tests in test/.
-ClaudeNoteCli.aiInternals={AI_IMG_SIZES,aiImgAlt,aiBingImages,aiSo360Images,aiManualImage,aiImageWebSearch,AI_IMG_SOURCES,aiTvDirect,aiTvLookup,aiTvMarkdown,aiCommonsSearch,aiCommonsMarkdown,AI_EMBED_V4,AI_EMBED_KINDS,aiDecimalMark,aiReadNumber,aiNumberForms,aiNames,aiHtmlText,aiHtmlEntities,aiPageIndex,aiMatchSentence,aiDateOf,aiPublished,aiInPeriod,aiNormUrl,aiTitleKey,aiSameStory,aiStoryGroups,aiDocSystem,aiDocWeb,aiLatestCollect,aiLatestItem,aiNoteTarget,aiFileName,aiInFeed,chatBlocked,AI_ACTIONS_V3,aiSubscribe,aiStart,AIOptionModal,aiMermaidError,aiChecklist,aiTodayIso,AI_DG,AI_DG_BY,AI_DG_CATS,AI_DG_ALT,AI_DG_OUT,aiDgProbe,aiDgPlan,aiDgSearch,aiDgOutOfScope,aiDgNamedIn,aiDgNum,aiDgInputNumbers,aiDgUnknown,aiDgHasNumbers,aiDgHasDates,aiDgDate,aiDgDays,aiDgTable,aiDgFrames,aiDgBins,aiDgPareto,aiDgIdeal,aiDgPert,aiDgDecision,aiDgSchema,aiDgPrompt,aiDgBuild,aiDgRun,aiDgRows,aiDgTogglePin,aiDgRemember,aiDgHeader,aiDgCandidates,AIDiagramModal,AI_LINK_SITES,AI_LINK_BY_ID,aiOnHosts,aiLinkTargetPrompt,aiMenuLayout,aiMenuShown,AI_MENU_DEFAULT,aiTagName,aiWords,aiRetention,aiLineDiff,aiTopHeading,aiShiftHeadings,aiStructureTop,aiLinkify,aiNextFootnote,aiCiteText,aiDoi,aiIsbn,aiFooter,aiWholeNote,aiTagsLinksFinalize,aiCiteFinalize,aiStructureFinalize,AI_ACTIONS_V2,aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiStrictSchema,aiParseJson,aiCodexArgs,aiJudgeCodex,aiModelFor,aiModel,aiProvider,aiProbe,aiErrorText,aiNeeds,AI_CODEX_OFF,AIError,claudeModelNames,modelName,modelValue,answerModel,patchTurn,userName,noteText,i18n:{words,tips,extra,grantText,termText,blockedText,v2Text,voiceLabels},chatProviders:{claude,codex,router},aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiFitReplace,aiLinkCard,aiVideoSiteOf,aiVideoEmbed,aiVideoItems,aiVideoUse,AI_VIDEO_SITES,AISiteModal,AI_MAP_SITES,aiSiteItems,aiSiteUse,aiCoords,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS,aiBlockedFolder,aiLouisLoad,aiLouisTablesSize:()=>AI_LOUIS_TABLES.length};
+ClaudeNoteCli.aiInternals={AI_WEB_SIZES,aiWebsiteBlock,aiWebsiteMarkdown,AI_EMBED_LABELS,AI_IMG_SIZES,aiImgAlt,aiBingImages,aiSo360Images,aiManualImage,aiImageWebSearch,AI_IMG_SOURCES,aiTvDirect,aiTvLookup,aiTvMarkdown,aiCommonsSearch,aiCommonsMarkdown,AI_EMBED_V4,AI_EMBED_KINDS,aiDecimalMark,aiReadNumber,aiNumberForms,aiNames,aiHtmlText,aiHtmlEntities,aiPageIndex,aiMatchSentence,aiDateOf,aiPublished,aiInPeriod,aiNormUrl,aiTitleKey,aiSameStory,aiStoryGroups,aiDocSystem,aiDocWeb,aiLatestCollect,aiLatestItem,aiNoteTarget,aiFileName,aiInFeed,chatBlocked,AI_ACTIONS_V3,aiSubscribe,aiStart,AIOptionModal,aiMermaidError,aiChecklist,aiTodayIso,AI_DG,AI_DG_BY,AI_DG_CATS,AI_DG_ALT,AI_DG_OUT,aiDgProbe,aiDgPlan,aiDgSearch,aiDgOutOfScope,aiDgNamedIn,aiDgNum,aiDgInputNumbers,aiDgUnknown,aiDgHasNumbers,aiDgHasDates,aiDgDate,aiDgDays,aiDgTable,aiDgFrames,aiDgBins,aiDgPareto,aiDgIdeal,aiDgPert,aiDgDecision,aiDgSchema,aiDgPrompt,aiDgBuild,aiDgRun,aiDgRows,aiDgTogglePin,aiDgRemember,aiDgHeader,aiDgCandidates,AIDiagramModal,AI_LINK_SITES,AI_LINK_BY_ID,aiOnHosts,aiLinkTargetPrompt,aiMenuLayout,aiMenuShown,AI_MENU_DEFAULT,aiTagName,aiWords,aiRetention,aiLineDiff,aiTopHeading,aiShiftHeadings,aiStructureTop,aiLinkify,aiNextFootnote,aiCiteText,aiDoi,aiIsbn,aiFooter,aiWholeNote,aiTagsLinksFinalize,aiCiteFinalize,aiStructureFinalize,AI_ACTIONS_V2,aiFrontmatterEnd,aiResolveTarget,aiAppendPlan,aiContext,aiCallout,aiFence,aiEscTitle,aiEscUrl,aiIsUrl,aiPrivateIp,aiBlockedHost,aiVideoId,aiMapMarkdown,aiVersionLess,aiCheckSchema,aiJudge,aiArgs,aiCallCli,aiStrictSchema,aiParseJson,aiCodexArgs,aiJudgeCodex,aiModelFor,aiModel,aiProvider,aiProbe,aiErrorText,aiNeeds,AI_CODEX_OFF,AIError,claudeModelNames,modelName,modelValue,answerModel,patchTurn,userName,noteText,i18n:{words,tips,extra,grantText,termText,blockedText,v2Text,voiceLabels},chatProviders:{claude,codex,router},aiQueue:AIQueue,aiRouteSystem,aiRoutable,aiVisible,aiAction,aiT,aiText,aiFetch,aiCardMarkdown,aiEditorExtension,aiKill,aiWrite,aiLive,aiHasTarget,AI_HERE,AI_LANGUAGES,AI_LANG_CATEGORIES,aiLangSearch,aiLangLabel,aiLangLabels,aiLangPrompt,aiAutoSource,aiAutoTarget,aiLangItems,aiLangOff,AITranslateModal,aiPairKey,aiPairTarget,aiPairSave,aiFold,aiInline,aiFitReplace,aiLinkCard,aiVideoSiteOf,aiVideoEmbed,aiVideoItems,aiVideoUse,AI_VIDEO_SITES,AISiteModal,AI_MAP_SITES,aiSiteItems,aiSiteUse,aiCoords,aiCardTitle,aiMdText,AILangModal,aiMigrate,aiEncFor,aiEncode,aiMorse,aiSpelling,aiBrailleJa,aiTrOpt,AI_ENCODINGS,aiBlockedFolder,aiLouisLoad,aiLouisTablesSize:()=>AI_LOUIS_TABLES.length};
 ClaudeNoteCli.mathInternals={M_RESTORE_SCHEMA,mFromNodes,mChemFromModel,mUnexplained,mSymbolCount,mTidyPrompt,M_ELEMENTS,M_ELEMENT_NAMES,mElementName,mBlockOf,mPeriodicPos,mParseSpecies,mParseReaction,mBalance,mMolar,mCe,mCeText,mCePlain,mCeSafe,mChemResult,mChemHints,mCaseCandidates,mApplyHint,MathErr,mQ,mF,mAdd,mSub,mMul,mDiv,mPow,mFact,mCmp,mShow,mSig,mDecimal,mTex,mEval,mResult,mVars,mFromTex,mTexNormalize,mTexIncomplete,mTexSafe,mTexDomain,mTexStripAnswer,mPmValues,mName,mLhsName,M_FORMULAS,M_SYMBOL_MEANINGS,mOpts,mValueTex,mResultText,mChemText,mSearchFormulas,mFormulaAt,mInsertIntoNote,mIsAnswer,mErrText,mWordsPrompt,M_WORDS_SCHEMA,mMeaningsText,MathPanel,mOpen,mBalanced,M_PAL_MATH,M_PAL_LOGIC,M_PAL_CHEM,M_HELP,M_SETTINGS};
 ClaudeNoteCli.patchTurn=patchTurn;
 module.exports=ClaudeNoteCli;
