@@ -1,4 +1,4 @@
-# Neurodian 2.1.5
+# Neurodian 2.1.6
 
 Formerly Claude Note CLI. In 1.7.0 the display name became “Neurodian” (provisional). The plugin ID (`note-cli`) is unchanged, so settings, hotkeys and saved API keys carry over.
 
@@ -24,6 +24,12 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
 
 > **Not affiliated with Anthropic, OpenAI or OpenRouter.** This is an independent plugin. It starts the Claude Code and Codex programs that you install yourself and does not include or redistribute their software. See [NOTICE](NOTICE).
 
+## What’s new in 2.1.6
+
+- After you drag the minimized round button, the floating bar opens where you put it (before, it opened where it was before). The button and the bar share one place: the corner nearest to it and the distance from that corner. In a narrow window the bar moves just enough to stay inside it.
+- When the writing into the note starts (your message is written, before the answer comes), the note scrolls to that line, in the editor and in reading view. When the answer is written it scrolls to the answer as before. If you edit that note while waiting, it does not move.
+- An AI action whose result is written where you cannot see it (you scrolled away while it ran) scrolls the editor just enough to show it.
+
 ## What’s new in 2.1.5
 
 - In **Diagram or table…**, the field under the list is now **Name a format**: type the form you want, such as a Gantt chart, a pie chart, a radar chart or a to-do list, and press Enter or **Create**. The AI makes it with Mermaid when Mermaid can draw it (checked before it is written), and otherwise as Markdown (a table, a checklist, a list). Nothing needs another plugin. (2.1.4 asked for a drawing program’s name instead.)
@@ -35,7 +41,7 @@ A Japanese version of this document is in [README.ja.md](README.ja.md).
   - **Task management** picks the view that fits the work in the text: checklist, kanban, Gantt chart, WBS, PERT chart, burndown chart or timeline. It does not invent dates, durations or progress.
   - Everything except the checklist is drawn with the Mermaid that comes with Obsidian, and is checked before it is written. If it cannot be drawn, a graph becomes a table of its figures and a task view becomes a checklist.
   - **Name a format** (the field under the list) makes any other form you type, such as a Gantt chart, a pie chart, a radar chart or a to-do list: with Mermaid when it can draw it, otherwise in Markdown. The last five are offered again.
-- **The minimized floating bar can be moved**: drag the round button (or use the arrow keys; Home puts it back). It keeps its own place. Or choose Settings → Neurodian → **When minimized** → **Status bar tab**: the bar then folds into the Neurodian tab at the bottom right (desktop only), which shows a dot for a kept draft and opens the bar again.
+- **The minimized floating bar can be moved**: drag the round button (or use the arrow keys; Home puts it back). The bar opens where you put the button. Or choose Settings → Neurodian → **When minimized** → **Status bar tab**: the bar then folds into the Neurodian tab at the bottom right (desktop only), which shows a dot for a kept draft and opens the bar again.
 
 ## What’s new in 2.1.2
 
@@ -104,7 +110,7 @@ Switching keeps what you are typing, the attached files and an answer that is on
 - The bar starts at the bottom right: there it sits beside the ends of lines rather than their beginnings, away from the file list, and where chat bars usually are. With **Right-to-left** on in Obsidian’s editor settings it starts at the bottom left instead. You can move it anywhere.
 - The input grows a line at a time up to six lines, then scrolls; the bar grows upwards. After sending it is one line again.
 - While waiting it shows “Thinking… 12s”, the tool being run when Claude Code or Codex reports it, or a warning icon while an approval is waiting. A failure shows **Retry**. You can keep typing the next message meanwhile. With reduced motion turned on in the system, nothing moves.
-- The conversation opens by itself for an approval, a failure or the output of a panel command such as `/help`, and stays open while **Write to note** is off. When an answer is written into the note, the editor scrolls to it and highlights it for a moment (or a notice says where it went, if you were editing elsewhere or the note is not open).
+- The conversation opens by itself for an approval, a failure or the output of a panel command such as `/help`, and stays open while **Write to note** is off. When the writing into the note starts, the note scrolls to that line; when an answer is written into the note, the editor scrolls to it and highlights it for a moment (or a notice says where it went, if you were editing elsewhere or the note is not open).
 - Drag the Move handle to place the bar; near an edge it snaps to it, and it keeps its distance from the nearest corner when the window changes size. With the keyboard: Tab to the Move button, arrow keys move it by 16 px (64 px with Shift), Home puts it back. Esc in an empty input minimizes it to a round button. The corner handle changes its size.
 - With **Readable line length** on, the bar narrows into the margin next to the text when 320 px or more are free there; otherwise it covers the text, and the note gets room at its end so its last lines can scroll above the bar. Once you move or resize the bar by hand, it stays as you left it.
 

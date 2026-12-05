@@ -153,7 +153,7 @@ function env() {
   const home = os.homedir();
   return {...process.env, PATH: [process.env.PATH, path.join(home,'.local','bin'), path.join(home,'.claude','local'), path.join(home,'.cargo','bin'), '/opt/homebrew/bin','/usr/local/bin'].filter(Boolean).join(path.delimiter)};
 }
-const VERSION='2.1.5';
+const VERSION='2.1.6';
 const imageTypes={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'};
 function mimeOf(name){const ext=String(name).split('.').pop().toLowerCase();return imageTypes[ext]||(ext==='pdf'?'application/pdf':'');}
 // Folders AI cannot access: vault-relative paths without leading or trailing slashes.
@@ -1251,7 +1251,7 @@ const {Plugin,PluginSettingTab,Setting,Modal,FuzzySuggestModal,SuggestModal,Abst
 const crypto=require('crypto');
 const APP='Neurodian';
 const names={claude:'Claude Code',codex:'Codex',openrouter:'OpenRouter'};
-const defaults={layout:'float',accentObsidian:false,floatMiniStyle:'button',floatMiniPos:null,provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],allowAll:false,claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login',blocked:[],modelNames:{},userName:''};
+const defaults={layout:'float',accentObsidian:false,floatMiniStyle:'button',provider:'claude',history:true,time:true,models:{},efforts:{},grants:[],allowAll:false,claude:'',codex:'',whisper:'',voiceModel:'',voiceModels:{},claudeAuth:'auto',codexAuth:'login',blocked:[],modelNames:{},userName:''};
 const efforts={claude:['low','medium','high','xhigh','max'],codex:['minimal','low','medium','high','xhigh'],openrouter:['minimal','low','medium','high','xhigh']};
 // Thinking effort as bars: more bars, more thinking. Automatic is a gauge.
 const EFFORT_ICONS={'':'gauge',minimal:'signal-zero',low:'signal-low',medium:'signal-medium',high:'signal-high',xhigh:'signal',max:'zap'};
@@ -1440,6 +1440,12 @@ function dateLabel(date,locale){
 function userName(v){return Array.from(String(v||'').replace(/\s+/g,' ').trim()).slice(0,60).join('');}
 // A name written between ** in a note, with the characters that Markdown would read escaped.
 function noteText(v){return String(v).replace(/[\\`*_[\]<>#|~=$%^!{}]/g,'\\$&');}
+// Where a turn of the conversation starts in a note: its "-----" line before the question's marker.
+function aiTurnStart(text,entry){
+  const pending=text.indexOf('<!-- neurodian:'+entry.id+':pending -->');
+  const end=pending<0?text.length:pending;
+  return text.lastIndexOf('-----\n\n**'+entry.user+'**',end);
+}
 function patchTurn(old,entry){
   // Notes written before 1.7.2 carry the old name (claude-note-cli) in their markers; both are recognized.
   const mark=(name,state)=>'<!-- '+name+':'+entry.id+':'+state+' -->';
@@ -1455,12 +1461,25 @@ function patchTurn(old,entry){
   const answer='=====\n\n**'+entry.provider+'**'+(entry.date?' · '+entry.date:'')+'\n\n'+entry.answer+'\n\n=====\n'+complete;
   return value.replace(pending,()=>answer);
 }
-// Returns, when the note is open in an editor and the answer was written, where the answer is: {editor, from, to}.
+// Returns, when the note is open in an editor, where the turn is: {editor, from, to}, with start set when only the
+// question was written (the writing has started) and without it once the answer is written.
 async function writeTurn(app,file,entry,mark){
   if(app.vault.getAbstractFileByPath(file.path)!==file)throw Error(file.path);
   const leaves=app.workspace.getLeavesOfType?.('markdown')||[];
   const view=leaves.map(l=>l.view).find(v=>v.file===file && v.getMode?.()==='source' && v.editor);
-  if(!view){await app.vault.process(file,old=>patchTurn(old,entry));return null;}
+  if(!view){
+    let next='';await app.vault.process(file,old=>(next=patchTurn(old,entry)));
+    // In reading view the note scrolls to the line where the turn starts, when the writing starts.
+    if(entry.answer==null){
+      const at=aiTurnStart(next,entry);
+      const line=next.slice(0,at).split('\n').length-1;
+      // The reading view renders the changed note again and would keep its old place: rendered first, then scrolled.
+      if(at>=0)for(const v of leaves.map(l=>l.view))if(v.file===file && v.getMode?.()==='preview' && v.previewMode)try{
+        v.previewMode.rerender?.(true);await new Promise(r=>window.setTimeout(r,100));v.previewMode.applyScroll(line);
+      }catch{/* the view closed meanwhile: nothing to scroll */}
+    }
+    return null;
+  }
   const editor=view.editor,old=editor.getValue(),next=patchTurn(old,entry);
   if(old!==next){
     let start=0,end=old.length,stop=next.length;
@@ -1471,7 +1490,10 @@ async function writeTurn(app,file,entry,mark){
     finally{if(mark)mark.writing=false;}
   }
   await view.save();
-  if(entry.answer==null)return null;
+  if(entry.answer==null){
+    const at=aiTurnStart(next,entry),end=next.indexOf('<!-- neurodian:'+entry.id+':pending -->',at);
+    return at<0?null:{editor,from:at,to:end<0?next.length:end,start:true};
+  }
   const done=next.lastIndexOf('<!-- neurodian:'+entry.id+':complete -->');
   const from=done<0?-1:next.lastIndexOf('=====\n\n**',done);
   return from<0?null:{editor,from,to:done};
@@ -1620,7 +1642,8 @@ class ClaudeNoteCli extends Plugin{
     if(!/^[tb][lr]$/.test(this.s.float.corner))this.s.float=floatDefaults();
     this.mini=!!this.s.floatMini;
     if(this.s.floatMiniStyle!=='tab')this.s.floatMiniStyle='button';
-    {const mp=this.s.floatMiniPos;if(!(mp && /^[tb][lr]$/.test(mp.corner) && Number.isFinite(mp.x) && Number.isFinite(mp.y)))this.s.floatMiniPos=null;}
+    // 2.1.3–2.1.5 kept the minimized button's place apart from the bar's; now they share one place, the button's.
+    {const mp=this.s.floatMiniPos;if(mp && /^[tb][lr]$/.test(mp.corner) && Number.isFinite(mp.x) && Number.isFinite(mp.y))Object.assign(this.s.float,{corner:mp.corner,x:Math.max(0,Math.round(mp.x)),y:Math.max(0,Math.round(mp.y)),manual:true});delete this.s.floatMiniPos;}
     const intro=existing && !this.s.intro20,migrate20=!this.s.intro20;
     this.s.intro20=true;
     const [lang,locale]=language(getLanguage());this.locale=locale;this.lang=lang;this.labels=Object.fromEntries('model effort note history time provider native'.split(' ').map((k,i)=>[k,tips[lang].split('|')[i]]));
@@ -1811,13 +1834,13 @@ class ClaudeNoteCli extends Plugin{
     if(on)(this.miniInTab()?this.tab:this.root.querySelector('.nd-mini-open'))?.focus();else this.input?.focus();
   }
   miniInTab(){return this.s.floatMiniStyle==='tab' && !!this.tab && !require('obsidian').Platform.isMobile;}
-  // The round button keeps its own place: a corner and the distance from it, as the bar does.
+  // The round button and the bar share one place (a corner and the distance from it): moving the button moves where the bar opens.
   setMiniPos(left,top,size){
     const a=this.floatArea(),cx=left+size/2,cy=top+size/2;
     const right=cx>a.left+a.width/2,bottom=cy>a.top+a.height/2;
     const x=clamp(Math.round(right?a.right-(left+size):left-a.left),0,Math.max(0,a.width-size));
     const y=clamp(Math.round(bottom?a.bottom-(top+size):top-a.top),0,Math.max(0,a.height-size));
-    this.s.floatMiniPos={corner:(bottom?'b':'t')+(right?'r':'l'),x,y};this.placeFloat();
+    Object.assign(this.s.float,{corner:(bottom?'b':'t')+(right?'r':'l'),x,y,manual:true});this.placeFloat();
   }
   miniDrag(e){
     if(e.button!==0||!this.root)return;
@@ -1835,7 +1858,7 @@ class ClaudeNoteCli extends Plugin{
     b.addEventListener('pointermove',move);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
   }
   miniKey(e){
-    if(e.key==='Home'){e.preventDefault();this.s.floatMiniPos=null;this.save();this.placeFloat();this.announce(this.t('gripHome'));return;}
+    if(e.key==='Home'){e.preventDefault();this.s.float=floatDefaults();this.save();this.placeFloat();this.announce(this.t('gripHome'));return;}
     const step=e.shiftKey?FLOAT.big:FLOAT.step;
     const d={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];
     if(!d)return;
@@ -2044,12 +2067,11 @@ class ClaudeNoteCli extends Plugin{
     const right=corner[1]==='r',bottom=corner[0]==='b';
     if(this.mini){
       if(this.miniInTab()){this.padNote(0);return;}
-      const mp=this.s.floatMiniPos,mc=mp?mp.corner:corner,mr=mc[1]==='r',mb=mc[0]==='b';
-      root.dataset.corner=mc;
+      root.dataset.corner=corner;
       const st=root.style;st.width='';st.height='';
-      const x=clamp(mp?mp.x:f.x,0,Math.max(0,a.width-48)),y=clamp(mp?mp.y:f.y,0,Math.max(0,a.height-48));
-      if(mr){st.right=Math.round(win.innerWidth-a.right+x)+'px';st.left='';}else{st.left=Math.round(a.left+x)+'px';st.right='';}
-      if(mb){st.bottom=Math.round(win.innerHeight-a.bottom+y)+'px';st.top='';}else{st.top=Math.round(a.top+y)+'px';st.bottom='';}
+      const x=clamp(f.x,0,Math.max(0,a.width-48)),y=clamp(f.y,0,Math.max(0,a.height-48));
+      if(right){st.right=Math.round(win.innerWidth-a.right+x)+'px';st.left='';}else{st.left=Math.round(a.left+x)+'px';st.right='';}
+      if(bottom){st.bottom=Math.round(win.innerHeight-a.bottom+y)+'px';st.top='';}else{st.top=Math.round(a.top+y)+'px';st.bottom='';}
       this.padNote(0);return;
     }
     let w=FLOAT.width,h=0,fitted=false;
@@ -2132,6 +2154,12 @@ class ClaudeNoteCli extends Plugin{
     };
     const up=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',up);handle.removeEventListener('pointercancel',up);root.classList.remove('is-dragging');this.save();};
     handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up);
+  }
+  // When the writing into the note starts (the question is written): the note scrolls to that line, unless the
+  // user has been editing that note meanwhile.
+  revealStart(loc){
+    if(this.dead||this.watch?.edited)return;
+    try{loc.editor.scrollIntoView({from:loc.editor.offsetToPos(loc.from),to:loc.editor.offsetToPos(loc.to)},true);}catch{/* the editor closed meanwhile */}
   }
   // After an answer is written: scroll the note to it and highlight it briefly, or only say where it went.
   afterAnswer(file,loc,edited){
@@ -2421,7 +2449,7 @@ class ClaudeNoteCli extends Plugin{
       if(!log)return Promise.resolve();
       const snapshot={...entry};
       writeQueue=writeQueue.then(async()=>{
-        try{const at=await writeTurn(this.app,target,snapshot,this);if(at)located=at;delete row.retry;}
+        try{const at=await writeTurn(this.app,target,snapshot,this);if(at?.start)this.revealStart(at);else if(at)located=at;delete row.retry;}
         catch(e){
           row.retry=async()=>{await write();this.paint();};
           this.autoOpen=true;
@@ -5000,6 +5028,8 @@ function aiFooter(doc,footer){
   const tail=/\n\n$/.test(doc)?'':/\n$/.test(doc)?'\n':doc?'\n\n':'';
   return tail+footer.replace(/\s+$/,'')+'\n';
 }
+// The editor scrolls to where a result is written, only as far as needed to show it.
+const aiScrollTo=pos=>require('@codemirror/view').EditorView.scrollIntoView(pos,{y:'nearest',yMargin:48});
 async function aiWrite(p,job,md){
   const app=p.app,file=job.file;
   if(app.vault.getAbstractFileByPath(file.path)!==file)return 'fileGone';
@@ -5014,7 +5044,7 @@ async function aiWrite(p,job,md){
       if(!same && job.strict){v.dispatch({effects:p.ai.remove.of(job.id),annotations:p.ai.quiet()});return 'stale';}
       let change;
       if(typeof md==='object' && md.footer!=null){
-        v.dispatch({changes:[{from:r.from,to:r.to,insert:md.replace},{from:doc.length,insert:aiFooter(doc,md.footer)}],effects:p.ai.remove.of(job.id),userEvent:'input'});
+        v.dispatch({changes:[{from:r.from,to:r.to,insert:md.replace},{from:doc.length,insert:aiFooter(doc,md.footer)}],effects:[p.ai.remove.of(job.id),aiScrollTo(r.from)],userEvent:'input'});
         return 'ok';
       }
       if(typeof md==='object'){
@@ -5024,7 +5054,7 @@ async function aiWrite(p,job,md){
       }
       else if(same && job.mode==='replace')change={from:r.from,to:r.to,insert:aiFitReplace(doc,r.from,r.to,md)};
       else{const pl=aiAppendPlan(doc,r.from,r.to,md);change={from:pl.at,insert:pl.insert};}
-      v.dispatch({changes:change,effects:p.ai.remove.of(job.id),userEvent:'input'});
+      v.dispatch({changes:change,effects:[p.ai.remove.of(job.id),aiScrollTo([change].flat()[0].from)],userEvent:'input'});
       return same?'ok':'edited';
     }
   }
